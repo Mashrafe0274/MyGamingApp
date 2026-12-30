@@ -6,15 +6,15 @@ public class Views{
   int accent; public Logo(Context c,int accent){super(c);this.accent=accent;}
   protected void onDraw(Canvas cv){super.onDraw(cv);float w=getWidth(),h=getHeight(),s=Math.min(w,h);
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   p.setColor(0xFF07301E);cv.drawRoundRect(0,0,w,h,s*0.28f,s*0.28f,p);
+   p.setColor(0xFF052E1B);cv.drawRoundRect(0,0,w,h,s*0.28f,s*0.28f,p);
    p.setColor(accent);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*0.05f);
    cv.drawRoundRect(s*0.04f,s*0.04f,w-s*0.04f,h-s*0.04f,s*0.24f,s*0.24f,p);p.setStyle(Paint.Style.FILL);
    // controller body
    RectF body=new RectF(w*0.14f,h*0.34f,w*0.86f,h*0.66f);
-   p.setColor(accent);cv.drawRoundRect(body,s*0.16f,s*0.16f,p);
-   p.setColor(0xFF04231A);RectF inner=new RectF(w*0.19f,h*0.39f,w*0.81f,h*0.61f);cv.drawRoundRect(inner,s*0.12f,s*0.12f,p);
+   p.setColor(0xFFFFD700);cv.drawRoundRect(body,s*0.16f,s*0.16f,p);
+   p.setColor(0xFF07301E);RectF inner=new RectF(w*0.19f,h*0.39f,w*0.81f,h*0.61f);cv.drawRoundRect(inner,s*0.12f,s*0.12f,p);
    // dpad
-   p.setColor(0xFFE8C766);float cx=w*0.34f,cy=h*0.5f,u=s*0.055f;
+   p.setColor(0xFFFFFFFF);float cx=w*0.34f,cy=h*0.5f,u=s*0.055f;
    cv.drawRect(cx-u,cy-3*u,cx+u,cy+3*u,p);cv.drawRect(cx-3*u,cy-u,cx+3*u,cy+u,p);
    // buttons
    int[] cols={0xFF10B981,0xFFFB7185,0xFF38BDF8,0xFFFFF8E7};
@@ -28,33 +28,37 @@ public class Views{
  public static class Bars extends View{
   List<String> labels;List<Integer> values;int accent,textCol,mutedCol;boolean bn;
   public Bars(Context c,List<String> l,List<Integer> v,int a,int t,int m,boolean bn){super(c);labels=l;values=v;accent=a;textCol=t;mutedCol=m;this.bn=bn;}
-  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(190));}
+  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(170));}
   int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
   protected void onDraw(Canvas cv){super.onDraw(cv);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
    int max=1;for(int v:values)max=Math.max(max,v);
-   float W=getWidth(),H=getHeight(),base=H-dp(34),top=dp(26);
+   float W=getWidth(),H=getHeight(),base=H-dp(32),top=dp(24);
    p.setColor(mutedCol);p.setStrokeWidth(dp(1));cv.drawLine(dp(8),base,W-dp(8),base,p);
    int n=Math.max(1,values.size());float slot=(W-dp(16))/n,bw=Math.min(dp(46),slot*0.55f);
    p.setTextAlign(Paint.Align.CENTER);
    for(int i=0;i<values.size();i++){float cx=dp(8)+slot*i+slot/2;float bh=(base-top)*values.get(i)/max;
-    p.setColor(accent);RectF r=new RectF(cx-bw/2,base-bh,cx+bw/2,base);cv.drawRoundRect(r,dp(6),dp(6),p);
+    p.setColor(accent);float drawH=Math.max(bh,dp(3));
+    RectF r=new RectF(cx-bw/2,base-drawH,cx+bw/2,base);cv.drawRoundRect(r,dp(6),dp(6),p);
     p.setColor(textCol);p.setTextSize(dp(13));p.setTypeface(Typeface.DEFAULT_BOLD);
-    cv.drawText(Prefs.num(getContext(),String.valueOf(values.get(i))),cx,base-bh-dp(6),p);
-    p.setTypeface(Typeface.DEFAULT);p.setTextSize(dp(11));p.setColor(mutedCol);
-    cv.drawText(labels.get(i),cx,H-dp(12),p);}
+    cv.drawText(Prefs.num(getContext(),String.valueOf(values.get(i))),cx,base-Math.max(bh,dp(3))-dp(6),p);
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));p.setColor(textCol);
+    String label=labels.get(i);
+    while(p.measureText(label)>slot-4&&label.length()>3)label=label.substring(0,label.length()-1);
+    cv.drawText(label,cx,H-dp(11),p);}
   }
  }
 
  public static class Confetti extends View{
-  java.util.Random r=new java.util.Random(42);float[][] parts=new float[90][5];long start=0;
+  java.util.Random r=new java.util.Random(42);float[][] parts=new float[64][5];long start=0;
   static final int[] COLS={0xFFD4AF37,0xFF10B981,0xFF38BDF8,0xFFFB7185,0xFFA78BFA,0xFFFFF8E7};
   int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
   public Confetti(Context c){super(c);for(int i=0;i<parts.length;i++){parts[i][0]=r.nextFloat();parts[i][1]=-r.nextFloat();parts[i][2]=0.25f+r.nextFloat()*0.6f;parts[i][3]=r.nextFloat()*360;parts[i][4]=i%COLS.length;}}
-  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(150));}
+  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(104));}
   protected void onDraw(Canvas cv){super.onDraw(cv);if(start==0)start=System.currentTimeMillis();
    float t=(System.currentTimeMillis()-start)/1000f;Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   int alpha=t>3?Math.max(0,(int)(255*(4-t))):255;
    for(float[] a:parts){float y=((a[1]+t*a[2])%1.2f)*getHeight();float x=a[0]*getWidth()+ (float)Math.sin(t*3+a[3])*dp(8);
-    p.setColor(COLS[(int)a[4]]);cv.save();cv.translate(x,y);cv.rotate(a[3]+t*180);
+    p.setColor(COLS[(int)a[4]]);p.setAlpha(alpha);cv.save();cv.translate(x,y);cv.rotate(a[3]+t*180);
     cv.drawRect(-dp(4),-dp(2),dp(4),dp(2),p);cv.restore();}
    if(t<4)postInvalidateDelayed(33);}
  }

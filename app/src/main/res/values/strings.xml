@@ -1,2 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app_name">My Gaming App</string></resources>
+<resources>
+<string name="app_name">My Gaming App</string>
+<string name="changelog_v15">১. সব পেজ Compact — Option ছোট, Home ছোট, বোতাম এখন চোখের সামনেই\n২. Transition-এর Ghosting/Overlap ঠিক, Icon-এর রঙ আরও স্পষ্ট\n৩. নিজের Custom Sound ও Background Song (Gallery/File থেকে), ৫টি Built-in Sound, আলাদা Volume\n৪. Points আরও বেশি ও সহজে পাওয়া যায় — Daily Bonus, Badge Bonus, মাঝপথে ছাড়লেও Points থাকে\n৫. Member Card এখন Flip হয়, Quiz Timer Background-এও চলে, Gold 50/50 প্রতি প্রশ্নে একবার\n৬. Update Notification/Background Check/Popup ঠিক, Lock Back দিয়ে এড়ানো যাবে না\n৭. Gold Downgrade আটকানো, নষ্ট Backup-এ Data নষ্ট হবে না, Android 8-এ Update ঠিক\n৮. Snake U-turn, Puzzle আসল Hint ও Pause, Fruit Speed বদলালে খেলা থাকে</string>
+</resources>

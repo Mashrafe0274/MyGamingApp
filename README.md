@@ -1,8 +1,8 @@
 # My Gaming App
 
-৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Number/Math, সঙ্গে Points, Level, Badges, Streak ও Gold Member (Premium)।
+৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Fruit Catch, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 1.3 (versionCode 4)
+- **Version:** 1.5 (versionCode 6)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -18,8 +18,9 @@
   50/50 Lifeline, Result Screen, High Score; Gold-এ আরও ২৪টি প্রশ্নের
   (মোট ১৭১টি)
   Extra Category + Hard Mode (দ্বিগুণ Points, Unlimited Lifeline) ⭐
-- **🔢 Number:** ১–১০০ সংখ্যা অনুমান (বড়/ছোট Hint) + দ্রুত গণিত (+ − ×,
-  সহজ/মাঝারি/কঠিন⭐ Level, Timer)
+- **🍎 Fruit Catch:** ঝুড়ি সরিয়ে পড়ন্ত ফল ধরা, ⭐ বোনাস, 💣 এড়ানো,
+  Combo বোনাস, ৪৫ সেকেন্ড, ৩ জীবন, সাধারণ/দ্রুত/Turbo⭐ Speed
+  (খেলার মাঝে Speed বদলালেও খেলা থাকে)
 
 ## Points, Level, Badges, Stats
 
@@ -27,6 +28,10 @@
 ১৭টি Achievement/Badge (Gold Exclusiveসহ), Stats-এ সেরা Score-এর Graph,
 গেম অনুযায়ী হিসাব ও সাম্প্রতিক খেলা। রঙিন Gradient Game Card,
 Confetti Celebration, Animated Score Counter, সোনালি Badge।
+**v1.5 থেকে Points আরও বেশি ও সহজে পাওয়া যায়:** প্রতিটি গেমে Completion/
+Score বোনাস, প্রতিদিনের প্রথম গেমে Streak বোনাস, নতুন Badge-এ ২৫ Points,
+মাঝপথে খেলা ছাড়লেও পাওয়া Points জমা হয়। একই গেম দিনে অনেকবার খেললে
+Points ধীরে ধীরে কমে (Farming রোধে), কিন্তু বন্ধ হয় না।
 
 ## 👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি
 
@@ -42,7 +47,7 @@ Code = সব Feature); v1.3-এর আগে চালু করা Membership 
 | মেয়াদ | যা যা খুলবে (আগের মেয়াদের সবসহ) |
 |---|---|
 | ১ মাস | Extra Quiz Category/প্রশ্ন, Puzzle-এ Unlimited Hint, Gold Badge |
-| ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, গণিত Hard |
+| ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, Fruit Catch Turbo |
 | ৬ মাস | + Quiz Hard Mode (দ্বিগুণ Points), Neon Teal Accent |
 | ১ বছর | + Royal Purple Theme, Royal Gold Accent |
 | Lifetime | + Ocean Theme, Hot Pink Accent, Lifetime Badge — সব আজীবন | ধাপ ১: Profile-এর Username (যেমন user123)
@@ -72,8 +77,13 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   PBKDF2 Salted Hash, ৫ বার ভুলে Lockout
 - Profile শুরুতে ফাঁকা (কোনো Personal Example নেই, শুধু generic user123);
   ছোট Edit বোতাম → এক পেজে নাম/Bio/Gallery ছবি (Photo Picker), এক Save
-- Settings: ভাষা বাংলা/English, Theme, Accent, Text Size, Sound/Vibration,
-  Notification, Backup Export/Import JSON + Auto Backup Folder
+- Settings: ভাষা বাংলা/English, Theme, Accent, Text Size,
+  Sound (৫টি Built-in Style + Gallery/File থেকে নিজের Custom Sound),
+  Background Song (৩টি Built-in Loop বা নিজের গান, Loop), Effect/Song-এর
+  আলাদা Volume, Vibration,
+  Notification (অনুমতির অবস্থা + Test Notification),
+  Backup Export/Import JSON (নষ্ট ফাইলে বর্তমান Data অপরিবর্তিত) +
+  Auto Backup Folder (Temp ফাইলে লিখে যাচাই করে Atomic Swap),
   (শুধু Refresh Backup ও Change Folder বোতাম), App Update, সব Feature,
   Privacy Policy, Developer Info, Bug Report (whyitworks.science@gmail.com)
 - GitHub Releases Update: `Mashrafe0274/MyGamingApp`, Asset `MyGamingApp.apk`,
@@ -84,6 +94,27 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   যাচাই করে Install, Manual Check + Auto Toggle, Offline-এ নীরব,
   একই Version আবার নতুন বলে দেখায় না
 - `allowBackup=false`; Internet শুধু Update-এর জন্য
+
+## v1.5 Changelog (বাংলা)
+
+১. সব পেজ Compact — Option/Section ছোট, Home ছোট, Quiz-এর প্রশ্ন-সংখ্যা
+   Chip সারিতে, Accent Color ৩×৩ Grid-এ, গেমের বোতাম চোখের সামনে
+২. Page Transition-এর Ghosting/Overlap ঠিক, Emoji Icon-এর Contrast স্পষ্ট,
+   Text Size আর System Font-এর সঙ্গে Double-Scale হয় না
+৩. Gallery/File থেকে Custom Sound ও Background Song, ৫টি Built-in Sound,
+   ৩টি Built-in Background Loop, Effect/Song আলাদা Volume
+৪. Points আরও বেশি ও সহজে: Daily Bonus, Badge Bonus, Partial Points
+৫. Member Card Flip Animation (একই জায়গায় উল্টায়), Quiz Timer
+   Background-এও চলে ও Pause হয়, Gold 50/50 প্রতি প্রশ্নে একবারই
+৬. Process মরে গেলেও চলমান গেম ফিরে আসে; Lock Back দিয়ে এড়ানো যায় না,
+   Recents-এ Lock Screen লুকানো, Lockout-এ ঘড়ি বদলালেও অপেক্ষা থাকে
+৭. Update: Notification অনুমতি, Background Check, Popup ও Alarm ঠিক;
+   Android 8-এ Signature যাচাই ঠিক
+৮. Gold ছোট মেয়াদের Code দিয়ে Downgrade আটকানো (Code খরচ হয় না),
+   Email-এর Tier Duplicate ঠিক, ধাপ ২ শুধু Email পাঠানো নিশ্চিত হলেই
+৯. Backup Validation + Atomic Auto Backup; Snake U-turn/Scroll ঠিক,
+   Puzzle-এ আসল Hint ও Pause, Fruit Speed বদলালে খেলা থাকে,
+   Toast Flood বন্ধ, Stats Graph-এর Label স্পষ্ট
 
 ## Build
 

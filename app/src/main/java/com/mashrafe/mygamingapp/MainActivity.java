@@ -14,27 +14,32 @@ public class MainActivity extends Activity{
  static final String[] ACCENT_EN={"Gold","Emerald","Sky","Rose","Violet","Orange","Neon Teal ⭐","Royal Gold ⭐","Hot Pink ⭐"};
  String tab="home",screen="home";Runnable backTo=null;
  Handler handler=new Handler(Looper.getMainLooper());
- boolean unlocked=false,updatePopupShown=false;
- ToneGenerator tone=null;
+ boolean unlocked=false,updatePopupShown=false,activityResumed=false,externalLaunch=false,pendingGoldEmail=false,dialogShowing=false;
+ ScrollView currentScroll=null;String currentScrollKey="";Map<String,Integer> scrollPositions=new HashMap<>();
+ Toast activeToast=null;long lastToastMs=0;
+ ToneGenerator tone=null;MediaPlayer effectPlayer=null,bgPlayer=null;String bgLoadedKey="";
  // snake
  static final int GRID=20;LinkedList<Point> snake=new LinkedList<>();Point food=new Point(14,10);
- int sDir=1,sNextDir=1,sScore=0,sSpeed=1;boolean sRunning=false,sPaused=false,sOver=false,sRecorded=false;
+ int sDir=1,sNextDir=1,sScore=0,sSpeed=1;Deque<Integer> sDirQueue=new ArrayDeque<>();Button snakeStartBtn;boolean sRunning=false,sPaused=false,sOver=false,sRecorded=false;int sPartialBase=0,qPartialBase=0,fPartialBase=0,pPartialBase=0;
  TextView snakeScoreTv;Button snakePauseBtn;View snakeBoard;
  static final int[] SNAKE_MS={230,165,115,75};
  Runnable snakeTick=new Runnable(){public void run(){if(!sRunning||sPaused||sOver)return;stepSnake();if(sRunning&&!sPaused&&!sOver)handler.postDelayed(this,SNAKE_MS[sSpeed]);}};
  // puzzle
- int pSize=3,pMoves=0,pSecs=0;int[] pTiles=new int[9];boolean pWon=false,pRecorded=false,pStarted=false;TextView puzzleInfoTv;GridLayout puzzleGrid;
- Runnable puzzleTick=new Runnable(){public void run(){if(pWon||!"puzzle".equals(screen))return;pSecs++;updatePuzzleInfo();handler.postDelayed(this,1000);}};
+ int pSize=3,pMoves=0,pSecs=0,pHintIdx=-1;boolean pPaused=false;int[] pTiles=new int[9];boolean pWon=false,pRecorded=false,pStarted=false;TextView puzzleInfoTv;GridLayout puzzleGrid;
+ Runnable puzzleTick=new Runnable(){public void run(){if(pWon||pPaused||!"puzzle".equals(screen))return;pSecs++;updatePuzzleInfo();handler.postDelayed(this,1000);}};
  // quiz
- List<QuizData.Q> qRound=new ArrayList<>();int qIdx=0,qScore=0,qCorrect=0,qTime=20;boolean qLife=false,qAnswered=false,qRecorded=false;
- TextView quizTimerTv;ProgressBar quizBar;Runnable quizTick=new Runnable(){public void run(){if(!"quiz".equals(screen)||qAnswered)return;qTime--;updateQuizTimer();if(qTime<=0){answerQuiz(-1,null);return;}handler.postDelayed(this,1000);}};
+ List<QuizData.Q> qRound=new ArrayList<>();int qIdx=0,qScore=0,qCorrect=0,qTime=20;boolean qLife=false,qAnswered=false,qRecorded=false,qLifeUsedThis=false,qPaused=false;long qDeadlineMs=0,qPauseLeftMs=0;
+ TextView quizTimerTv;ProgressBar quizBar;Runnable quizTick=new Runnable(){public void run(){
+  if(!"quiz".equals(screen)||qAnswered||qPaused)return;
+  qTime=(int)Math.ceil((qDeadlineMs-System.currentTimeMillis())/1000.0);updateQuizTimer();
+  if(qTime<=0){answerQuiz(-1,null);return;}handler.postDelayed(this,250);}};
  // fruit catch
  static class FruitItem{float x,y,speed;String emoji;int points,kind;
   FruitItem(float x,float speed,String emoji,int points,int kind){this.x=x;this.y=-0.06f;this.speed=speed;this.emoji=emoji;this.points=points;this.kind=kind;}}
  List<FruitItem> fruitItems=new ArrayList<>();Random fruitRandom=new Random();
  int fSpeedLevel=0,fScore=0,fLives=3,fCombo=0,fBestCombo=0,fCaught=0,fMissed=0,fTimeMs=45000,fSpawnMs=0;
  float basketX=0.5f;boolean fRunning=false,fPaused=false,fOver=false,fRecorded=false;
- TextView fruitInfoTv;Button fruitPauseBtn;View fruitBoard;
+ TextView fruitInfoTv;Button fruitPauseBtn,fruitStartBtn;View fruitBoard;List<Button> fruitSpeedBtns=new ArrayList<>();
  Runnable fruitTick=new Runnable(){public void run(){if(!fRunning||fPaused||fOver||!"fruit".equals(screen))return;
   stepFruit(50);if(fRunning&&!fPaused&&!fOver)handler.postDelayed(this,50);}};
  // ---------- basic helpers ----------
@@ -46,7 +51,9 @@ public class MainActivity extends Activity{
  float ts(float base){return base*sp().getFloat("text_scale",1f);}
  int accentTier(int idx){return idx==6?Gold.TIER_ACCENT_NEON:idx==7?Gold.TIER_ACCENT_ROYAL:idx==8?Gold.TIER_ACCENT_HOT:0;}
  void palette(){String th=Prefs.theme(this);int accIdx=Math.max(0,Math.min(ACCENTS.length-1,Prefs.accent(this)));if(!Gold.hasTier(this,accentTier(accIdx)))accIdx=0;ACCENT=ACCENTS[accIdx];
-  ONACCENT=(ACCENT==0xFFD4AF37||ACCENT==0xFF38BDF8||ACCENT==0xFFFB923C)?0xFF1A1405:0xFFFFFFFF;
+  if("light".equals(th))ACCENT=shade(ACCENT,0.68f);
+  double lum=(0.299*Color.red(ACCENT)+0.587*Color.green(ACCENT)+0.114*Color.blue(ACCENT))/255.0;
+  ONACCENT=lum>0.55?0xFF1A1405:0xFFFFFFFF;
   if("royal".equals(th)&&Gold.hasTier(this,Gold.TIER_THEME_ROYAL)){BG=0xFF1B0B2E;CARD=0xFF2E1450;CARD2=0xFF3E1D6B;TEXT=0xFFFFF6E0;MUTED=0xFFD8C7F0;LINE=0xFF5B348F;}
   else if("ocean".equals(th)&&Gold.hasTier(this,Gold.TIER_THEME_OCEAN)){BG=0xFF02182B;CARD=0xFF07304D;CARD2=0xFF0B4568;TEXT=0xFFEAF7FF;MUTED=0xFFAFD3E8;LINE=0xFF145A85;}
   else if("light".equals(th)){BG=0xFFF2F6EE;CARD=0xFFFFFFFF;CARD2=0xFFE7EFE0;TEXT=0xFF123524;MUTED=0xFF5C6B5A;LINE=0xFFD5DFCC;}
@@ -58,55 +65,125 @@ public class MainActivity extends Activity{
  int blend(int a,int b,float t){return Color.rgb((int)(Color.red(a)+(Color.red(b)-Color.red(a))*t),(int)(Color.green(a)+(Color.green(b)-Color.green(a))*t),(int)(Color.blue(a)+(Color.blue(b)-Color.blue(a))*t));}
  GradientDrawable modernGrad(int c1,int c2,float radius,int stroke,int strokeColor){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{c1,c2});g.setCornerRadius(dp(radius));if(stroke>0)g.setStroke(dp(stroke),strokeColor);return g;}
  Drawable ripple(Drawable content,int rippleColor){return new RippleDrawable(ColorStateList.valueOf(rippleColor),content,null);}
- TextView chip(String text,int color){TextView v=tv(text,12,color,true);v.setGravity(Gravity.CENTER);v.setPadding(dp(10),dp(6),dp(10),dp(6));v.setBackground(bg(blend(CARD2,color,0.18f),999,1,blend(LINE,color,0.45f)));return v;}
- TextView tv(String s,float size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(ts(size));v.setTextColor(color);if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);v.setLineSpacing(dp(2),1f);return v;}
+ TextView chip(String text,int color){TextView v=tv(text,11.5f,TEXT,true);v.setGravity(Gravity.CENTER);v.setSingleLine(false);
+  v.setPadding(dp(9),dp(5),dp(9),dp(5));v.setBackground(bg(blend(CARD2,color,0.22f),999,1,blend(LINE,color,0.65f)));return v;}
+ TextView tv(String s,float size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);
+  // DIP, not SP: app Text Size is the one scale (system fontScale must not double-scale).
+  v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,ts(size));v.setTextColor(color);
+  if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);v.setLineSpacing(dp(1),1.05f);
+  v.setSingleLine(false);v.setEllipsize(null);v.setIncludeFontPadding(true);return v;}
+ void setTextDp(TextView v,float size){v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,ts(size));}
  TextView tv(String s,float size,int color){return tv(s,size,color,false);}
- Button btn(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(ts(15));b.setTypeface(Typeface.DEFAULT_BOLD);
+ Button btn(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);setTextDp(b,14.5f);b.setTypeface(Typeface.DEFAULT_BOLD);
+  b.setSingleLine(false);b.setEllipsize(null);b.setGravity(Gravity.CENTER);
   b.setTextColor(primary?ONACCENT:TEXT);b.setStateListAnimator(null);b.setElevation(dp(primary?5:2));
-  Drawable base=primary?modernGrad(blend(ACCENT,0xFFFFFFFF,0.16f),shade(ACCENT,0.82f),999,1,blend(ACCENT,0xFFFFFFFF,0.35f))
-   :modernGrad(blend(CARD2,0xFFFFFFFF,0.05f),CARD,999,1,LINE);
+  Drawable base=primary?modernGrad(blend(ACCENT,0xFFFFFFFF,0.16f),shade(ACCENT,0.82f),16,1,blend(ACCENT,0xFFFFFFFF,0.35f))
+   :modernGrad(blend(CARD2,0xFFFFFFFF,0.05f),CARD,16,1,LINE);
   b.setBackground(ripple(base,primary?0x55FFFFFF:blend(ACCENT,0x00000000,0.55f)));
-  b.setPadding(dp(16),dp(10),dp(16),dp(10));b.setMinHeight(dp(50));return b;}
+  b.setPadding(dp(12),dp(8),dp(12),dp(8));b.setMinHeight(dp(46));b.setMinWidth(0);return b;}
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- LinearLayout card(){LinearLayout l=col();l.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.045f),CARD,24,1,LINE));l.setElevation(dp(4));l.setPadding(dp(18),dp(16),dp(18),dp(16));
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(14));l.setLayoutParams(p);return l;}
+ LinearLayout card(){LinearLayout l=col();l.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.045f),CARD,18,1,LINE));l.setElevation(dp(3));l.setPadding(dp(14),dp(12),dp(14),dp(12));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(10));l.setLayoutParams(p);return l;}
  void addGap(LinearLayout l,int h){View v=new View(this);v.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(h)));l.addView(v);}
  LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w,h);}
  LinearLayout.LayoutParams weight(){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1f);return p;}
- void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
- void beep(boolean good){if(!sp().getBoolean("sound",true))return;try{if(tone==null)tone=new ToneGenerator(AudioManager.STREAM_MUSIC,70);
-  tone.startTone(good?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK,140);}catch(Exception ignored){}}
+ void toast(String s){long now=System.currentTimeMillis();if(now-lastToastMs<900&&activeToast!=null)return;lastToastMs=now;
+  try{if(activeToast!=null)activeToast.cancel();}catch(Exception ignored){}
+  activeToast=Toast.makeText(this,s,Toast.LENGTH_SHORT);activeToast.show();}
+ int effectVolume(){return Math.max(0,Math.min(100,sp().getInt("effect_volume",70)));}
+ int musicVolume(){return Math.max(0,Math.min(100,sp().getInt("music_volume",45)));}
+ File customSoundFile(){return new File(getFilesDir(),"custom_sound.audio");}
+ File bgSongFile(){return new File(getFilesDir(),"bg_song.audio");}
+ void beep(boolean good){if(!sp().getBoolean("sound",true)||effectVolume()==0)return;
+  String style=sp().getString("sound_style","classic");
+  if("custom".equals(style)&&customSoundFile().exists()&&good){playEffectFile(customSoundFile());return;}
+  try{int vol=effectVolume();
+   if(tone!=null){try{tone.release();}catch(Exception ignored){}tone=null;}
+   tone=new ToneGenerator(AudioManager.STREAM_MUSIC,vol);
+   int toneType,dur=150;
+   switch(style){
+    case "chime":toneType=good?ToneGenerator.TONE_PROP_BEEP:ToneGenerator.TONE_PROP_NACK;dur=good?220:180;break;
+    case "arcade":toneType=good?ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD:ToneGenerator.TONE_CDMA_SOFT_ERROR_LITE;dur=180;break;
+    case "soft":toneType=good?ToneGenerator.TONE_PROP_BEEP2:ToneGenerator.TONE_PROP_PROMPT;dur=120;break;
+    case "alert":toneType=good?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_CDMA_HIGH_L;dur=good?140:260;break;
+    default:toneType=good?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK;break;}
+   tone.startTone(toneType,dur);}catch(Exception ignored){}}
+ void playEffectFile(File f){try{if(effectPlayer!=null){effectPlayer.release();effectPlayer=null;}
+   effectPlayer=new MediaPlayer();effectPlayer.setAudioAttributes(new AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+   effectPlayer.setDataSource(f.getAbsolutePath());float v=effectVolume()/100f;effectPlayer.setVolume(v,v);
+   effectPlayer.setOnCompletionListener(mp->{try{mp.release();}catch(Exception ignored){}if(effectPlayer==mp)effectPlayer=null;});
+   effectPlayer.prepare();effectPlayer.start();}catch(Exception e){toast(t("Custom Sound বাজানো যায়নি","Could not play custom sound"));}}
+ // Built-in background loops are synthesised on-device (no bundled audio files).
+ File builtInSongFile(String style){return new File(getFilesDir(),"builtin_"+style+".wav");}
+ boolean ensureBuiltInSong(String style){File f=builtInSongFile(style);if(f.exists()&&f.length()>1000)return true;
+  try{int rate=22050,secs=8,n=rate*secs;byte[] pcm=new byte[n*2];
+   double[][] notes="arcade".equals(style)?new double[][]{{523,659,784,1047},{587,740,880,1175}}
+    :"focus".equals(style)?new double[][]{{220,262,330,392},{196,247,294,370}}
+    :new double[][]{{262,330,392,523},{294,370,440,587}};
+   for(int i=0;i<n;i++){double time=(double)i/rate;int bar=(int)(time/2)%2;int step=(int)(time*2)%4;
+    double freq=notes[bar][step];double env=Math.min(1,(time%0.5)*8)*Math.exp(-(time%0.5)*2.2);
+    double v=Math.sin(2*Math.PI*freq*time)*0.55+Math.sin(2*Math.PI*freq*2*time)*0.16
+     +Math.sin(2*Math.PI*(freq/2)*time)*0.22;short sample=(short)(v*env*9000);
+    pcm[i*2]=(byte)(sample&0xff);pcm[i*2+1]=(byte)((sample>>8)&0xff);}
+   try(OutputStream out=new FileOutputStream(f)){writeWavHeader(out,rate,pcm.length);out.write(pcm);}return true;
+  }catch(Exception e){return false;}}
+ void writeWavHeader(OutputStream out,int rate,int dataLen)throws Exception{
+  out.write("RIFF".getBytes("UTF-8"));writeIntLE(out,36+dataLen);out.write("WAVEfmt ".getBytes("UTF-8"));
+  writeIntLE(out,16);writeShortLE(out,1);writeShortLE(out,1);writeIntLE(out,rate);writeIntLE(out,rate*2);
+  writeShortLE(out,2);writeShortLE(out,16);out.write("data".getBytes("UTF-8"));writeIntLE(out,dataLen);}
+ void writeIntLE(OutputStream o,int v)throws Exception{o.write(v&0xff);o.write((v>>8)&0xff);o.write((v>>16)&0xff);o.write((v>>24)&0xff);}
+ void writeShortLE(OutputStream o,int v)throws Exception{o.write(v&0xff);o.write((v>>8)&0xff);}
+ void stopBackgroundSong(){try{if(bgPlayer!=null){bgPlayer.stop();bgPlayer.release();}}catch(Exception ignored){}bgPlayer=null;bgLoadedKey="";}
+ void applyMusicVolume(){try{if(bgPlayer!=null){float v=musicVolume()/100f;bgPlayer.setVolume(v,v);}}catch(Exception ignored){}}
+ void startBackgroundSong(){String mode=sp().getString("bg_music","off");
+  if("off".equals(mode)||musicVolume()==0){stopBackgroundSong();return;}
+  File f="custom".equals(mode)?bgSongFile():builtInSongFile(mode);
+  if("custom".equals(mode)&&!f.exists())return;
+  if(!"custom".equals(mode)&&!ensureBuiltInSong(mode))return;
+  String key=mode+":"+f.length()+":"+f.lastModified();
+  try{if(bgPlayer!=null&&key.equals(bgLoadedKey)){applyMusicVolume();if(!bgPlayer.isPlaying())bgPlayer.start();return;}
+   stopBackgroundSong();bgPlayer=new MediaPlayer();
+   bgPlayer.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+   bgPlayer.setDataSource(f.getAbsolutePath());bgPlayer.setLooping(true);
+   float v=musicVolume()/100f;bgPlayer.setVolume(v,v);bgPlayer.prepare();bgPlayer.start();bgLoadedKey=key;
+  }catch(Exception e){stopBackgroundSong();toast(t("Background Song বাজানো যায়নি","Could not play background song"));}}
+ void pauseBackgroundSong(){try{if(bgPlayer!=null&&bgPlayer.isPlaying())bgPlayer.pause();}catch(Exception ignored){}}
  void vibrate(long ms){if(!sp().getBoolean("vibration",true))return;try{Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
   if(v!=null)v.vibrate(VibrationEffect.createOneShot(ms,VibrationEffect.DEFAULT_AMPLITUDE));}catch(Exception ignored){}}
  void feedback(boolean good){beep(good);vibrate(good?35:90);}
  EditText input(String hint,boolean password,boolean numeric){EditText e=new EditText(this);e.setHint(hint);e.setHintTextColor(MUTED);e.setTextColor(TEXT);
-  e.setTextSize(ts(17));e.setBackground(modernGrad(CARD2,CARD,18,1,LINE));e.setPadding(dp(16),dp(14),dp(16),dp(14));e.setSingleLine(!hint.contains("\n"));
+  setTextDp(e,16);e.setBackground(modernGrad(CARD2,CARD,18,1,LINE));e.setPadding(dp(13),dp(11),dp(13),dp(11));e.setSingleLine(!hint.contains("\n"));
   if(password)e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
   else if(numeric)e.setInputType(InputType.TYPE_CLASS_NUMBER);
   else e.setInputType(InputType.TYPE_CLASS_TEXT);
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(10));e.setLayoutParams(p);return e;}
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));e.setLayoutParams(p);return e;}
  Switch switchRow(LinearLayout parent,String title,String sub,boolean val,java.util.function.Consumer<Boolean> cb){
   LinearLayout r=row();LinearLayout texts=col();texts.setLayoutParams(weight());
-  texts.addView(tv(title,16,TEXT,true));if(sub!=null&&!sub.isEmpty())texts.addView(tv(sub,13,MUTED));
+  texts.addView(tv(title,15,TEXT,true));if(sub!=null&&!sub.isEmpty())texts.addView(tv(sub,12.5f,MUTED));
   Switch sw=new Switch(this);sw.setChecked(val);sw.setOnCheckedChangeListener((b,checked)->cb.accept(checked));
-  r.addView(texts);r.addView(sw);parent.addView(r);addGap(parent,8);return sw;}
+  r.setPadding(0,dp(3),0,dp(3));r.addView(texts);r.addView(sw);parent.addView(r);addGap(parent,5);return sw;}
  LinearLayout menuRow(LinearLayout parent,String icon,String title,String sub,Runnable act){
-  LinearLayout r=row();r.setBackground(ripple(modernGrad(blend(CARD,0xFFFFFFFF,0.04f),CARD,20,1,LINE),blend(ACCENT,0x00000000,0.5f)));r.setElevation(dp(3));r.setPadding(dp(14),dp(13),dp(14),dp(13));
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(10));r.setLayoutParams(p);
-  TextView ic=tv(icon,20,ONACCENT,true);ic.setGravity(Gravity.CENTER);ic.setBackground(modernGrad(blend(ACCENT,0xFFFFFFFF,0.18f),shade(ACCENT,0.78f),15,0,0));
-  ic.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));r.addView(ic);
-  LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(12),0,dp(6),0);
-  texts.addView(tv(title,16,TEXT,true));TextView subTv=tv(sub==null?"":sub,13,MUTED);texts.addView(subTv);r.setTag(subTv);
-  r.addView(texts);r.addView(tv("›",24,MUTED,true));
+  LinearLayout r=row();r.setBackground(ripple(modernGrad(blend(CARD,0xFFFFFFFF,0.04f),CARD,16,1,LINE),blend(ACCENT,0x00000000,0.5f)));r.setElevation(dp(2));r.setPadding(dp(11),dp(9),dp(11),dp(9));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));r.setLayoutParams(p);
+  // High-contrast neutral disc so coloured emoji stay clear on every accent/theme.
+  TextView ic=tv(icon,19,TEXT,true);ic.setGravity(Gravity.CENTER);
+  ic.setBackground(modernGrad(blend(CARD2,0xFFFFFFFF,"light".equals(Prefs.theme(this))?0.55f:0.16f),CARD2,13,1,blend(LINE,ACCENT,0.55f)));
+  ic.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(42)));r.addView(ic);
+  LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(10),0,dp(4),0);
+  texts.addView(tv(title,15,TEXT,true));TextView subTv=tv(sub==null?"":sub,12.5f,MUTED);
+  if(sub!=null&&!sub.isEmpty())texts.addView(subTv);r.setTag(subTv);
+  r.addView(texts);TextView chev=tv("›",22,MUTED,true);chev.setContentDescription(null);r.addView(chev);
   // The whole row must receive the tap. Children are labels only; without this,
   // some devices/large text settings can leave the row looking unresponsive.
   for(int i=0;i<r.getChildCount();i++){View child=r.getChildAt(i);child.setClickable(false);child.setFocusable(false);}
   texts.setClickable(false);texts.setFocusable(false);
   r.setClickable(true);r.setFocusable(true);r.setContentDescription(title);
   r.setOnClickListener(v->{feedback(true);act.run();});parent.addView(r);return r;}
- TextView section(LinearLayout parent,String s){LinearLayout r=row();View bar=new View(this);bar.setBackground(bg(ACCENT,999,0,0));bar.setLayoutParams(new LinearLayout.LayoutParams(dp(4),dp(22)));r.addView(bar);
-  TextView v=tv(s,18,TEXT,true);v.setPadding(dp(9),dp(8),0,dp(10));r.addView(v);parent.addView(r);return v;}
+ TextView section(LinearLayout parent,String s){LinearLayout r=row();View bar=new View(this);bar.setBackground(bg(ACCENT,999,0,0));bar.setLayoutParams(new LinearLayout.LayoutParams(dp(4),dp(19)));r.addView(bar);
+  TextView v=tv(s,16.5f,TEXT,true);v.setPadding(dp(8),dp(6),0,dp(7));r.addView(v);parent.addView(r);return v;}
  void alert(String title,String msg){new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setMessage(msg)
   .setPositiveButton(t("ঠিক আছে","OK"),null).show();}
  int dlgTheme(){return "light".equals(Prefs.theme(this))?R.style.DialogProLight:R.style.DialogPro;}
@@ -169,7 +246,7 @@ public class MainActivity extends Activity{
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছু + Quiz Hard-এ দ্বিগুণ Points (৬ মাস থেকে)","Everything in Normal + double points in Quiz Hard (from 6 months)"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
-    t("মোট Points-এর পাশাপাশি প্রতিটি গেমের আলাদা Points, Player Level ও Title, Progress Bar, প্রতিদিনের Streak, সেরা Score-এর Graph, গেম অনুযায়ী হিসাব, সাম্প্রতিক খেলা","Total points plus separate points for every game, player level & titles, progress bar, daily streak, best-score graph, per-game stats, recent games")},
+    t("আগের চেয়ে বেশি Points: প্রতিটি গেমে বোনাস, প্রতিদিনের প্রথম গেমে বোনাস, Badge-এ বোনাস, মাঝপথে ছাড়লেও পাওয়া Points জমা হয়; মোট ও গেম অনুযায়ী আলাদা Points, Level, Streak, Graph, সাম্প্রতিক খেলা","More points than before: game bonuses, first-game-of-day bonus, badge bonuses, partial points kept when you leave early; total + per-game points, levels, streak, graph, recent games")},
    {"🏆",t("Exclusive Gold Badge","Exclusive Gold badges"),
     t("Gold Member ও Gold Quiz Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member & Gold Quiz badges (from 1 month) + Lifetime badge (Lifetime only)"),
     t("সাধারণ Badges","Normal badges"),
@@ -185,7 +262,7 @@ public class MainActivity extends Activity{
    {"👤",t("Profile, ভাষা ও Sound","Profile, language & sound"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Profile, ভাষা ও Sound","Profile, language & sound"),
-    t("Member Card (চাপ দিলে গেম অনুযায়ী Points), নাম, Bio, Gallery ছবি — খালি থাকলে লুকানো থাকে; এক পেজে Edit, এক Save; বাংলা/English; Sound ও Vibration-এর আলাদা Toggle","Member Card (tap for points by game), name, bio, gallery photo — empty fields stay hidden; one-page edit, one save; Bangla/English; separate sound & vibration toggles")},
+    t("Member Card (চাপ দিলে Flip হয়ে গেম অনুযায়ী Points), নাম, Bio, Gallery ছবি — খালি থাকলে লুকানো থাকে; বাংলা/English; ৫টি Built-in Sound + নিজের Custom Sound, Background Song (Built-in বা নিজের গান), আলাদা Volume","Member Card (tap to flip for points by game), name, bio, gallery photo — empty fields stay hidden; Bangla/English; 5 built-in sounds + your custom sound, background song (built-in or your own), separate volumes")},
    {"🔒",t("Lock, Backup ও Update","Lock, backup & updates"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Lock, Backup ও Update","Lock, backup & updates"),
@@ -196,20 +273,20 @@ public class MainActivity extends Activity{
     t("রঙিন Gradient Game Card, Confetti Celebration, Animated Score, সোনালি Badge; সব গেম Offline, Internet শুধু Update-এর জন্য; কোনো Ads নেই","Colourful gradient cards, confetti, animated scores, shiny gold badges; all games offline, internet only for updates; no ads")}};
  }
  LinearLayout compareCell(String icon,String title,String desc,boolean gold,boolean compact){
-  LinearLayout cell=col();cell.setPadding(dp(compact?9:11),dp(compact?8:10),dp(compact?9:11),dp(compact?8:10));
+  LinearLayout cell=col();cell.setPadding(dp(compact?8:9),dp(compact?7:8),dp(compact?8:9),dp(compact?7:8));
   cell.setBackground(gold?modernGrad(blend(CARD,0xFFD4AF37,0.20f),blend(CARD,0xFFD4AF37,0.10f),14,1,blend(LINE,0xFFD4AF37,0.55f))
                           :modernGrad(blend(CARD2,0xFFFFFFFF,0.04f),CARD2,14,1,LINE));
-  TextView head=tv(icon+" "+title,compact?13:14,TEXT,true);head.setSingleLine(false);cell.addView(head);
-  TextView body=tv(desc,compact?12:12.5f,MUTED);body.setSingleLine(false);cell.addView(body);
+  TextView head=tv(icon+" "+title,compact?12.5f:13.5f,TEXT,true);head.setSingleLine(false);cell.addView(head);
+  TextView body=tv(desc,compact?11.5f:12,MUTED);body.setSingleLine(false);cell.addView(body);
   cell.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));return cell;}
  LinearLayout featureComparison(boolean compact){
-  LinearLayout box=col();box.setPadding(dp(compact?10:12),dp(compact?10:12),dp(compact?10:12),dp(compact?10:12));
+  LinearLayout box=col();box.setPadding(dp(compact?8:10),dp(compact?8:10),dp(compact?8:10),dp(compact?8:10));
   box.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.045f),CARD,20,1,LINE));box.setElevation(dp(3));
-  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.setMargins(0,0,0,dp(14));box.setLayoutParams(bp);
+  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.setMargins(0,0,0,dp(10));box.setLayoutParams(bp);
   // column headers: Premium/Gold | Normal/Free
   LinearLayout head=row();head.setGravity(Gravity.TOP);head.setBaselineAligned(false);
   LinearLayout goldHead=col();goldHead.setGravity(Gravity.CENTER_HORIZONTAL);
-  goldHead.setPadding(dp(8),dp(9),dp(8),dp(9));goldHead.setBackground(grad(0xFF8A6508,0xFFFFD700,14));
+  goldHead.setPadding(dp(7),dp(7),dp(7),dp(7));goldHead.setBackground(grad(0xFF8A6508,0xFFFFD700,14));
   TextView gh=tv(t("👑 Premium / Gold","👑 Premium / Gold"),compact?14:15,0xFF1A1405,true);
   gh.setGravity(Gravity.CENTER);gh.setSingleLine(false);goldHead.addView(gh);
   TextView gs=tv(t("সব সুবিধা","All benefits"),11,0xFF3A2E05,true);
@@ -217,7 +294,7 @@ public class MainActivity extends Activity{
   goldHead.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));head.addView(goldHead);
   View hg=new View(this);hg.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));head.addView(hg);
   LinearLayout freeHead=col();freeHead.setGravity(Gravity.CENTER_HORIZONTAL);
-  freeHead.setPadding(dp(8),dp(9),dp(8),dp(9));freeHead.setBackground(bg(CARD2,14,1,LINE));
+  freeHead.setPadding(dp(7),dp(7),dp(7),dp(7));freeHead.setBackground(bg(CARD2,14,1,LINE));
   TextView fh=tv(t("🆓 Normal / Free","🆓 Normal / Free"),compact?14:15,TEXT,true);
   fh.setGravity(Gravity.CENTER);fh.setSingleLine(false);freeHead.addView(fh);
   TextView fs=tv(t("সবার জন্য","For everyone"),11,MUTED,true);
@@ -228,7 +305,7 @@ public class MainActivity extends Activity{
   for(int i=0;i<rows.length;i++){String[] r=rows[i];
    View line=new View(this);line.setBackgroundColor(LINE);
    LinearLayout.LayoutParams lp2=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));
-   lp2.setMargins(0,dp(compact?8:10),0,dp(compact?8:10));line.setLayoutParams(lp2);box.addView(line);
+   lp2.setMargins(0,dp(compact?6:8),0,dp(compact?6:8));line.setLayoutParams(lp2);box.addView(line);
    LinearLayout rowL=row();rowL.setGravity(Gravity.TOP);rowL.setBaselineAligned(false);
    rowL.addView(compareCell(r[0],r[1],r[2],true,compact));
    View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));rowL.addView(g);
@@ -237,35 +314,33 @@ public class MainActivity extends Activity{
   return box;}
  void goldGate(String featureBn,String featureEn){goldGate(featureBn,featureEn,1);}
  void goldGate(String featureBn,String featureEn,int minTier){
-  LinearLayout content=col();content.setPadding(dp(20),dp(14),dp(20),dp(4));
+  LinearLayout content=col();content.setPadding(dp(18),dp(12),dp(18),dp(4));
   String needBn=isGold()?" — আপনার বর্তমান "+tierDurationLabel(goldTier())+" মেয়াদে এটি নেই। এটি "+tierDurationLabel(minTier)+" বা তার বেশি মেয়াদের Gold-এর জন্য।"
    :" — এটি "+tierDurationLabel(minTier)+" বা তার বেশি মেয়াদের Gold Member-দের জন্য।";
   String needEn=isGold()?" — not in your current "+tierDurationLabel(goldTier())+" membership. It needs "+tierDurationLabel(minTier)+" or longer Gold."
    :" — for Gold Members with "+tierDurationLabel(minTier)+" or longer membership.";
-  TextView lead=tv(t(featureBn+needBn,featureEn+needEn),15,TEXT,true);
-  lead.setSingleLine(false);content.addView(lead);addGap(content,10);
-  content.addView(featureComparison(true));
-  TextView freeNote=tv(t("Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Username দিয়ে Email-এ Code চাইলেই পাবেন।",
-   "The Gold code is completely free — no money, admin makes no profit. Request by email with your username."),14,ACCENT,true);
+  TextView lead=tv(t(featureBn+needBn,featureEn+needEn),14.5f,TEXT,true);
+  lead.setSingleLine(false);content.addView(lead);addGap(content,8);
+  TextView freeNote=tv(t("Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Username দিয়ে Email-এ Code চাইলেই পাবেন। মেয়াদ যত বেশি, Feature তত বেশি।",
+   "The Gold code is completely free — no money, admin makes no profit. Request by email with your username. Longer duration unlocks more features."),13.5f,ACCENT,true);
   freeNote.setSingleLine(false);content.addView(freeNote);
-  ScrollView sv=new ScrollView(this);sv.addView(content);
   new AlertDialog.Builder(this,dlgTheme())
   .setTitle(t("⭐ Gold Member Feature","⭐ Gold Member Feature"))
-  .setView(sv)
+  .setView(content)
   .setPositiveButton(t("⭐ Gold Member পেজ","⭐ Gold Member Page"),(d,w)->showGold())
   .setNegativeButton(t("পরে","Later"),null).show();}
  void celebrate(String title,String msg,Runnable again){
-  LinearLayout box=col();box.setPadding(dp(8),0,dp(8),0);
+  LinearLayout box=col();box.setPadding(dp(10),0,dp(10),0);
   box.addView(new Views.Confetti(this));
-  TextView m=tv(msg,16,TEXT);m.setGravity(Gravity.CENTER);box.addView(m);
-  new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setView(box)
+  TextView m=tv(msg,15,TEXT);m.setGravity(Gravity.CENTER);box.addView(m);
+  AlertDialog dlg=new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setView(box)
    .setPositiveButton(t("আবার খেলুন","Play Again"),(d,w)->again.run())
-   .setNegativeButton(t("হোম","Home"),(d,w)->showHome()).setCancelable(false).show();}
+   .setNegativeButton(t("হোম","Home"),(d,w)->showHome()).setCancelable(false).create();
+  dlg.setOnDismissListener(d->dialogShowing=false);dialogShowing=true;dlg.show();}
  void animateCount(TextView tvv,int target,String prefix){
   android.animation.ValueAnimator va=android.animation.ValueAnimator.ofInt(0,target);
   va.setDuration(800);va.addUpdateListener(a->tvv.setText(prefix+num((int)a.getAnimatedValue())));va.start();}
- void pressAnim(View v){v.setOnTouchListener((view,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN)view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
-  else if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL)view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();return false;});}
+ void pressAnim(View v){/* No scale animation: it caused ghosting/overlap on some phones. Ripple + haptic is enough. */}
  // ---------- scores / level / streak ----------
  int totalPoints(){return sp().getInt("total_points",0);}
  static final String[] POINT_GAMES={"snake","puzzle","quiz","fruit"};
@@ -298,47 +373,236 @@ public class MainActivity extends Activity{
  int level(){return 1+totalPoints()/500;}
  int levelProgressPct(){return (totalPoints()%500)*100/500;}
  String levelTitle(){int l=level();if(l>=10)return t("কিংবদন্তি","Legend");if(l>=7)return t("মাস্টার","Master");if(l>=5)return t("চ্যাম্পিয়ন","Champion");if(l>=3)return t("প্রো খেলোয়াড়","Pro Player");if(l>=2)return t("উদীয়মান তারকা","Rising Star");return t("নতুন খেলোয়াড়","New Player");}
- void touchStreak(){String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
-  String last=sp().getString("streak_last","");if(today.equals(last))return;
+ boolean touchStreak(){String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
+  String last=sp().getString("streak_last","");if(today.equals(last))return false;
+  if(!last.isEmpty()&&today.compareTo(last)<0)return false; // clock moved back: keep streak
   Calendar c=Calendar.getInstance();c.add(Calendar.DAY_OF_YEAR,-1);
   String yest=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(c.getTime());
   int streak=yest.equals(last)?sp().getInt("streak",0)+1:1;
   sp().edit().putString("streak_last",today).putInt("streak",streak)
-   .putInt("best_streak",Math.max(streak,sp().getInt("best_streak",0))).apply();}
- /** Record a finished game: points added to total, best score kept, history appended. */
- void recordGame(String game,int score,int points){
+   .putInt("best_streak",Math.max(streak,sp().getInt("best_streak",0))).apply();return true;}
+ /** Record a finished game. Returns points actually earned.
+     Anti-farming: after many finished games of the same game in one
+     day, points taper (full -> half -> quarter) instead of stopping. */
+ int recordGame(String game,int score,int points){return recordGame(game,score,points,true);}
+ int recordGame(String game,int score,int points,boolean finished){
   ensurePerGamePoints();
+  String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
+  String dayKey="earn_day_"+game,countKey="earn_count_"+game;
+  int todayCount=today.equals(sp().getString(dayKey,""))?sp().getInt(countKey,0):0;
+  int base=Math.max(0,points);
+  int earned=base;
+  if(finished&&todayCount>=24)earned=Math.max(base>0?1:0,base/4);
+  else if(finished&&todayCount>=12)earned=Math.max(base>0?1:0,base/2);
+  boolean firstToday=touchStreak();
+  int bonus=0;
+  if(finished&&firstToday)bonus=25+Math.min(35,Math.max(0,sp().getInt("streak",1)-1)*5);
+  earned+=bonus;
   SharedPreferences.Editor e=sp().edit();
-  e.putInt("total_points",totalPoints()+Math.max(0,points));
-  e.putInt("points_"+game,sp().getInt("points_"+game,0)+Math.max(0,points));
-  e.putInt("played_"+game,sp().getInt("played_"+game,0)+1);
+  e.putInt("total_points",totalPoints()+earned);
+  e.putInt("points_"+game,sp().getInt("points_"+game,0)+earned);
+  if(finished){e.putInt("played_"+game,sp().getInt("played_"+game,0)+1);
+   e.putString(dayKey,today);e.putInt(countKey,todayCount+1);}
   if(score>sp().getInt("best_"+game,0))e.putInt("best_"+game,score);
   String hist=sp().getString("history","");String entry=game+":"+score+":"+System.currentTimeMillis();
   hist=hist.isEmpty()?entry:entry+";"+hist;
   String[] parts=hist.split(";");if(parts.length>50)hist=String.join(";",Arrays.copyOf(parts,50));
-  e.putString("history",hist);e.apply();touchStreak();maybeAutoBackup();}
+  e.putString("history",hist);e.apply();
+  if(bonus>0)toast(t("🔥 প্রতিদিনের প্রথম গেম বোনাস +","🔥 First game of the day bonus +")+num(bonus)+t(" Points"," points"));
+  awardBadgeRewards();maybeAutoBackup();return earned;}
+ /** Newly unlocked badges pay a one-time 25-point reward each.
+     Badges already unlocked before v1.5 are marked, not paid. */
+ void awardBadgeRewards(){
+  List<Badge> all=badges();Set<String> rewarded=new HashSet<>();
+  String stored=sp().getString("rewarded_badges","");
+  if(!stored.isEmpty())rewarded.addAll(Arrays.asList(stored.split("\\|")));
+  if(!sp().getBoolean("badge_rewards_v15",false)){
+   for(Badge b:all)if(b.unlocked)rewarded.add(b.titleEn);
+   sp().edit().putString("rewarded_badges",String.join("|",rewarded))
+    .putBoolean("badge_rewards_v15",true).apply();return;}
+  int newly=0;String names="";
+  for(Badge b:all)if(b.unlocked&&!rewarded.contains(b.titleEn)){
+   rewarded.add(b.titleEn);newly++;names+=(names.isEmpty()?"":", ")+(bn()?b.titleBn:b.titleEn);}
+  if(newly>0){int pay=newly*25;
+   sp().edit().putInt("total_points",totalPoints()+pay).putInt("points_bonus",sp().getInt("points_bonus",0)+pay)
+    .putString("rewarded_badges",String.join("|",rewarded)).apply();
+   toast(t("🏆 নতুন Badge: ","🏆 New badge: ")+names+"  +"+num(pay)+t(" Points"," points"));}}
  int playedTotal(){int s=0;for(String g:new String[]{"snake","puzzle","quiz","fruit","number","math"})s+=sp().getInt("played_"+g,0);return s;}
  // ---------- lifecycle ----------
  protected void onCreate(Bundle b){super.onCreate(b);palette();Prefs.ensureChannels(this);Prefs.scheduleAll(this);
   getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   if(!sp().getBoolean("intro_done",false)){showIntro(0,false);return;}
-  if(hasLock()){showLock();return;}
-  unlocked=true;showHome();maybeUpdatePopup();backgroundUpdateCheck();}
- protected void onPause(){super.onPause();sp().edit().putLong("last_active",System.currentTimeMillis()).apply();
-  if(sRunning&&!sOver){sPaused=true;handler.removeCallbacks(snakeTick);if(snakePauseBtn!=null)snakePauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));}
-  if(fRunning&&!fOver){fPaused=true;if(fruitPauseBtn!=null)fruitPauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));}
-  handler.removeCallbacks(quizTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(fruitTick);}
- protected void onResume(){super.onResume();palette();
-  if(unlocked&&hasLock()&&!"lock".equals(screen)){
+  boolean restored=false;
+  if(b!=null)restored=restoreInstanceState(b);
+  if(hasLock()&&!unlocked){showLock();return;}
+  unlocked=true;
+  if(!restored)showHome();
+  maybeUpdatePopup();backgroundUpdateCheck();maybeAskNotificationPermission();}
+ protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);
+  out.putBoolean("unlocked",unlocked);out.putString("screen",screen);out.putString("tab",tab);
+  out.putBoolean("member_flipped",memberCardFlipped);
+  // Snake
+  StringBuilder sb=new StringBuilder();for(Point pt:snake)sb.append(pt.x).append(",").append(pt.y).append(";");
+  out.putString("snake_body",sb.toString());out.putInt("snake_food_x",food.x);out.putInt("snake_food_y",food.y);
+  out.putInt("snake_dir",sDir);out.putInt("snake_next",sNextDir);out.putInt("snake_score",sScore);
+  out.putInt("snake_speed",sSpeed);out.putBoolean("snake_running",sRunning&&!sOver);
+  out.putBoolean("snake_over",sOver);out.putBoolean("snake_recorded",sRecorded);
+  // Puzzle
+  out.putInt("puzzle_size",pSize);out.putIntArray("puzzle_tiles",pTiles.clone());
+  out.putInt("puzzle_moves",pMoves);out.putInt("puzzle_secs",pSecs);
+  out.putBoolean("puzzle_won",pWon);out.putBoolean("puzzle_started",pStarted);
+  out.putBoolean("puzzle_recorded",pRecorded);out.putBoolean("puzzle_paused",pPaused);
+  // Quiz (question text identifies it in the source pool)
+  StringBuilder qb=new StringBuilder();for(QuizData.Q q:qRound)qb.append(q.qEn).append("\u0001");
+  out.putString("quiz_questions",qb.toString());out.putString("quiz_category",qCategory);
+  out.putBoolean("quiz_hard",qHard);out.putInt("quiz_idx",qIdx);out.putInt("quiz_score",qScore);
+  out.putInt("quiz_correct",qCorrect);out.putInt("quiz_time",qTime);
+  out.putBoolean("quiz_life",qLife);out.putBoolean("quiz_recorded",qRecorded);
+  out.putBoolean("quiz_answered",qAnswered);
+  // Fruit
+  out.putInt("fruit_speed",fSpeedLevel);out.putInt("fruit_score",fScore);out.putInt("fruit_lives",fLives);
+  out.putInt("fruit_combo",fCombo);out.putInt("fruit_best_combo",fBestCombo);
+  out.putInt("fruit_caught",fCaught);out.putInt("fruit_missed",fMissed);out.putInt("fruit_time",fTimeMs);
+  out.putFloat("fruit_basket",basketX);out.putBoolean("fruit_running",fRunning&&!fOver);
+  out.putBoolean("fruit_over",fOver);out.putBoolean("fruit_recorded",fRecorded);
+  StringBuilder fb=new StringBuilder();
+  for(FruitItem it:fruitItems)fb.append(it.x).append(",").append(it.y).append(",").append(it.speed)
+   .append(",").append(it.points).append(",").append(it.kind).append(",").append(it.emoji).append(";");
+  out.putString("fruit_items",fb.toString());}
+ boolean restoreInstanceState(Bundle b){
+  memberCardFlipped=b.getBoolean("member_flipped",false);
+  // Only stay unlocked across process death inside the auto-lock window.
+  if(b.getBoolean("unlocked",false)&&hasLock()){
    int mins=sp().getInt("auto_lock_min",0);
-   if(mins>=0&&System.currentTimeMillis()-sp().getLong("last_active",0)>=mins*60000L){unlocked=false;showLock();return;}}
-  // resume timers for the visible game
-  if("puzzle".equals(screen)&&!pWon){handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}
-  if("quiz".equals(screen)&&!qAnswered&&qIdx<qRound.size()){handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,1000);}
-  if("fruit".equals(screen)&&fRunning&&!fPaused&&!fOver){handler.removeCallbacks(fruitTick);handler.postDelayed(fruitTick,50);}}
- public void onBackPressed(){if(backTo!=null&&!"home".equals(screen)){Runnable r=backTo;backTo=null;r.run();}
-  else if(!"home".equals(screen)&&!"intro".equals(screen)&&!"lock".equals(screen))showHome();
+   unlocked=mins<0||System.currentTimeMillis()-sp().getLong("last_active",0)<Math.max(1,mins)*60000L;
+  }else unlocked=b.getBoolean("unlocked",false)||!hasLock();
+  if(hasLock()&&!unlocked)return false;
+  String scr=b.getString("screen","home");
+  try{
+   if("snake".equals(scr)){snake.clear();
+    for(String part:b.getString("snake_body","").split(";")){if(part.isEmpty())continue;
+     String[] xy=part.split(",");snake.add(new Point(Integer.parseInt(xy[0]),Integer.parseInt(xy[1])));}
+    if(snake.isEmpty())return false;
+    food=new Point(b.getInt("snake_food_x",14),b.getInt("snake_food_y",10));
+    sDir=b.getInt("snake_dir",1);sNextDir=b.getInt("snake_next",sDir);sScore=b.getInt("snake_score",0);
+    sSpeed=Math.max(0,Math.min(3,b.getInt("snake_speed",1)));sOver=b.getBoolean("snake_over",false);
+    sRecorded=b.getBoolean("snake_recorded",false);sPaused=true;sRunning=false;
+    showSnakeKeep(false);sPaused=b.getBoolean("snake_running",false)&&!sOver;
+    if(sPaused){sRunning=true;if(snakePauseBtn!=null)snakePauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));
+     if(snakeBoard!=null)snakeBoard.invalidate();}
+    return true;}
+   if("puzzle".equals(scr)){pSize=b.getInt("puzzle_size",3);
+    int[] tiles=b.getIntArray("puzzle_tiles");if(tiles==null||tiles.length!=pSize*pSize)return false;
+    pTiles=tiles;pMoves=b.getInt("puzzle_moves",0);pSecs=b.getInt("puzzle_secs",0);
+    pWon=b.getBoolean("puzzle_won",false);pStarted=b.getBoolean("puzzle_started",true);
+    pRecorded=b.getBoolean("puzzle_recorded",false);pPaused=b.getBoolean("puzzle_paused",false);
+    showPuzzle();return true;}
+   if("quiz".equals(scr)||"quizresult".equals(scr)){
+    qCategory=b.getString("quiz_category","all");qHard=b.getBoolean("quiz_hard",false);
+    List<QuizData.Q> pool=new ArrayList<>();
+    pool.addAll(qCategory.startsWith("gold:")?GoldQuizData.ALL:QuizData.ALL);
+    qRound=new ArrayList<>();
+    for(String qEn:b.getString("quiz_questions","").split("\u0001")){
+     if(qEn.isEmpty())continue;for(QuizData.Q q:pool)if(q.qEn.equals(qEn)){qRound.add(q);break;}}
+    if(qRound.isEmpty())return false;
+    qIdx=Math.min(b.getInt("quiz_idx",0),qRound.size()-1);qScore=b.getInt("quiz_score",0);
+    qCorrect=b.getInt("quiz_correct",0);qLife=b.getBoolean("quiz_life",false);
+    qRecorded=b.getBoolean("quiz_recorded",false);
+    if(b.getBoolean("quiz_answered",false))qIdx=Math.min(qIdx+1,qRound.size());
+    if(qIdx>=qRound.size()){finishQuiz();return true;}
+    showQuizQuestion();
+    qTime=Math.max(1,Math.min(quizHardActive()?10:20,b.getInt("quiz_time",quizHardActive()?10:20)));
+    qDeadlineMs=System.currentTimeMillis()+qTime*1000L;updateQuizTimer();return true;}
+   if("fruit".equals(scr)){fSpeedLevel=Math.max(0,Math.min(2,b.getInt("fruit_speed",0)));
+    fScore=b.getInt("fruit_score",0);fLives=b.getInt("fruit_lives",3);fCombo=b.getInt("fruit_combo",0);
+    fBestCombo=b.getInt("fruit_best_combo",0);fCaught=b.getInt("fruit_caught",0);
+    fMissed=b.getInt("fruit_missed",0);fTimeMs=b.getInt("fruit_time",45000);
+    basketX=b.getFloat("fruit_basket",0.5f);fOver=b.getBoolean("fruit_over",false);
+    fRecorded=b.getBoolean("fruit_recorded",false);fruitItems.clear();
+    for(String part:b.getString("fruit_items","").split(";")){if(part.isEmpty())continue;
+     String[] f=part.split(",",6);if(f.length<6)continue;
+     FruitItem it=new FruitItem(Float.parseFloat(f[0]),Float.parseFloat(f[2]),f[5],
+      Integer.parseInt(f[3]),Integer.parseInt(f[4]));it.y=Float.parseFloat(f[1]);fruitItems.add(it);}
+    fRunning=b.getBoolean("fruit_running",false)&&!fOver;fPaused=fRunning;
+    showFruit();fRunning=b.getBoolean("fruit_running",false)&&!fOver;fPaused=fRunning;
+    if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
+    if(fruitBoard!=null)fruitBoard.invalidate();return true;}
+  }catch(Exception ignored){return false;}
+  return false;}
+ void maybeAskNotificationPermission(){
+  if(Build.VERSION.SDK_INT<33||!sp().getBoolean("notifications",true))return;
+  if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+   ==android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+  if(sp().getBoolean("notif_perm_asked",false))return;
+  sp().edit().putBoolean("notif_perm_asked",true).apply();
+  requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},201);}
+ protected void onPause(){super.onPause();activityResumed=false;
+  if(!externalLaunch)sp().edit().putLong("last_active",System.currentTimeMillis()).apply();
+  saveScrollPosition();
+  if(sRunning&&!sOver){sPaused=true;handler.removeCallbacks(snakeTick);if(snakePauseBtn!=null)snakePauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));if(snakeBoard!=null)snakeBoard.invalidate();}
+  if(fRunning&&!fOver){fPaused=true;if(fruitPauseBtn!=null)fruitPauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));if(fruitBoard!=null)fruitBoard.invalidate();}
+  handler.removeCallbacks(quizTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(fruitTick);
+  if(!externalLaunch)pauseBackgroundSong();}
+ protected void onResume(){super.onResume();activityResumed=true;palette();
+  boolean returningExternal=externalLaunch;externalLaunch=false;
+  if(pendingGoldEmail){pendingGoldEmail=false;
+   new AlertDialog.Builder(this,dlgTheme()).setTitle(t("✉️ Email পাঠিয়েছেন?","✉️ Did you send the email?"))
+    .setMessage(t("Email পাঠিয়ে থাকলে হ্যাঁ চাপুন — তারপর Code বসানোর ধাপ (ধাপ ২) আসবে। না পাঠালে ধাপ ১-এই থাকবেন।",
+     "If you sent it, tap Yes — then step 2 (enter code) appears. If not, you stay on step 1."))
+    .setPositiveButton(t("হ্যাঁ, পাঠিয়েছি","Yes, sent"),(d,w)->{sp().edit().putBoolean("gold_requested",true).apply();showGold();})
+    .setNegativeButton(t("না, পাঠাইনি","No, not yet"),null).show();}
+  if(unlocked&&hasLock()&&!"lock".equals(screen)&&!returningExternal){
+   int mins=sp().getInt("auto_lock_min",0);
+   if(mins>=0&&System.currentTimeMillis()-sp().getLong("last_active",0)>=mins*60000L){
+    unlocked=false;stopTimers();pauseBackgroundSong();showLock();return;}}
+  if(returningExternal)sp().edit().putLong("last_active",System.currentTimeMillis()).apply();
+  if(unlocked)startBackgroundSong();
+  // Quiz timer is deadline-based: time in background still counts.
+  if("quiz".equals(screen)&&!qAnswered&&qIdx<qRound.size()&&!qPaused){
+   qTime=(int)Math.ceil((qDeadlineMs-System.currentTimeMillis())/1000.0);updateQuizTimer();
+   if(qTime<=0){answerQuiz(-1,null);return;}
+   handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);}
+  if("puzzle".equals(screen)&&!pWon&&!pPaused){handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}
+  if("fruit".equals(screen)&&fRunning&&!fPaused&&!fOver){handler.removeCallbacks(fruitTick);handler.postDelayed(fruitTick,50);}
+  maybeUpdatePopup();}
+ protected void onDestroy(){stopBackgroundSong();
+  try{if(effectPlayer!=null)effectPlayer.release();}catch(Exception ignored){}
+  try{if(tone!=null)tone.release();}catch(Exception ignored){}
+  super.onDestroy();}
+ public void onBackPressed(){
+  // Lock/intro can never be bypassed with Back (stale backTo included).
+  if("lock".equals(screen)||"locksetup".equals(screen)||"intro".equals(screen)){
+   moveTaskToBack(true);return;}
+  collectPartialPoints();
+  if(backTo!=null&&!"home".equals(screen)){Runnable r=backTo;backTo=null;r.run();}
+  else if(!"home".equals(screen))showHome();
   else super.onBackPressed();}
+ /** Award already-earned progress once when leaving a game early. */
+ void collectPartialPoints(){
+  // Collect progress so far without ending the game: finishing later
+  // only pays the remaining difference (no double points).
+  try{
+   if("snake".equals(screen)&&!sOver&&sScore>0){
+    int base=sScore*3/2+10;
+    if(base>sPartialBase){int earned=recordGame("snake",sScore,base-sPartialBase,false);
+     sPartialBase=base;
+     toast(t("🐍 Snake Points জমা হয়েছে +","🐍 Snake points collected +")+num(earned));}}
+   else if("quiz".equals(screen)&&qScore>qPartialBase){
+    int earned=recordGame("quiz",qScore,qScore-qPartialBase,false);
+    qPartialBase=qScore;
+    toast(t("🧠 Quiz Points জমা হয়েছে +","🧠 Quiz points collected +")+num(earned));}
+   else if("fruit".equals(screen)&&!fOver&&fScore>0){
+    int base=fScore+fCaught*2;
+    if(base>fPartialBase){int earned=recordGame("fruit",fScore,base-fPartialBase,false);
+     fPartialBase=base;
+     toast(t("🍎 Fruit Catch Points জমা হয়েছে +","🍎 Fruit Catch points collected +")+num(earned));}}
+   else if("puzzle".equals(screen)&&!pWon&&pMoves>=8){
+    int correct=0;for(int i=0;i<pTiles.length-1;i++)if(pTiles[i]==i+1)correct++;
+    int base=correct>=3?correct*(pSize==3?5:8):0;
+    if(base>pPartialBase){int earned=recordGame("puzzle",base,base-pPartialBase,false);
+     pPartialBase=base;
+     toast(t("🧩 Puzzle অগ্রগতির Points +","🧩 Puzzle progress points +")+num(earned));}}
+  }catch(Exception ignored){}}
  void stopTimers(){handler.removeCallbacks(snakeTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(quizTick);handler.removeCallbacks(fruitTick);sRunning=false;fRunning=false;}
  // ---------- scaffold ----------
  Bitmap cachedProfile=null;long cachedProfileMtime=-1;
@@ -351,62 +615,103 @@ public class MainActivity extends Activity{
  ImageView avatarView(int sizeDp){ImageView iv=new ImageView(this);iv.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp),dp(sizeDp)));
   Bitmap bm=profileBitmap();
   if(bm!=null){iv.setImageBitmap(bm);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);}
-  else{iv.setImageResource(android.R.drawable.sym_def_app_icon);iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);iv.setPadding(dp(6),dp(6),dp(6),dp(6));}
+  else{iv.setImageBitmap(defaultAvatarBitmap());iv.setScaleType(ImageView.ScaleType.CENTER_CROP);}
+  iv.setContentDescription(t("প্রোফাইল ছবি","Profile photo"));
   GradientDrawable oval=new GradientDrawable();oval.setShape(GradientDrawable.OVAL);oval.setColor(CARD2);oval.setStroke(dp(2),ACCENT);
   iv.setBackground(oval);iv.setClipToOutline(true);return iv;}
+ Bitmap defaultAvatarBitmap(){int size=256;Bitmap bm=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+  Canvas cv=new Canvas(bm);Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+  paint.setShader(new LinearGradient(0,0,size,size,0xFF0B4229,0xFF07301E,Shader.TileMode.CLAMP));
+  cv.drawRect(0,0,size,size,paint);paint.setShader(null);
+  paint.setColor(0xFFD4AF37);cv.drawCircle(size/2f,size*0.38f,size*0.20f,paint);
+  paint.setColor(0xFF10B981);cv.drawOval(size*0.16f,size*0.62f,size*0.84f,size*1.12f,paint);
+  String name=sp().getString("profile_name","").trim();
+  if(!name.isEmpty()){paint.setColor(0xFF1A1405);paint.setTextAlign(Paint.Align.CENTER);
+   paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(size*0.24f);
+   cv.drawText(name.substring(0,1).toUpperCase(Locale.US),size/2f,size*0.47f,paint);}
+  return bm;}
+ void saveScrollPosition(){if(currentScroll!=null&&!currentScrollKey.isEmpty())
+  scrollPositions.put(currentScrollKey,currentScroll.getScrollY());}
+ boolean scrollRestorable(String key){return !(key.equals("quiz")||key.equals("snake")
+  ||key.equals("fruit")||key.equals("puzzle")||key.equals("quizresult"));}
  void scaffold(LinearLayout content,String activeTab){
+  saveScrollPosition();
   palette();getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
-  LinearLayout root=col();root.setBackground(modernGrad(blend(BG,ACCENT,0.10f),BG,0,0,0));
-  // top bar
-  LinearLayout top=row();top.setPadding(dp(16),dp(12),dp(16),dp(8));
-  Views.Logo logo=new Views.Logo(this,ACCENT);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46)));
-  logo.setOnClickListener(v->showHome());top.addView(logo);
-  LinearLayout titles=col();titles.setLayoutParams(weight());titles.setPadding(dp(10),0,0,0);
-  titles.addView(tv("My Gaming App",20,TEXT,true));
-  titles.addView(tv(t("খেলুন, জিতুন, লেভেল বাড়ান","Play, win, level up"),12,MUTED));
+  getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  LinearLayout root=col();root.setBackground(modernGrad(blend(BG,ACCENT,0.08f),BG,0,0,0));
+  LinearLayout top=row();top.setPadding(dp(14),dp(9),dp(14),dp(6));
+  Views.Logo logo=new Views.Logo(this,ACCENT);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(40),dp(40)));
+  logo.setContentDescription("My Gaming App — "+t("হোম","Home"));
+  logo.setOnClickListener(v->{collectPartialPoints();showHome();});top.addView(logo);
+  LinearLayout titles=col();titles.setLayoutParams(weight());titles.setPadding(dp(9),0,dp(6),0);
+  TextView appName=tv("My Gaming App",18,TEXT,true);appName.setSingleLine(true);appName.setEllipsize(TextUtils.TruncateAt.END);
+  titles.addView(appName);
+  TextView tag=tv(t("খেলুন, জিতুন, লেভেল বাড়ান","Play, win, level up"),11.5f,MUTED);
+  tag.setSingleLine(true);tag.setEllipsize(TextUtils.TruncateAt.END);titles.addView(tag);
   top.addView(titles);
-  TextView pts=tv("⭐ "+num(totalPoints()),14,ACCENT,true);pts.setBackground(modernGrad(CARD2,CARD,999,1,LINE));pts.setElevation(dp(3));pts.setPadding(dp(12),dp(7),dp(12),dp(7));
-  pts.setOnClickListener(v->showStats());top.addView(pts);
-  View gap=new View(this);gap.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));top.addView(gap);
-  ImageView av=avatarView(42);av.setOnClickListener(v->showProfile());top.addView(av);
+  TextView pts=tv("⭐ "+num(totalPoints()),13.5f,ACCENT,true);
+  pts.setBackground(ripple(modernGrad(CARD2,CARD,999,1,blend(LINE,ACCENT,0.5f)),blend(ACCENT,0x00000000,0.5f)));
+  pts.setElevation(dp(2));pts.setPadding(dp(10),dp(6),dp(10),dp(6));pts.setSingleLine(true);
+  pts.setContentDescription(t("মোট Points ","Total points ")+num(totalPoints()));
+  pts.setOnClickListener(v->{collectPartialPoints();showStats();});top.addView(pts);
+  View gap=new View(this);gap.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));top.addView(gap);
+  ImageView av=avatarView(38);av.setOnClickListener(v->{collectPartialPoints();showProfile();});top.addView(av);
   root.addView(top);
-  ScrollView sv=new ScrollView(this);sv.setFillViewport(true);
-  content.setPadding(dp(16),dp(8),dp(16),dp(20));sv.addView(content);
+  ScrollView sv=new ScrollView(this);sv.setFillViewport(true);sv.setVerticalScrollBarEnabled(false);
+  content.setPadding(dp(14),dp(6),dp(14),dp(16));sv.addView(content);
   sv.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));root.addView(sv);
-  // bottom nav
-  LinearLayout navWrap=col();navWrap.setPadding(dp(12),dp(4),dp(12),dp(12));
-  LinearLayout nav=row();nav.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.05f),CARD,26,1,LINE));nav.setElevation(dp(10));nav.setPadding(dp(6),dp(7),dp(6),dp(7));
+  currentScroll=sv;currentScrollKey=screen;
+  LinearLayout navWrap=col();navWrap.setPadding(dp(10),dp(3),dp(10),dp(9));
+  LinearLayout nav=row();nav.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.05f),CARD,20,1,LINE));
+  nav.setElevation(dp(8));nav.setPadding(dp(5),dp(5),dp(5),dp(5));
   String[][] items={{"home","🏠",t("হোম","Home")},{"games","🎮",t("গেমস","Games")},{"stats","📊",t("পরিসংখ্যান","Stats")},{"profile","👤",t("প্রোফাইল","Profile")},{"settings","⚙️",t("সেটিংস","Settings")}};
-  for(String[] it:items){LinearLayout cell=col();cell.setGravity(Gravity.CENTER);cell.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
+  for(String[] it:items){LinearLayout cell=col();cell.setGravity(Gravity.CENTER);
+   cell.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
    boolean active=it[0].equals(activeTab);
-   TextView ic=tv(it[1],20,active?ACCENT:MUTED,true);ic.setGravity(Gravity.CENTER);cell.addView(ic);
-   TextView lb=tv(it[2],11,active?ACCENT:MUTED,active);lb.setGravity(Gravity.CENTER);cell.addView(lb);
-   if(active)cell.setBackground(modernGrad(blend(ACCENT,0xFFFFFFFF,0.14f),shade(ACCENT,0.82f),18,0,0));
-   if(active){ic.setTextColor(ONACCENT);lb.setTextColor(ONACCENT);}
-   cell.setPadding(0,dp(5),0,dp(5));
-   cell.setOnClickListener(v->{if(it[0].equals(activeTab))return;stopTimers();
+   TextView ic=tv(it[1],18,active?ONACCENT:TEXT,true);ic.setGravity(Gravity.CENTER);cell.addView(ic);
+   TextView lb=tv(it[2],10.5f,active?ONACCENT:MUTED,active);lb.setGravity(Gravity.CENTER);
+   lb.setSingleLine(true);lb.setEllipsize(TextUtils.TruncateAt.END);cell.addView(lb);
+   Drawable cellBg=active?modernGrad(blend(ACCENT,0xFFFFFFFF,0.14f),shade(ACCENT,0.82f),14,0,0)
+    :bg(0x00000000,14,0,0);
+   cell.setBackground(ripple(cellBg,blend(ACCENT,0x00000000,0.55f)));
+   cell.setPadding(dp(2),dp(4),dp(2),dp(4));cell.setClickable(true);cell.setFocusable(true);
+   cell.setContentDescription(it[2]+(active?t(" (বর্তমান পেজ)"," (current page)"):""));
+   cell.setOnClickListener(v->{if(it[0].equals(activeTab)){if(currentScroll!=null)currentScroll.smoothScrollTo(0,0);return;}
+    collectPartialPoints();stopTimers();vibrate(12);
     switch(it[0]){case "home":showHome();break;case "games":showGames();break;case "stats":showStats();break;case "profile":showProfile();break;default:showSettings();}});
    nav.addView(cell);}
-  navWrap.addView(nav);root.addView(navWrap);setContentView(root);root.setAlpha(0f);root.setTranslationY(dp(14));
-  root.animate().alpha(1f).translationY(0).setDuration(240).start();}
+  navWrap.addView(nav);root.addView(navWrap);
+  // No enter animation: alpha/translation caused ghosting over the old screen.
+  setContentView(root);
+  if(scrollRestorable(screen)){Integer y=scrollPositions.get(screen);
+   if(y!=null&&y>0)sv.post(()->sv.scrollTo(0,y));}}
+void scrollToView(View target){if(target==null||currentScroll==null)return;
+  currentScroll.post(()->{int y=0;View v=target;
+   while(v!=null&&v.getParent() instanceof View&&v.getParent()!=currentScroll){
+    y+=v.getTop();v=(View)v.getParent();}
+   currentScroll.smoothScrollTo(0,Math.max(0,y-dp(8)));});}
  LinearLayout pageTitle(LinearLayout parent,String title,Runnable back){
-  LinearLayout r=row();if(back!=null){Button bk=btn("←",false);bk.setMinWidth(dp(48));bk.setMinHeight(dp(48));bk.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));bk.setPadding(0,0,0,dp(2));bk.setTextSize(ts(22));bk.setOnClickListener(v->{stopTimers();back.run();});r.addView(bk);
-   View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(10),1));r.addView(g);}
-  TextView tvv=tv(title,24,TEXT,true);tvv.setLayoutParams(weight());r.addView(tvv);parent.addView(r);addGap(parent,14);return r;}
+  LinearLayout r=row();if(back!=null){Button bk=btn("←",false);bk.setMinWidth(dp(44));bk.setMinHeight(dp(44));
+   bk.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));bk.setPadding(0,0,0,dp(2));
+   setTextDp(bk,20);bk.setContentDescription(t("ফিরে যান","Go back"));
+   bk.setOnClickListener(v->{if(!"quiz".equals(screen))collectPartialPoints();stopTimers();back.run();});r.addView(bk);
+   View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(9),1));r.addView(g);}
+  TextView tvv=tv(title,21,TEXT,true);tvv.setLayoutParams(weight());r.addView(tvv);
+  parent.addView(r);addGap(parent,10);return r;}
  // ---------- home / games ----------
  String gameName(String g){switch(g){case "snake":return "Snake";case "puzzle":return t("Puzzle (ধাঁধা)","Puzzle");case "quiz":return "Quiz";case "fruit":return t("Fruit Catch (ফল ধরুন)","Fruit Catch");case "number":case "math":return t("আগের গেম","Previous game");default:return g;}}
  LinearLayout gameCard(LinearLayout parent,String icon,String title,String desc,String best,Runnable play){
   LinearLayout c=card();LinearLayout r=row();
   int[] gc=icon.contains("🐍")?new int[]{0xFF047857,0xFF34D399}:icon.contains("🧩")?new int[]{0xFF6D28D9,0xFFC084FC}:icon.contains("🧠")?new int[]{0xFF0369A1,0xFF38BDF8}:new int[]{0xFFB45309,0xFFFBBF24};
   c.setBackground(ripple(modernGrad(blend(CARD,gc[0],0.28f),CARD,26,1,blend(LINE,gc[1],0.45f)),blend(gc[1],0x00000000,0.55f)));
-  TextView ic=tv(icon,32,0xFFFFFFFF,true);ic.setGravity(Gravity.CENTER);
-  ic.setBackground(modernGrad(gc[1],gc[0],20,1,blend(gc[1],0xFFFFFFFF,0.35f)));ic.setElevation(dp(5));
-  ic.setLayoutParams(new LinearLayout.LayoutParams(dp(68),dp(68)));r.addView(ic);
-  LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(15),0,dp(8),0);
-  texts.addView(tv(title,20,TEXT,true));texts.addView(tv(desc,13,MUTED));
-  TextView bestTv=chip(best,gc[1]);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(0,dp(7),0,0);bestTv.setLayoutParams(bp);texts.addView(bestTv);r.addView(texts);
-  Button p=btn("▶",true);p.setTextSize(ts(20));p.setPadding(0,0,0,dp(2));p.setMinWidth(dp(54));p.setMinHeight(dp(54));
-  p.setLayoutParams(new LinearLayout.LayoutParams(dp(54),dp(54)));p.setContentDescription(title+" "+t("খেলুন","Play"));
+  TextView ic=tv(icon,27,0xFFFFFFFF,true);ic.setGravity(Gravity.CENTER);
+  ic.setBackground(modernGrad(blend(gc[1],0xFFFFFFFF,0.25f),gc[0],16,1,blend(gc[1],0xFFFFFFFF,0.5f)));ic.setElevation(dp(4));
+  ic.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(56)));r.addView(ic);
+  LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(12),0,dp(6),0);
+  texts.addView(tv(title,17.5f,TEXT,true));texts.addView(tv(desc,12.5f,MUTED));
+  TextView bestTv=chip(best,gc[1]);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(0,dp(6),0,0);bestTv.setLayoutParams(bp);texts.addView(bestTv);r.addView(texts);
+  Button p=btn("▶",true);setTextDp(p,18);p.setPadding(0,0,0,dp(2));p.setMinWidth(dp(48));p.setMinHeight(dp(48));
+  p.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));p.setContentDescription(title+" "+t("খেলুন","Play"));
   p.setOnClickListener(v->{feedback(true);play.run();});r.addView(p);c.addView(r);
   c.setClickable(true);c.setFocusable(true);c.setContentDescription(title);
   c.setOnClickListener(v->{feedback(true);play.run();});pressAnim(c);parent.addView(c);return c;}
@@ -422,16 +727,16 @@ public class MainActivity extends Activity{
  }
  void showHome(){stopTimers();screen="home";tab="home";backTo=null;palette();LinearLayout l=col();
   String name=sp().getString("profile_name","");
-  l.addView(tv(name.isEmpty()?t("স্বাগতম! 👋","Welcome! 👋"):t("স্বাগতম, ","Welcome, ")+name+" 👋",22,TEXT,true));
-  l.addView(tv(t("আজ কোন গেমটা খেলবেন? সব গেম Offline — Internet লাগবে না।","Which game today? All games work offline."),14,MUTED));addGap(l,12);
+  l.addView(tv(name.isEmpty()?t("স্বাগতম! 👋","Welcome! 👋"):t("স্বাগতম, ","Welcome, ")+name+" 👋",20,TEXT,true));
+  l.addView(tv(t("আজ কোন গেমটা খেলবেন? সব গেম Offline — Internet লাগবে না। প্রতিদিনের প্রথম গেমে বোনাস Points!","Which game today? All offline. First game each day earns bonus points!"),13,MUTED));addGap(l,9);
   // hero level card
   LinearLayout hero=card();hero.setBackground(bg(CARD2,20,2,ACCENT));
   LinearLayout hr=row();LinearLayout ht=col();ht.setLayoutParams(weight());
   ht.addView(tv(t("⭐ মোট Points","⭐ Total Points"),13,MUTED,true));
-  TextView totalTv=tv(num(totalPoints()),32,ACCENT,true);ht.addView(totalTv);animateCount(totalTv,totalPoints(),"");
+  TextView totalTv=tv(num(totalPoints()),28,ACCENT,true);ht.addView(totalTv);animateCount(totalTv,totalPoints(),"");
   ht.addView(tv(levelTitle(),14,TEXT,true));hr.addView(ht);
   LinearLayout ht2=col();ht2.setGravity(Gravity.END);
-  TextView lv=tv(t("Level ","Level ")+num(level()),20,TEXT,true);lv.setGravity(Gravity.END);ht2.addView(lv);
+  TextView lv=tv(t("Level ","Level ")+num(level()),18,TEXT,true);lv.setGravity(Gravity.END);ht2.addView(lv);
   TextView st=tv("🔥 "+num(sp().getInt("streak",0))+t(" দিনের Streak","-day streak"),14,MUTED);st.setGravity(Gravity.END);ht2.addView(st);
   TextView pl=tv("🎮 "+num(playedTotal())+t("টি গেম খেলা হয়েছে"," games played"),13,MUTED);pl.setGravity(Gravity.END);ht2.addView(pl);
   hr.addView(ht2);hero.addView(hr);addGap(hero,10);
@@ -439,20 +744,25 @@ public class MainActivity extends Activity{
   pb.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);hero.addView(pb);
   hero.addView(tv(t("পরের Level-এর জন্য আর ","")+num(500-(totalPoints()%500))+t(" Points লাগবে"," points to next level"),12,MUTED));
   addGap(hero,12);
-  hero.addView(tv(t("🎮 গেম অনুযায়ী আলাদা Points","🎮 Points by game"),15,TEXT,true));addGap(hero,6);
+  hero.addView(tv(t("🎮 গেম অনুযায়ী আলাদা Points","🎮 Points by game"),14.5f,TEXT,true));addGap(hero,6);
   String[][] pointRows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"🧠 Quiz","quiz"},
-   {"🍎 "+t("Fruit Catch (ফল ধরুন)","Fruit Catch"),"fruit"}};
-  for(String[] pr:pointRows){LinearLayout prow=row();prow.setPadding(dp(10),dp(7),dp(10),dp(7));
-   prow.setBackground(bg(CARD,12,1,LINE));
-   TextView pn=tv(pr[0],14,TEXT,true);pn.setLayoutParams(weight());prow.addView(pn);
-   prow.addView(tv("⭐ "+num(gamePoints(pr[1]))+t(" Points"," points"),14,ACCENT,true));
-   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.setMargins(0,0,0,dp(6));
+   {"🍎 "+t("Fruit Catch","Fruit Catch"),"fruit"}};
+  for(int rowI=0;rowI<2;rowI++){LinearLayout prow=row();prow.setGravity(Gravity.TOP);
+   for(int colI=0;colI<2;colI++){String[] pr=pointRows[rowI*2+colI];
+    LinearLayout cell=col();cell.setPadding(dp(9),dp(7),dp(9),dp(7));
+    cell.setBackground(bg(CARD,12,1,LINE));
+    cell.addView(tv(pr[0],13,TEXT,true));
+    cell.addView(tv("⭐ "+num(gamePoints(pr[1]))+t(" Points"," points"),13.5f,ACCENT,true));
+    cell.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));prow.addView(cell);
+    if(colI==0){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));prow.addView(g);}}
+   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.setMargins(0,0,0,dp(7));
    prow.setLayoutParams(pp);hero.addView(prow);}
+  if(sp().getInt("points_bonus",0)>0)hero.addView(tv(t("🏆 Badge বোনাস Points: ","🏆 Badge bonus points: ")+num(sp().getInt("points_bonus",0)),12,MUTED));
   if(legacyPoints()>0)hero.addView(tv(t("🕰 আগের জমানো Points (কোন গেমের তা পুরোনো হিসাব থেকে জানা যায়নি): ","🕰 Earlier points (game not recorded in old data): ")+num(legacyPoints()),12,MUTED));
   l.addView(hero);
   section(l,t("🎮 গেমস","🎮 Games"));addGameCards(l);
   LinearLayout goldCard=card();goldCard.setBackground(grad(0xFF8A6508,0xFFD4AF37,18));
-  goldCard.addView(tv(isGold()?t("👑 আপনি Gold Member ⭐","👑 You are a Gold Member ⭐"):t("👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি!","👑 Gold Member (Premium) — code is completely free!"),17,0xFF1A1405,true));
+  goldCard.addView(tv(isGold()?t("👑 আপনি Gold Member ⭐","👑 You are a Gold Member ⭐"):t("👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি!","👑 Gold Member (Premium) — code is completely free!"),16,0xFF1A1405,true));
   goldCard.addView(tv(isGold()?(goldTier()>=5?t("⭐ Lifetime (আজীবন) চালু আছে — সব Feature খোলা","⭐ Lifetime active — all features unlocked")
     :tierDurationLabel(goldTier())+t(" • বাকি "," • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন • মেয়াদ শেষ: "," days left • Expires: ")+Gold.expiryIso(this))
    :t("কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Extra Quiz, Hard Level, Royal Theme, Unlimited Lifeline আনলক করুন।","No money, admin makes no profit. Unlock extra quiz, hard levels, royal themes, unlimited lifelines."),13,0xFF3A2E05));
@@ -520,12 +830,13 @@ public class MainActivity extends Activity{
  void showBadges(){stopTimers();screen="badges";backTo=()->showHome();palette();LinearLayout l=col();
   pageTitle(l,t("🏆 Achievements","🏆 Achievements"),()->showHome());
   l.addView(tv(t("আনলক হয়েছে ","Unlocked ")+num(unlockedBadges())+"/"+num(badges().size())+t("টি Badge। খেলতে থাকুন, বাকিগুলোও আনলক হবে!"," badges. Keep playing to unlock the rest!"),14,MUTED));addGap(l,12);
-  for(Badge b:badges()){LinearLayout c=card();if(!b.unlocked)c.setAlpha(0.65f);LinearLayout r=row();
-   TextView ic=tv(b.unlocked?b.icon:"🔒",26,ACCENT,true);ic.setGravity(Gravity.CENTER);
-   ic.setBackground(b.unlocked?grad(0xFFB8860B,0xFFFFD700,14):bg(CARD2,14,1,LINE));if(b.unlocked)ic.setTextColor(0xFF1A1405);
-   ic.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(56)));r.addView(ic);
+  for(Badge b:badges()){LinearLayout c=card();LinearLayout r=row();
+   TextView ic=tv(b.unlocked?b.icon:"🔒",23,ACCENT,true);ic.setGravity(Gravity.CENTER);
+   ic.setBackground(b.unlocked?grad(0xFFB8860B,0xFFFFD700,13):bg(CARD2,13,1,blend(LINE,ACCENT,0.4f)));
+   if(b.unlocked)ic.setTextColor(0xFF1A1405);
+   ic.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));r.addView(ic);
    LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(12),0,0,0);
-   texts.addView(tv(bn()?b.titleBn:b.titleEn,16,TEXT,true));
+   texts.addView(tv(bn()?b.titleBn:b.titleEn,15,TEXT,true));
    texts.addView(tv(bn()?b.descBn:b.descEn,13,MUTED));
    texts.addView(tv((b.unlocked?t("✅ আনলক হয়েছে","✅ Unlocked"):t("অগ্রগতি: ","Progress: ")+b.progress),13,b.unlocked?ACCENT:MUTED,true));
    r.addView(texts);c.addView(r);l.addView(c);}
@@ -544,7 +855,8 @@ public class MainActivity extends Activity{
    Button p=btn(t("🎮 গেম খেলুন","🎮 Play a Game"),true);p.setOnClickListener(v->showGames());addGap(chartCard,8);chartCard.addView(p);}
   else{List<String> labels=Arrays.asList("Snake","Puzzle","Quiz","Fruit");
    List<Integer> vals=Arrays.asList(sp().getInt("best_snake",0),sp().getInt("best_puzzle",0),sp().getInt("best_quiz",0),sp().getInt("best_fruit",0));
-   chartCard.addView(new Views.Bars(this,labels,vals,ACCENT,TEXT,MUTED,bn()));}
+   chartCard.addView(new Views.Bars(this,labels,vals,ACCENT,TEXT,MUTED,bn()));
+   chartCard.addView(tv(t("প্রতিটি Bar সেই গেমের সেরা Score অনুযায়ী মাপা (Puzzle-এ Points)।","Each bar is scaled to that game's best score (Puzzle: points)."),11.5f,MUTED));}
   l.addView(chartCard);
   section(l,t("গেম অনুযায়ী","By Game"));
   String[][] rows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"🧠 Quiz","quiz"},{"🍎 "+t("Fruit Catch (ফল ধরুন)","Fruit Catch"),"fruit"}};
@@ -565,7 +877,7 @@ public class MainActivity extends Activity{
     LinearLayout c=card();LinearLayout rr=row();LinearLayout texts=col();texts.setLayoutParams(weight());
     texts.addView(tv(gameName(f[0]),15,TEXT,true));
     long when=0;try{when=Long.parseLong(f[2]);}catch(Exception ignored){}texts.addView(tv(Prefs.timeLabel(this,when),12,MUTED));rr.addView(texts);
-    rr.addView(tv(num(f[1]),16,ACCENT,true));c.addView(rr);l.addView(c);}}
+    rr.addView(tv(t("Score ","Score ")+num(f[1]),14.5f,ACCENT,true));c.addView(rr);l.addView(c);}}
   menuRow(l,"🏆",t("Achievements / Badges","Achievements / Badges"),num(unlockedBadges())+"/"+num(badges().size())+t(" আনলক"," unlocked"),()->showBadges());
   scaffold(l,"stats");}
  // ---------- profile ----------
@@ -575,70 +887,88 @@ public class MainActivity extends Activity{
    sp().edit().putString("member_id",id).apply();}
   return id;}
  LinearLayout memberCard(){
-  // Empty profile fields stay hidden on the card too.
+  // Compact member card with in-place 3D flip (front <-> points by game),
+  // like the user's other apps. Empty profile fields stay hidden.
   String name=sp().getString("profile_name","").trim(),bio=sp().getString("profile_bio","").trim();
   String uname=Gold.username(this);boolean gold=isGold();
-  LinearLayout c=card();c.setPadding(dp(20),dp(18),dp(20),dp(18));c.setElevation(dp(12));
-  c.setBackground(modernGrad(gold?0xFF3A2A05:0xFF07301E,gold?0xFF8A6508:0xFF0B4229,28,2,0xFFD4AF37));
+  LinearLayout c=card();c.setPadding(dp(16),dp(13),dp(16),dp(13));c.setElevation(dp(10));
+  c.setBackground(modernGrad(gold?0xFF3A2A05:0xFF07301E,gold?0xFF8A6508:0xFF0B4229,22,2,0xFFD4AF37));
   int cardText=0xFFFFF8E7,cardMuted=0xFFE8DCC0;
   LinearLayout top=row();
-  Views.Logo logo=new Views.Logo(this,0xFFD4AF37);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));top.addView(logo);
-  LinearLayout titles=col();titles.setLayoutParams(weight());titles.setPadding(dp(10),0,dp(8),0);
-  titles.addView(tv("My Gaming App",17,cardText,true));
-  titles.addView(tv(gold?t("👑 GOLD MEMBER","👑 GOLD MEMBER"):t("🎮 MEMBER","🎮 MEMBER"),12,0xFFFFD700,true));
+  Views.Logo logo=new Views.Logo(this,0xFFD4AF37);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(38),dp(38)));top.addView(logo);
+  LinearLayout titles=col();titles.setLayoutParams(weight());titles.setPadding(dp(9),0,dp(6),0);
+  titles.addView(tv("My Gaming App",15.5f,cardText,true));
+  titles.addView(tv(gold?t("👑 GOLD MEMBER","👑 GOLD MEMBER"):t("🎮 MEMBER","🎮 MEMBER"),11.5f,0xFFFFD700,true));
   top.addView(titles);
-  TextView seal=tv(gold?"👑":"🎮",26,0xFFFFD700,true);seal.setGravity(Gravity.CENTER);
+  TextView seal=tv(gold?"👑":"🎮",22,0xFFFFD700,true);seal.setGravity(Gravity.CENTER);
   seal.setBackground(modernGrad(0xFFFFD700,0xFFB8860B,999,1,0xFFFFF3C4));
-  seal.setLayoutParams(new LinearLayout.LayoutParams(dp(52),dp(52)));top.addView(seal);
-  c.addView(top);addGap(c,14);
-  if(!memberCardFlipped){
-   LinearLayout mid=row();mid.setGravity(Gravity.CENTER_VERTICAL);
-   ImageView av=avatarView(82);av.setLayoutParams(new LinearLayout.LayoutParams(dp(82),dp(82)));mid.addView(av);
-   LinearLayout who=col();who.setLayoutParams(weight());who.setPadding(dp(14),0,0,0);
-   TextView nm=tv(name.isEmpty()?t("My Gaming Member","My Gaming Member"):name,23,cardText,true);
-   nm.setSingleLine(false);who.addView(nm);
-   if(!uname.isEmpty())who.addView(tv("@"+uname,15,0xFFFFD700,true));
-   if(!bio.isEmpty()){TextView bi=tv(bio,13,cardMuted);bi.setSingleLine(false);who.addView(bi);}
-   who.addView(tv(levelTitle()+"  •  Level "+num(level()),13,cardMuted,true));
-   mid.addView(who);c.addView(mid);addGap(c,14);
-   LinearLayout stats=row();
-   String[][] cells={{"⭐",num(totalPoints()),t("মোট Points","Total Points")},
-    {"🏆",num(level()),t("Level","Level")},{"🔥",num(sp().getInt("streak",0)),t("Streak","Streak")}};
-   for(int i=0;i<cells.length;i++){LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);
-    cell.setPadding(dp(6),dp(9),dp(6),dp(9));cell.setBackground(bg(0x33000000,16,1,0x66D4AF37));
-    TextView v=tv(cells[i][0]+" "+cells[i][1],17,cardText,true);v.setGravity(Gravity.CENTER);cell.addView(v);
-    TextView lb=tv(cells[i][2],11,cardMuted,true);lb.setGravity(Gravity.CENTER);cell.addView(lb);
-    cell.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));stats.addView(cell);
-    if(i<cells.length-1){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));stats.addView(g);}}
-   c.addView(stats);addGap(c,12);
-   LinearLayout foot=row();
-   TextView idTv=tv(t("Member ID  ","Member ID  ")+num(memberId()),13,cardMuted,true);
-   idTv.setLayoutParams(weight());foot.addView(idTv);
-   TextView status=tv(gold?goldStatusLine():t("Normal / Free","Normal / Free"),13,0xFFFFD700,true);
-   status.setGravity(Gravity.END);foot.addView(status);c.addView(foot);
-  }else{
-   c.addView(tv(t("🎮 গেম অনুযায়ী আলাদা Points","🎮 Points by game"),17,cardText,true));addGap(c,8);
-   String[][] rows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"🧠 Quiz","quiz"},
-    {"🍎 "+t("Fruit Catch","Fruit Catch"),"fruit"}};
-   for(String[] r:rows){LinearLayout prow=row();prow.setPadding(dp(12),dp(8),dp(12),dp(8));
-    prow.setBackground(bg(0x33000000,14,1,0x66D4AF37));
-    TextView pn=tv(r[0],14,cardText,true);pn.setLayoutParams(weight());prow.addView(pn);
-    prow.addView(tv("⭐ "+num(gamePoints(r[1])),14,0xFFFFD700,true));
-    LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.setMargins(0,0,0,dp(7));
-    prow.setLayoutParams(pp);c.addView(prow);}
-   if(legacyPoints()>0)c.addView(tv(t("🕰 আগের Points: ","🕰 Earlier points: ")+num(legacyPoints()),12,cardMuted));
-   addGap(c,4);
-   c.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(totalPoints())
-    +"  •  Member ID "+num(memberId()),14,cardText,true));
-  }
-  addGap(c,10);
+  seal.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));top.addView(seal);
+  c.addView(top);addGap(c,10);
+  FrameLayout flipBox=new FrameLayout(this);
+  // ---- front ----
+  LinearLayout front=col();
+  LinearLayout mid=row();mid.setGravity(Gravity.CENTER_VERTICAL);
+  ImageView av=avatarView(64);av.setLayoutParams(new LinearLayout.LayoutParams(dp(64),dp(64)));mid.addView(av);
+  LinearLayout who=col();who.setLayoutParams(weight());who.setPadding(dp(12),0,0,0);
+  TextView nm=tv(name.isEmpty()?t("My Gaming Member","My Gaming Member"):name,20,cardText,true);
+  nm.setSingleLine(false);who.addView(nm);
+  if(!uname.isEmpty())who.addView(tv("@"+uname,14,0xFFFFD700,true));
+  if(!bio.isEmpty()){TextView bi=tv(bio,12.5f,cardMuted);bi.setSingleLine(false);who.addView(bi);}
+  who.addView(tv(levelTitle()+"  •  Level "+num(level()),12.5f,cardMuted,true));
+  mid.addView(who);front.addView(mid);addGap(front,10);
+  LinearLayout stats=row();
+  String[][] cells={{"⭐",num(totalPoints()),t("মোট Points","Total Points")},
+   {"🏆",num(level()),t("Level","Level")},{"🔥",num(sp().getInt("streak",0)),t("Streak","Streak")}};
+  for(int i=0;i<cells.length;i++){LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);
+   cell.setPadding(dp(5),dp(7),dp(5),dp(7));cell.setBackground(bg(0x33000000,13,1,0x66D4AF37));
+   TextView v=tv(cells[i][0]+" "+cells[i][1],15.5f,cardText,true);v.setGravity(Gravity.CENTER);cell.addView(v);
+   TextView lb=tv(cells[i][2],10.5f,cardMuted,true);lb.setGravity(Gravity.CENTER);cell.addView(lb);
+   cell.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));stats.addView(cell);
+   if(i<cells.length-1){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));stats.addView(g);}}
+  front.addView(stats);addGap(front,9);
+  LinearLayout foot=row();
+  TextView idTv=tv(t("Member ID  ","Member ID  ")+num(memberId()),12.5f,cardMuted,true);
+  idTv.setLayoutParams(weight());foot.addView(idTv);
+  TextView status=tv(gold?goldStatusLine():t("Normal / Free","Normal / Free"),12.5f,0xFFFFD700,true);
+  status.setGravity(Gravity.END);foot.addView(status);front.addView(foot);
+  // ---- back ----
+  LinearLayout back=col();
+  back.addView(tv(t("🎮 গেম অনুযায়ী আলাদা Points","🎮 Points by game"),15.5f,cardText,true));addGap(back,7);
+  String[][] rows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"🧠 Quiz","quiz"},
+   {"🍎 "+t("Fruit Catch","Fruit Catch"),"fruit"}};
+  for(int rowI=0;rowI<2;rowI++){LinearLayout prow=row();prow.setGravity(Gravity.TOP);
+   for(int colI=0;colI<2;colI++){String[] r=rows[rowI*2+colI];
+    LinearLayout cell=col();cell.setPadding(dp(9),dp(7),dp(9),dp(7));
+    cell.setBackground(bg(0x33000000,12,1,0x66D4AF37));
+    cell.addView(tv(r[0],13,cardText,true));
+    cell.addView(tv("⭐ "+num(gamePoints(r[1])),13.5f,0xFFFFD700,true));
+    cell.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));prow.addView(cell);
+    if(colI==0){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));prow.addView(g);}}
+   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.setMargins(0,0,0,dp(6));
+   prow.setLayoutParams(pp);back.addView(prow);}
+  if(sp().getInt("points_bonus",0)>0)back.addView(tv(t("🏆 Badge বোনাস: ","🏆 Badge bonus: ")+num(sp().getInt("points_bonus",0)),12,cardMuted));
+  if(legacyPoints()>0)back.addView(tv(t("🕰 আগের Points: ","🕰 Earlier points: ")+num(legacyPoints()),12,cardMuted));
+  back.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(totalPoints())
+   +"  •  Member ID "+num(memberId()),13.5f,cardText,true));
+  front.setVisibility(memberCardFlipped?View.INVISIBLE:View.VISIBLE);
+  back.setVisibility(memberCardFlipped?View.VISIBLE:View.INVISIBLE);
+  flipBox.addView(front);flipBox.addView(back);c.addView(flipBox);addGap(c,8);
   TextView flip=tv(memberCardFlipped?t("↩ কার্ডের সামনে দেখতে চাপ দিন","↩ Tap to see card front")
-   :t("↪ গেম অনুযায়ী Points দেখতে কার্ডে চাপ দিন","↪ Tap card for points by game"),12,cardMuted,true);
+   :t("↪ গেম অনুযায়ী Points দেখতে কার্ডে চাপ দিন","↪ Tap card for points by game"),11.5f,cardMuted,true);
   flip.setGravity(Gravity.CENTER);c.addView(flip);
   c.setClickable(true);c.setFocusable(true);
   c.setContentDescription(t("Member Card — চাপ দিলে উল্টে যাবে","Member Card — tap to flip"));
-  c.setOnClickListener(v->{memberCardFlipped=!memberCardFlipped;feedback(true);showProfile();});
-  pressAnim(c);return c;}
+  c.setCameraDistance(dp(900)*getResources().getDisplayMetrics().density);
+  c.setOnClickListener(v->{vibrate(15);
+   c.animate().rotationY(90f).setDuration(160)
+    .withEndAction(()->{memberCardFlipped=!memberCardFlipped;
+     front.setVisibility(memberCardFlipped?View.INVISIBLE:View.VISIBLE);
+     back.setVisibility(memberCardFlipped?View.VISIBLE:View.INVISIBLE);
+     flip.setText(memberCardFlipped?t("↩ কার্ডের সামনে দেখতে চাপ দিন","↩ Tap to see card front")
+      :t("↪ গেম অনুযায়ী Points দেখতে কার্ডে চাপ দিন","↪ Tap card for points by game"));
+     c.setRotationY(-90f);
+     c.animate().rotationY(0f).setDuration(160).start();}).start();});
+  return c;}
  void showProfile(){stopTimers();screen="profile";tab="profile";backTo=null;palette();LinearLayout l=col();
   pageTitle(l,t("👤 প্রোফাইল","👤 Profile"),null);
   l.addView(memberCard());
@@ -680,24 +1010,24 @@ public class MainActivity extends Activity{
     try{copyFile(pend,dest);pend.delete();}catch(Exception ignored){}pendingPhoto=false;cachedProfile=null;}
    feedback(true);toast(t("প্রোফাইল Save হয়েছে ✅","Profile saved ✅"));maybeAutoBackup();showProfile();});
   l.addView(save);scaffold(l,"profile");}
- void pickPhoto(){try{Intent i=new Intent(Intent.ACTION_PICK,MediaStore.Images.Media.EXTERNAL_CONTENT_URI);i.setType("image/*");
+ void pickPhoto(){externalLaunch=true;try{Intent i=new Intent(Intent.ACTION_PICK,MediaStore.Images.Media.EXTERNAL_CONTENT_URI);i.setType("image/*");
   startActivityForResult(i,101);}catch(Exception e){try{Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("image/*");
-  startActivityForResult(Intent.createChooser(i,t("ছবি বাছুন","Choose photo")),101);}catch(Exception e2){toast(t("Gallery খোলা যায়নি","Could not open gallery"));}}}
+  startActivityForResult(Intent.createChooser(i,t("ছবি বাছুন","Choose photo")),101);}catch(Exception e2){externalLaunch=false;toast(t("Gallery খোলা যায়নি","Could not open gallery"));}}}
  void copyFile(File a,File b)throws Exception{try(InputStream in=new FileInputStream(a);OutputStream out=new FileOutputStream(b)){
   byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}}
  // ---------- intro ----------
- void showIntro(int page,boolean replay){stopTimers();screen="intro";palette();
+ void showIntro(int page,boolean replay){stopTimers();screen="intro";backTo=null;palette();
   String[][] pages={{"🎮",t("My Gaming App-এ স্বাগতম!","Welcome to My Gaming App!"),t("৪টি মজার গেম এক অ্যাপে — Snake, Puzzle, Quiz আর Fruit Catch। সব Offline, Internet লাগবে না।","4 fun games in one app — Snake, Puzzle, Quiz and Fruit Catch. All offline.")},
    {"⭐",t("Points, Level ও Badges","Points, Levels & Badges"),t("প্রতিটি খেলায় Points পাবেন। Points বাড়লে Level বাড়বে, নতুন Badge আনলক হবে, Streak ধরে রাখুন প্রতিদিন খেলে।","Earn points in every game. Level up, unlock badges, keep your daily streak alive.")},
    {"🧠",t("বাংলা Quiz ও Fruit Catch","Bangla Quiz & Fruit Catch"),t(num(QuizData.ALL.size())+"টি সাধারণ জ্ঞান প্রশ্ন, 50/50 Lifeline, Timer — আর পড়ন্ত ফল ধরে মজা করুন।",QuizData.ALL.size()+" GK questions, 50/50 lifeline, timer — plus catch falling fruit for fun.")},
    {"🔒",t("আপনার Data, আপনার কাছেই","Your Data Stays Yours"),t("Score ও Profile ফোনেই থাকে। চাইলে Password/PIN Lock বসান, Backup নিন, Theme ও ভাষা বদলান Settings থেকে।","Scores and profile stay on your phone. Optional lock, backup, themes and language in Settings.")},
    {"👑",t("Premium/Gold বনাম Normal/Free","Premium/Gold vs Normal/Free"),t("এক পাশে Premium/Gold, অন্য পাশে Normal/Free Feature। Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই।","Premium/Gold features on one side, Normal/Free on the other. The Gold code is completely free — no money, admin makes no profit.")}};
-  LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(24),dp(36),dp(24),dp(24));root.setGravity(Gravity.CENTER_HORIZONTAL);
+  LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(20),dp(24),dp(20),dp(18));root.setGravity(Gravity.CENTER_HORIZONTAL);
   boolean comparePage=page==pages.length-1;
-  Views.Logo logo=new Views.Logo(this,ACCENT);int logoDp=comparePage?56:92;
+  Views.Logo logo=new Views.Logo(this,ACCENT);int logoDp=comparePage?48:76;
   logo.setLayoutParams(new LinearLayout.LayoutParams(dp(logoDp),dp(logoDp)));root.addView(logo);addGap(root,comparePage?10:18);
-  TextView emoji=tv(pages[page][0],comparePage?30:56,ACCENT,true);emoji.setGravity(Gravity.CENTER);root.addView(emoji);addGap(root,10);
-  TextView title=tv(pages[page][1],26,TEXT,true);title.setGravity(Gravity.CENTER);root.addView(title);addGap(root,10);
+  TextView emoji=tv(pages[page][0],comparePage?26:44,ACCENT,true);emoji.setGravity(Gravity.CENTER);root.addView(emoji);addGap(root,10);
+  TextView title=tv(pages[page][1],23,TEXT,true);title.setGravity(Gravity.CENTER);root.addView(title);addGap(root,10);
   TextView desc=tv(pages[page][2],comparePage?14:16,MUTED);desc.setGravity(Gravity.CENTER);desc.setSingleLine(false);root.addView(desc);
   if(comparePage){addGap(root,12);
    ScrollView csv=new ScrollView(this);csv.setFillViewport(true);
@@ -719,7 +1049,7 @@ public class MainActivity extends Activity{
  void finishIntro(boolean replay){if(replay){showProfile();return;}
   sp().edit().putBoolean("intro_done",true).apply();
   if(!sp().getBoolean("lock_setup_done",false))showLockSetup();else{unlocked=true;showHome();maybeUpdatePopup();backgroundUpdateCheck();}}
- void showLockSetup(){stopTimers();screen="locksetup";palette();LinearLayout l=col();
+ void showLockSetup(){stopTimers();screen="locksetup";backTo=null;palette();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);LinearLayout l=col();
   LinearLayout root=col();root.setBackgroundColor(BG);
   ScrollView sv=new ScrollView(this);l.setPadding(dp(20),dp(28),dp(20),dp(20));
   TextView e=tv("🔒",48,ACCENT,true);e.setGravity(Gravity.CENTER);l.addView(e);
@@ -747,26 +1077,37 @@ public class MainActivity extends Activity{
   PBEKeySpec spec=new PBEKeySpec(pass.toCharArray(),salt,120000,256);
   byte[] hash=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
   return Base64.encodeToString(hash,Base64.NO_WRAP);}
+ long lockoutRemainingMs(){
+  long wall=sp().getLong("lockout_until",0)-System.currentTimeMillis();
+  long setElapsed=sp().getLong("lockout_set_elapsed",-1);
+  long dur=sp().getLong("lockout_duration_ms",0);
+  long elapsedLeft=0;
+  if(setElapsed>=0&&dur>0&&SystemClock.elapsedRealtime()>=setElapsed)
+   elapsedLeft=dur-(SystemClock.elapsedRealtime()-setElapsed);
+  // Wall clock can be moved; elapsed time cannot (until reboot, then wall applies).
+  return Math.max(0,Math.max(elapsedLeft,Math.min(wall,dur>0?dur:wall)));}
  boolean verifyLock(String pass){try{byte[] salt=Base64.decode(sp().getString("lock_salt",""),Base64.NO_WRAP);
   String h=hashPass(pass,salt);return MessageDigest.isEqual(h.getBytes("UTF-8"),sp().getString("lock_hash","").getBytes("UTF-8"));}catch(Exception e){return false;}}
- void showLock(){stopTimers();screen="lock";unlocked=false;palette();
-  LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(24),dp(40),dp(24),dp(24));root.setGravity(Gravity.CENTER_HORIZONTAL);
-  Views.Logo logo=new Views.Logo(this,ACCENT);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(88),dp(88)));root.addView(logo);addGap(root,16);
+ void showLock(){stopTimers();screen="lock";backTo=null;unlocked=false;palette();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(20),dp(28),dp(20),dp(18));root.setGravity(Gravity.CENTER_HORIZONTAL);
+  Views.Logo logo=new Views.Logo(this,ACCENT);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(72),dp(72)));root.addView(logo);addGap(root,12);
   TextView title=tv(t("🔒 My Gaming App Locked","🔒 My Gaming App Locked"),24,TEXT,true);title.setGravity(Gravity.CENTER);root.addView(title);addGap(root,8);
-  long lockout=sp().getLong("lockout_until",0);long remain=(lockout-System.currentTimeMillis())/1000;
+  long remain=lockoutRemainingMs()/1000;
   TextView desc=tv(remain>0?t("বারবার ভুল হয়েছে। ","Too many wrong attempts. ")+num(remain)+t(" সেকেন্ড অপেক্ষা করুন।"," seconds left.")
    :t("Password / PIN দিয়ে Unlock করুন।","Enter your password / PIN to unlock."),14,MUTED);
   desc.setGravity(Gravity.CENTER);root.addView(desc);addGap(root,16);
   EditText p=input(t("Password / PIN","Password / PIN"),true,false);root.addView(p);
   Button unlock=btn(t("🔓 Unlock","🔓 Unlock"),true);
-  unlock.setOnClickListener(v->{long lo=sp().getLong("lockout_until",0);
-   if(System.currentTimeMillis()<lo){toast(t("অপেক্ষা করুন: ","Please wait: ")+num((lo-System.currentTimeMillis())/1000)+t(" সেকেন্ড"," sec"));return;}
-   if(verifyLock(p.getText().toString())){sp().edit().putInt("lock_fails",0).putInt("lockout_level",0).remove("lockout_until").apply();
+  unlock.setOnClickListener(v->{long loMs=lockoutRemainingMs();
+   if(loMs>0){toast(t("অপেক্ষা করুন: ","Please wait: ")+num((loMs+999)/1000)+t(" সেকেন্ড"," sec"));return;}
+   if(verifyLock(p.getText().toString())){sp().edit().putInt("lock_fails",0).putInt("lockout_level",0).remove("lockout_until").remove("lockout_set_elapsed").remove("lockout_duration_ms").apply();
     unlocked=true;feedback(true);showHome();maybeUpdatePopup();backgroundUpdateCheck();}
    else{int fails=sp().getInt("lock_fails",0)+1;feedback(false);
     if(fails>=5){int level=sp().getInt("lockout_level",0)+1;long wait=Math.min(300,30L*level);
      sp().edit().putInt("lock_fails",0).putInt("lockout_level",level)
-      .putLong("lockout_until",System.currentTimeMillis()+wait*1000).apply();
+      .putLong("lockout_until",System.currentTimeMillis()+wait*1000)
+      .putLong("lockout_set_elapsed",SystemClock.elapsedRealtime())
+      .putLong("lockout_duration_ms",wait*1000).apply();
      toast(t("৫ বার ভুল! ","5 wrong attempts! ")+num(wait)+t(" সেকেন্ড অপেক্ষা করুন।"," sec wait."));showLock();}
     else{sp().edit().putInt("lock_fails",fails).apply();
      toast(t("ভুল Password। বাকি চেষ্টা: ","Wrong password. Tries left: ")+num(5-fails));}}});
@@ -777,10 +1118,18 @@ public class MainActivity extends Activity{
  // ---------- Snake ----------
  class SnakeBoard extends View{float downX,downY;
   SnakeBoard(Context c){super(c);}
-  protected void onMeasure(int w,int h){int size=Math.min(MeasureSpec.getSize(w),dp(420));setMeasuredDimension(size,size);}
-  public boolean onTouchEvent(MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();return true;}
-   if(e.getAction()==MotionEvent.ACTION_UP){float dx=e.getX()-downX,dy=e.getY()-downY;
-    if(Math.max(Math.abs(dx),Math.abs(dy))>dp(24)){if(Math.abs(dx)>Math.abs(dy))setDir(dx>0?1:3);else setDir(dy>0?2:0);}return true;}
+  protected void onMeasure(int w,int h){int avail=MeasureSpec.getSize(w);
+   int size=Math.min(avail,dp(340));setMeasuredDimension(size,size);}
+  public boolean onTouchEvent(MotionEvent e){
+   if(e.getAction()==MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();
+    if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
+   if(e.getAction()==MotionEvent.ACTION_MOVE){
+    float dx=e.getX()-downX,dy=e.getY()-downY;
+    if(Math.max(Math.abs(dx),Math.abs(dy))>dp(28)){
+     if(Math.abs(dx)>Math.abs(dy))setDir(dx>0?1:3);else setDir(dy>0?2:0);
+     downX=e.getX();downY=e.getY();}return true;}
+   if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){
+    if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;}
    return true;}
   protected void onDraw(Canvas cv){super.onDraw(cv);float cell=(float)getWidth()/GRID;Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
    p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),blend(CARD,0xFF059669,0.20f),BG,Shader.TileMode.CLAMP));
@@ -795,17 +1144,20 @@ public class MainActivity extends Activity{
     p.setColor(idx==0?ACCENT:blend(0xFF10B981,0xFF022C22,Math.min(0.65f,idx*0.035f)));
     cv.drawRoundRect(s.x*cell+inset,s.y*cell+inset,(s.x+1)*cell-inset,(s.y+1)*cell-inset,cell*0.32f,cell*0.32f,p);
     if(idx==0){p.setColor(0xFF04231A);float ex=(s.x+0.5f)*cell,ey=(s.y+0.5f)*cell,o=cell*0.16f;
-     cv.drawCircle(ex-o,ey-o,cell*0.07f,p);cv.drawCircle(ex+o,ey-o,cell*0.07f,p);}
+     float fx=sDir==1?o:sDir==3?-o:0,fy=sDir==2?o:sDir==0?-o:0;
+     cv.drawCircle(ex-o+fx,ey-o+fy,cell*0.07f,p);cv.drawCircle(ex+o+fx,ey-o+fy,cell*0.07f,p);}
     idx++;}
    if(sPaused&&!sOver){p.setColor(0xAA02140C);cv.drawRect(0,0,getWidth(),getHeight(),p);
     p.setColor(0xFFFFFFFF);p.setTextSize(dp(26));p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
     cv.drawText(t("⏸ Paused","⏸ Paused"),getWidth()/2f,getHeight()/2f,p);}
   }}
- void setDir(int d){if(Math.abs(d-sDir)!=2)sNextDir=d;}
+ void setDir(int d){int last=sDirQueue.isEmpty()?sDir:sDirQueue.peekLast();
+  if(d==last||Math.abs(d-last)==2)return; // no U-turn, even with rapid double turns
+  if(sDirQueue.size()<2)sDirQueue.addLast(d);sNextDir=d;}
  void resetSnake(){snake.clear();snake.add(new Point(10,10));snake.add(new Point(9,10));snake.add(new Point(8,10));
-  sDir=1;sNextDir=1;sScore=0;sOver=false;sPaused=false;sRecorded=false;placeFood();}
+  sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;placeFood();}
  void placeFood(){Random r=new Random();do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
- void stepSnake(){sDir=sNextDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
+ void stepSnake(){if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
   if(sDir==0)ny--;else if(sDir==1)nx++;else if(sDir==2)ny++;else nx--;
   Point nh=new Point(nx,ny);
   boolean eat=nh.equals(food);
@@ -818,8 +1170,9 @@ public class MainActivity extends Activity{
   if(snakeBoard!=null)snakeBoard.invalidate();}
  String snakeScoreText(){return t("Score: ","Score: ")+num(sScore)+"   •   "+t("সেরা: ","Best: ")+num(Math.max(sScore,sp().getInt("best_snake",0)))+"   •   "+t("লম্বা: ","Length: ")+num(snake.size());}
  void gameOverSnake(){sOver=true;sRunning=false;feedback(false);if(snakeBoard!=null)snakeBoard.invalidate();
-  if(!sRecorded){sRecorded=true;recordGame("snake",sScore,sScore);}
-  String msg=t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
+  int earned=0;
+  if(!sRecorded){sRecorded=true;earned=recordGame("snake",sScore,Math.max(0,sScore*3/2+10-sPartialBase));}
+  String msg=t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
     +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")";
   if(sScore>0&&sScore>=sp().getInt("best_snake",0))celebrate(t("🏆 নতুন সেরা Score!","🏆 New Best Score!"),msg,()->showSnake());
   else new AlertDialog.Builder(this,dlgTheme()).setTitle(t("🐍 Game Over!","🐍 Game Over!")).setMessage(msg)
@@ -831,14 +1184,12 @@ public class MainActivity extends Activity{
   snakeScoreTv=tv(snakeScoreText(),16,ACCENT,true);snakeScoreTv.setGravity(Gravity.CENTER);scoreCard.addView(snakeScoreTv);l.addView(scoreCard);
   // speed chips
   LinearLayout speeds=row();String[] names={t("ধীর","Slow"),t("সাধারণ","Normal"),t("দ্রুত","Fast"),t("Extreme","Extreme")};
-  for(int i=0;i<4;i++){final int idx=i;Button b=btn(names[i],sSpeed==i);b.setLayoutParams(weight());b.setTextSize(ts(13));
-   b.setOnClickListener(v->{if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return;}sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);});speeds.addView(b);
+  for(int i=0;i<4;i++){final int idx=i;Button b=btn(names[i],sSpeed==i);b.setLayoutParams(weight());b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,ts(13));
+   b.setMinHeight(dp(42));b.setOnClickListener(v->{if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return;}sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);});speeds.addView(b);
    if(i<3){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));speeds.addView(g);}}
-  l.addView(speeds);addGap(l,10);
-  LinearLayout boardFrame=card();boardFrame.setPadding(dp(8),dp(8),dp(8),dp(8));boardFrame.setBackground(modernGrad(blend(CARD,0xFF059669,0.22f),CARD,28,1,blend(LINE,0xFF34D399,0.5f)));
-  snakeBoard=new SnakeBoard(this);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.gravity=Gravity.CENTER_HORIZONTAL;snakeBoard.setLayoutParams(bp);boardFrame.addView(snakeBoard);l.addView(boardFrame);
+  l.addView(speeds);addGap(l,8);
   LinearLayout controls=row();
-  Button start=btn(t("▶ শুরু করুন","▶ Start"),true);start.setLayoutParams(weight());
+  Button start=btn(t("▶ শুরু করুন","▶ Start"),true);snakeStartBtn=start;start.setLayoutParams(weight());
   snakePauseBtn=btn(t("⏸ Pause","⏸ Pause"),false);snakePauseBtn.setLayoutParams(weight());
   Button restart=btn(t("↻ Restart","↻ Restart"),false);restart.setLayoutParams(weight());
   start.setOnClickListener(v->{if(sOver){showSnake();return;}if(!sRunning){sRunning=true;sPaused=false;snakePauseBtn.setText(t("⏸ Pause","⏸ Pause"));
@@ -847,67 +1198,101 @@ public class MainActivity extends Activity{
    snakePauseBtn.setText(sPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ Pause","⏸ Pause"));
    if(snakeBoard!=null)snakeBoard.invalidate();
    handler.removeCallbacks(snakeTick);if(!sPaused)handler.post(snakeTick);});
-  restart.setOnClickListener(v->showSnake());
+  restart.setOnClickListener(v->{collectPartialPoints();showSnake();});
   controls.addView(start);View g1=new View(this);g1.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));controls.addView(g1);
   controls.addView(snakePauseBtn);View g2=new View(this);g2.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));controls.addView(g2);
-  controls.addView(restart);l.addView(controls);addGap(l,12);
+  controls.addView(restart);l.addView(controls);addGap(l,8);
+  LinearLayout boardFrame=card();boardFrame.setPadding(dp(6),dp(6),dp(6),dp(6));boardFrame.setBackground(modernGrad(blend(CARD,0xFF059669,0.22f),CARD,28,1,blend(LINE,0xFF34D399,0.5f)));
+  snakeBoard=new SnakeBoard(this);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.gravity=Gravity.CENTER_HORIZONTAL;snakeBoard.setLayoutParams(bp);boardFrame.addView(snakeBoard);l.addView(boardFrame);
   // D-pad
   LinearLayout dpad=col();dpad.setGravity(Gravity.CENTER_HORIZONTAL);
   dpad.addView(dpadRow(null,"▲",0,null));
   dpad.addView(dpadRow("◀",null,0,"▶"));
   dpad.addView(dpadRow(null,"▼",2,null));
   l.addView(dpad);addGap(l,8);
-  TextView hint=tv(t("Board-এ Swipe করেও চালাতে পারবেন। খাবার (🍎) খেলে Score +১০।","You can also swipe on the board. Each food = +10 score."),13,MUTED);
+  TextView hint=tv(t("Board-এ Swipe করেও চালাতে পারবেন। খাবার খেলে Score +১০, শেষে তার চেয়ে বেশি Points পাবেন।","Swipe on the board too. Food = +10 score, and even more points at the end."),12.5f,MUTED);
   hint.setGravity(Gravity.CENTER);l.addView(hint);
   scaffold(l,"games");}
  void showSnakeKeep(boolean wasRunning){LinkedList<Point> keepSnake=new LinkedList<>(snake);
   Point keepFood=new Point(food.x,food.y);int keepScore=sScore,keepDir=sDir,keepNext=sNextDir,keepSpeed=sSpeed;
-  boolean keepOver=sOver,keepPaused=sPaused,keepRec=sRecorded;
+  boolean keepOver=sOver,keepPaused=sPaused,keepRec=sRecorded,keepRunning=sRunning;
+  int keepPartial=sPartialBase;Deque<Integer> keepQueue=new ArrayDeque<>(sDirQueue);
   showSnake();snake=keepSnake;food=keepFood;sScore=keepScore;sDir=keepDir;sNextDir=keepNext;sSpeed=keepSpeed;
-  sOver=keepOver;sPaused=keepPaused;sRecorded=keepRec;
+  sOver=keepOver;sPaused=keepPaused;sRecorded=keepRec;sPartialBase=keepPartial;sDirQueue=keepQueue;
+  sRunning=(keepRunning||keepPaused)&&!keepOver;
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();
+  if(snakeStartBtn!=null)snakeStartBtn.setText(sOver?t("▶ আবার খেলুন","▶ Play Again")
+   :wasRunning?t("খেলা চলছে…","Playing…"):t("▶ শুরু করুন","▶ Start"));
+  if(snakePauseBtn!=null)snakePauseBtn.setText(sPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ Pause","⏸ Pause"));
   if(wasRunning&&!sOver){sRunning=true;sPaused=false;handler.removeCallbacks(snakeTick);handler.post(snakeTick);}}
  LinearLayout dpadRow(String left,String mid,int midDir,String right){
   LinearLayout r=row();r.setGravity(Gravity.CENTER);
   r.addView(dpadBtn(left,3));r.addView(dpadBtn(mid,midDir));r.addView(dpadBtn(right,1));return r;}
- View dpadBtn(String label,int dir){if(label==null){View v=new View(this);v.setLayoutParams(new LinearLayout.LayoutParams(dp(68),dp(60)));return v;}
-  Button b=btn(label,false);b.setTextSize(ts(21));b.setPadding(0,0,0,dp(2));b.setMinWidth(dp(62));b.setMinHeight(dp(54));
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(62),dp(54));p.setMargins(dp(3),dp(3),dp(3),dp(3));b.setLayoutParams(p);
-  b.setOnClickListener(v->{setDir(dir);vibrate(15);});return b;}
+ View dpadBtn(String label,int dir){if(label==null){View v=new View(this);v.setLayoutParams(new LinearLayout.LayoutParams(dp(60),dp(50)));return v;}
+  Button b=btn(label,false);setTextDp(b,19);b.setPadding(0,0,0,dp(2));b.setMinWidth(dp(56));b.setMinHeight(dp(48));
+  b.setContentDescription(dir==0?t("উপরে","Up"):dir==1?t("ডানে","Right"):dir==2?t("নিচে","Down"):t("বামে","Left"));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(56),dp(48));p.setMargins(dp(2),dp(2),dp(2),dp(2));b.setLayoutParams(p);
+  b.setOnClickListener(v->{setDir(dir);vibrate(12);});return b;}
  // ---------- Puzzle ----------
+ Button puzzlePauseBtn;
  void showPuzzle(){stopTimers();screen="puzzle";backTo=()->showGames();palette();LinearLayout l=col();
   pageTitle(l,t("🧩 Sliding Puzzle","🧩 Sliding Puzzle"),()->showGames());
   LinearLayout sizes=row();
-  Button b3=btn("3 × 3",pSize==3);b3.setLayoutParams(weight());b3.setOnClickListener(v->{pSize=3;startPuzzle();showPuzzle();});
-  Button b4=btn("4 × 4",pSize==4);b4.setLayoutParams(weight());b4.setOnClickListener(v->{pSize=4;startPuzzle();showPuzzle();});
-  sizes.addView(b3);View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));sizes.addView(g);sizes.addView(b4);l.addView(sizes);addGap(l,10);
-  LinearLayout infoCard=card();infoCard.setPadding(dp(14),dp(10),dp(14),dp(10));
-  puzzleInfoTv=tv("",16,ACCENT,true);puzzleInfoTv.setGravity(Gravity.CENTER);infoCard.addView(puzzleInfoTv);l.addView(infoCard);
-  puzzleGrid=new GridLayout(this);puzzleGrid.setColumnCount(pSize);puzzleGrid.setRowCount(pSize);
-  l.addView(puzzleGrid);addGap(l,12);
+  Button b3=btn("3 × 3",pSize==3);b3.setLayoutParams(weight());b3.setMinHeight(dp(42));
+  b3.setOnClickListener(v->{collectPartialPoints();pSize=3;startPuzzle();showPuzzle();});
+  Button b4=btn("4 × 4",pSize==4);b4.setLayoutParams(weight());b4.setMinHeight(dp(42));
+  b4.setOnClickListener(v->{collectPartialPoints();pSize=4;startPuzzle();showPuzzle();});
+  sizes.addView(b3);View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));sizes.addView(g);sizes.addView(b4);l.addView(sizes);addGap(l,8);
+  LinearLayout infoCard=card();infoCard.setPadding(dp(12),dp(8),dp(12),dp(8));
+  puzzleInfoTv=tv("",15.5f,ACCENT,true);puzzleInfoTv.setGravity(Gravity.CENTER);infoCard.addView(puzzleInfoTv);l.addView(infoCard);
   LinearLayout controls=row();
-  Button shuffle=btn(t("🔀 নতুন করে সাজান (Shuffle)","🔀 Shuffle"),true);shuffle.setLayoutParams(weight());
-  shuffle.setOnClickListener(v->{startPuzzle();showPuzzle();});
+  Button shuffle=btn(t("🔀 Shuffle","🔀 Shuffle"),true);shuffle.setLayoutParams(weight());
+  shuffle.setOnClickListener(v->{collectPartialPoints();startPuzzle();showPuzzle();});
+  puzzlePauseBtn=btn(pPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ Pause","⏸ Pause"),false);
+  puzzlePauseBtn.setLayoutParams(weight());
+  puzzlePauseBtn.setOnClickListener(v->{if(pWon)return;pPaused=!pPaused;
+   puzzlePauseBtn.setText(pPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ Pause","⏸ Pause"));
+   handler.removeCallbacks(puzzleTick);if(!pPaused)handler.postDelayed(puzzleTick,1000);
+   renderPuzzle();});
   Button hint=btn(t("💡 Hint","💡 Hint"),false);hint.setLayoutParams(weight());
-  hint.setOnClickListener(v->{if(!hasTier(Gold.TIER_PUZZLE_HINT)){String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
-    if(!today.equals(sp().getString("hint_day","")))sp().edit().putString("hint_day",today).putInt("hint_used",0).apply();
-    int used=sp().getInt("hint_used",0);
-    if(used>=3){goldGate("Puzzle-এ Unlimited Hint (Free-তে দিনে ৩টি)","Unlimited Puzzle hints (free: 3/day)",Gold.TIER_PUZZLE_HINT);return;}
-    sp().edit().putInt("hint_used",used+1).apply();}
-   alert(t("💡 Hint","💡 Hint"),t("আগে প্রথম সারির সংখ্যাগুলো মেলান, তারপর পরের সারি। শেষ দুই সারি একসাথে ভাবুন। ফাঁকা জায়গার পাশের টাইলেই চাপ দেওয়া যায়।","Solve the first row first, then the next. Think of the last two rows together. Only tiles next to the blank can move."));});
-  controls.addView(shuffle);View gg=new View(this);gg.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));controls.addView(gg);controls.addView(hint);
-  l.addView(controls);addGap(l,8);
-  TextView best=tv(puzzleBestText(),13,MUTED);best.setGravity(Gravity.CENTER);l.addView(best);
+  hint.setOnClickListener(v->usePuzzleHint());
+  controls.addView(shuffle);View gg=new View(this);gg.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));controls.addView(gg);
+  controls.addView(puzzlePauseBtn);View gg2=new View(this);gg2.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));controls.addView(gg2);
+  controls.addView(hint);l.addView(controls);addGap(l,8);
+  puzzleGrid=new GridLayout(this);puzzleGrid.setColumnCount(pSize);puzzleGrid.setRowCount(pSize);
+  l.addView(puzzleGrid);addGap(l,8);
+  TextView best=tv(puzzleBestText(),12.5f,MUTED);best.setGravity(Gravity.CENTER);l.addView(best);
   scaffold(l,"games");
   if(!pStarted||pTiles.length!=pSize*pSize||pWon)startPuzzle();
   renderPuzzle();updatePuzzleInfo();
-  handler.removeCallbacks(puzzleTick);if(!pWon)handler.postDelayed(puzzleTick,1000);}
+  handler.removeCallbacks(puzzleTick);if(!pWon&&!pPaused)handler.postDelayed(puzzleTick,1000);}
+ /** Real hint: highlight the best tile to move next (Manhattan improvement),
+     and only spend a free hint when one is actually shown. */
+ void usePuzzleHint(){if(pWon||pPaused)return;
+  int blank=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)blank=i;
+  int bx=blank%pSize,by=blank/pSize,bestIdx=-1,bestGain=-999;
+  int[][] dirs={{1,0},{-1,0},{0,1},{0,-1}};
+  for(int[] d:dirs){int x=bx+d[0],y=by+d[1];if(x<0||y<0||x>=pSize||y>=pSize)continue;
+   int idx=y*pSize+x,val=pTiles[idx];int tx=(val-1)%pSize,ty=(val-1)/pSize;
+   int before=Math.abs(x-tx)+Math.abs(y-ty),after=Math.abs(bx-tx)+Math.abs(by-ty);
+   int gain=before-after+(after==0?5:0);
+   if(gain>bestGain){bestGain=gain;bestIdx=idx;}}
+  if(bestIdx<0)return;
+  if(!hasTier(Gold.TIER_PUZZLE_HINT)){String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
+   if(!today.equals(sp().getString("hint_day","")))sp().edit().putString("hint_day",today).putInt("hint_used",0).apply();
+   int used=sp().getInt("hint_used",0);
+   if(used>=3){goldGate("Puzzle-এ Unlimited Hint (Free-তে দিনে ৩টি)","Unlimited Puzzle hints (free: 3/day)",Gold.TIER_PUZZLE_HINT);return;}
+   sp().edit().putInt("hint_used",used+1).apply();
+   toast(t("💡 Hint বাকি আজ: ","💡 Hints left today: ")+num(2-used));}
+  pHintIdx=bestIdx;feedback(true);renderPuzzle();
+  int val=pTiles[bestIdx];
+  toast(t("💡 ","💡 ")+num(val)+t(" নম্বর টাইলটি ফাঁকা জায়গায় সরান (সোনালি ঘেরা)"," tile into the blank (gold outline)"));}
  String puzzleBestText(){int bt=sp().getInt("best_puzzle_time"+pSize,0),bm=sp().getInt("best_puzzle_moves"+pSize,0);
   return bt>0?t("সেরা (","Best (")+num(pSize)+"×"+num(pSize)+"): "+num(bt)+t(" সেকেন্ড, "," sec, ")+num(bm)+t(" Move"," moves")
    :t("এই Size-এ এখনো জেতা হয়নি — শুভকামনা!","Not won at this size yet — good luck!");}
  void startPuzzle(){pStarted=true;int n=pSize*pSize;pTiles=new int[n];for(int i=0;i<n;i++)pTiles[i]=(i+1)%n;
-  pMoves=0;pSecs=0;pWon=false;pRecorded=false;
+  pMoves=0;pSecs=0;pWon=false;pRecorded=false;pPaused=false;pHintIdx=-1;pPartialBase=0;
   Random r=new Random();int blank=n-1,prev=-1;
   int shuffles=pSize==3?90:180;
   for(int s=0;s<shuffles;s++){List<Integer> opts=new ArrayList<>();
@@ -920,39 +1305,44 @@ public class MainActivity extends Activity{
  void updatePuzzleInfo(){if(puzzleInfoTv!=null)puzzleInfoTv.setText(t("Move: ","Moves: ")+num(pMoves)+"   •   "+t("সময়: ","Time: ")+num(pSecs/60)+":"+String.format(Locale.US,"%02d",pSecs%60));}
  void renderPuzzle(){if(puzzleGrid==null)return;puzzleGrid.removeAllViews();puzzleGrid.setColumnCount(pSize);puzzleGrid.setRowCount(pSize);
   int availDp=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density)-32-6*pSize;
-  int tileDp=Math.max(48,Math.min(pSize==3?96:74,availDp/pSize));
+  int tileDp=Math.max(46,Math.min(pSize==3?88:66,availDp/pSize));
   for(int i=0;i<pTiles.length;i++){final int idx=i;int val=pTiles[i];
-   Button b=new Button(this);b.setAllCaps(false);b.setTextSize(ts(pSize==3?28:22));b.setTypeface(Typeface.DEFAULT_BOLD);
+   Button b=new Button(this);b.setAllCaps(false);setTextDp(b,pSize==3?26:20);b.setTypeface(Typeface.DEFAULT_BOLD);
    GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=dp(tileDp);p.height=dp(tileDp);p.setMargins(dp(3),dp(3),dp(3),dp(3));b.setLayoutParams(p);
    b.setStateListAnimator(null);b.setElevation(dp(val==0?0:5));
    if(val==0){b.setText("");b.setBackground(modernGrad(BG,blend(BG,CARD,0.55f),18,1,LINE));b.setEnabled(false);}
-   else{boolean correct=val==idx+1;b.setText(num(val));b.setTextColor(correct?ONACCENT:TEXT);
-    Drawable tile=correct?modernGrad(blend(ACCENT,0xFFFFFFFF,0.18f),shade(ACCENT,0.82f),18,1,blend(ACCENT,0xFFFFFFFF,0.35f))
-     :modernGrad(blend(CARD2,0xFF7C3AED,0.28f),CARD,18,1,blend(LINE,0xFFC084FC,0.45f));
+   else{boolean correct=val==idx+1;b.setText(pPaused?"?":num(val));b.setTextColor(correct?ONACCENT:TEXT);
+    boolean hinted=idx==pHintIdx;
+    Drawable tile=hinted?modernGrad(0xFFFFD700,0xFFB8860B,16,3,0xFFFFF3C4)
+     :correct?modernGrad(blend(ACCENT,0xFFFFFFFF,0.18f),shade(ACCENT,0.82f),16,1,blend(ACCENT,0xFFFFFFFF,0.35f))
+     :modernGrad(blend(CARD2,0xFF7C3AED,0.28f),CARD,16,1,blend(LINE,0xFFC084FC,0.45f));
+    if(hinted)b.setTextColor(0xFF1A1405);
     b.setBackground(ripple(tile,blend(ACCENT,0x00000000,0.5f)));
+    b.setContentDescription(t("টাইল ","Tile ")+num(val));
     b.setOnClickListener(v->tapPuzzle(idx));}
    puzzleGrid.addView(b);}
   // center grid
   LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);gp.gravity=Gravity.CENTER_HORIZONTAL;puzzleGrid.setLayoutParams(gp);}
- void tapPuzzle(int idx){if(pWon)return;int blank=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)blank=i;
+ void tapPuzzle(int idx){if(pWon||pPaused)return;int blank=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)blank=i;
   int bx=blank%pSize,by=blank/pSize,x=idx%pSize,y=idx/pSize;
   if(Math.abs(bx-x)+Math.abs(by-y)!=1){vibrate(40);return;}
-  pTiles[blank]=pTiles[idx];pTiles[idx]=0;pMoves++;vibrate(15);renderPuzzle();updatePuzzleInfo();
+  pTiles[blank]=pTiles[idx];pTiles[idx]=0;pMoves++;pHintIdx=-1;vibrate(12);renderPuzzle();updatePuzzleInfo();
   if(isPuzzleSolved()){pWon=true;handler.removeCallbacks(puzzleTick);feedback(true);
-   int base=pSize==3?100:200;int points=Math.max(30,base-Math.min(60,pSecs/2)-Math.min(40,pMoves/3));
-   if(!pRecorded){pRecorded=true;recordGame("puzzle",points,points);
+   int base=pSize==3?160:320;int points=Math.max(60,base-Math.min(70,pSecs/2)-Math.min(50,pMoves/3));
+   int earned=points;
+   if(!pRecorded){pRecorded=true;earned=recordGame("puzzle",points,Math.max(0,points-pPartialBase));
     SharedPreferences.Editor e=sp().edit();e.putInt("puzzle_wins",sp().getInt("puzzle_wins",0)+1);
     int bt=sp().getInt("best_puzzle_time"+pSize,0);if(bt==0||pSecs<bt)e.putInt("best_puzzle_time"+pSize,pSecs);
     int bm=sp().getInt("best_puzzle_moves"+pSize,0);if(bm==0||pMoves<bm)e.putInt("best_puzzle_moves"+pSize,pMoves);
     e.apply();}
    celebrate(t("🎉 Puzzle জিতেছেন!","🎉 Puzzle Solved!"),
-    t("সময়: ","Time: ")+num(pSecs)+t(" সেকেন্ড"," sec")+"\nMove: "+num(pMoves)+"\n"+t("পেয়েছেন ","Earned ")+num(points)+t(" Points"," points")+"\n"+t("মোট Points: ","Total: ")+num(totalPoints()),
+    t("সময়: ","Time: ")+num(pSecs)+t(" সেকেন্ড"," sec")+"\nMove: "+num(pMoves)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("মোট Points: ","Total: ")+num(totalPoints()),
     ()->{startPuzzle();showPuzzle();});}}
  // ---------- Quiz ----------
  String qCategory="all";boolean qHard=false;
  Map<String,LinearLayout> qCatRows=new LinkedHashMap<>(),qModeRows=new LinkedHashMap<>(),qCountRows=new LinkedHashMap<>();
  Map<String,String> qCatBaseSub=new LinkedHashMap<>(),qModeBaseSub=new LinkedHashMap<>(),qCountBaseSub=new LinkedHashMap<>();
- List<Button> qStartBtns=new ArrayList<>();
+ List<Button> qStartBtns=new ArrayList<>();Map<String,Button> qCountBtns=new LinkedHashMap<>();TextView qCountInfo;
  TextView qSelectionInfo;
  static final int[] QUIZ_COUNTS={5,10,15,20,30};
  int quizQuestionCount(){int n=sp().getInt("quiz_question_count",10);
@@ -971,10 +1361,13 @@ public class MainActivity extends Activity{
    boolean sel=("hard".equals(e.getKey())==qHard);LinearLayout r=e.getValue();TextView sub=(TextView)r.getTag();
    if(sub!=null)sub.setText((sel?t("✅ চালু আছে • ","✅ On • "):"")+qModeBaseSub.getOrDefault(e.getKey(),""));
    r.setBackground(ripple(modernGrad(sel?blend(CARD2,ACCENT,0.30f):blend(CARD,0xFFFFFFFF,0.04f),sel?blend(CARD,ACCENT,0.16f):CARD,20,sel?2:1,sel?ACCENT:LINE),blend(ACCENT,0x00000000,0.5f)));}
-  for(Map.Entry<String,LinearLayout> e:qCountRows.entrySet()){
-   boolean sel=Integer.parseInt(e.getKey())==quizQuestionCount();LinearLayout r=e.getValue();TextView sub=(TextView)r.getTag();
-   if(sub!=null)sub.setText((sel?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")+qCountBaseSub.getOrDefault(e.getKey(),""));
-   r.setBackground(ripple(modernGrad(sel?blend(CARD2,ACCENT,0.30f):blend(CARD,0xFFFFFFFF,0.04f),sel?blend(CARD,ACCENT,0.16f):CARD,20,sel?2:1,sel?ACCENT:LINE),blend(ACCENT,0x00000000,0.5f)));}
+  for(Map.Entry<String,Button> e:qCountBtns.entrySet()){
+   boolean sel=Integer.parseInt(e.getKey())==quizQuestionCount();Button cb=e.getValue();
+   cb.setText((sel?"✅ ":"")+num(e.getKey()));
+   cb.setTextColor(sel?ONACCENT:TEXT);
+   cb.setBackground(ripple(sel?modernGrad(blend(ACCENT,0xFFFFFFFF,0.16f),shade(ACCENT,0.82f),14,1,blend(ACCENT,0xFFFFFFFF,0.35f))
+    :modernGrad(blend(CARD2,0xFFFFFFFF,0.05f),CARD,14,1,LINE),blend(ACCENT,0x00000000,0.5f)));}
+  if(qCountInfo!=null)qCountInfo.setText(qCountBaseSub.getOrDefault(String.valueOf(quizQuestionCount()),""));
   int available=quizCountFor(qCategory),round=quizRoundSize();
   if(qSelectionInfo!=null)qSelectionInfo.setText(t("বাছাই করা Category-তে ","")+num(available)
    +t("টি প্রশ্ন আছে • এই রাউন্ডে আসবে "," questions in this category • This round: ")+num(round)+t("টি প্রশ্ন"," questions")
@@ -982,29 +1375,34 @@ public class MainActivity extends Activity{
    +(quizHardActive()?t(" • 🔥 Hard Mode"," • 🔥 Hard Mode"):""));
   for(Button b:qStartBtns)b.setText(t("▶ ","▶ ")+num(round)+t("টি প্রশ্নের Quiz শুরু করুন","-question Quiz — Start"));}
  void showQuizStart(){stopTimers();screen="quizstart";backTo=()->showGames();palette();LinearLayout l=col();
-  qCatRows.clear();qModeRows.clear();qCountRows.clear();qCatBaseSub.clear();qModeBaseSub.clear();qCountBaseSub.clear();qStartBtns.clear();
+  qCatRows.clear();qModeRows.clear();qCountRows.clear();qCountBtns.clear();qCatBaseSub.clear();qModeBaseSub.clear();qCountBaseSub.clear();qStartBtns.clear();
   pageTitle(l,"🧠 Quiz",()->showGames());
   LinearLayout c=card();c.setBackground(modernGrad(0xFF075985,0xFF0B4229,28,1,0xFF38BDF8));c.setElevation(dp(8));
   c.addView(chip(t("🇧🇩 বাংলাদেশ + 🌍 বিশ্ব • সাম্প্রতিক তথ্যসহ","🇧🇩 Bangladesh + 🌍 World • Recent facts"),0xFF7DD3FC));
   addGap(c,10);
-  c.addView(tv(t("বাংলা সাধারণ জ্ঞান","Bangla General Knowledge"),23,0xFFFFFFFF,true));
+  c.addView(tv(t("বাংলা সাধারণ জ্ঞান","Bangla General Knowledge"),20,0xFFFFFFFF,true));
   c.addView(tv(t("মোট ","")+num(QuizData.ALL.size())+t("টি প্রশ্ন"," questions")+(hasTier(Gold.TIER_QUIZ_EXTRA)?" + "+num(GoldQuizData.ALL.size())+t("টি Gold প্রশ্ন ⭐"," Gold questions ⭐"):"")
    +t("\nরাউন্ডে কয়টি প্রশ্ন খেলবেন নিচে বাছুন • প্রতি প্রশ্নে ২০ সেকেন্ড • দ্রুত সঠিক উত্তরে বোনাস\nসেরা Score: ","\nChoose how many questions per round below • 20 sec each • fast answers = bonus\nBest score: ")+num(sp().getInt("best_quiz",0))
    +t("  •  Quiz Points: ","  •  Quiz points: ")+num(gamePoints("quiz")),14,0xFFE0F2FE));
   l.addView(c);
   // Start is visible immediately; category/mode taps update in place below.
-  Button startTop=btn(t("▶ এখনই Quiz শুরু করুন","▶ Start Quiz Now"),true);startTop.setTextSize(ts(17));
+  Button startTop=btn(t("▶ এখনই Quiz শুরু করুন","▶ Start Quiz Now"),true);startTop.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,ts(17));
   startTop.setOnClickListener(v->{feedback(true);startQuiz();});l.addView(startTop);qStartBtns.add(startTop);addGap(l,8);
   qSelectionInfo=tv("",13,ACCENT,true);qSelectionInfo.setGravity(Gravity.CENTER);l.addView(qSelectionInfo);
   section(l,t("❓ কয়টি প্রশ্ন খেলবেন?","❓ How many questions?"));
+  LinearLayout countRow=row();
   for(int qc:QUIZ_COUNTS){final int count=qc;
    String base=t("প্রতি প্রশ্নে ২০ সেকেন্ড","20 seconds per question")
     +(count==5?t(" • ছোট্ট রাউন্ড"," • Quick round"):count==10?t(" • সাধারণ রাউন্ড"," • Standard round")
      :count==30?t(" • লম্বা রাউন্ড, বেশি Points-এর সুযোগ"," • Long round, more points to earn"):"");
    qCountBaseSub.put(String.valueOf(count),base);
-   LinearLayout r=menuRow(l,"❓",num(count)+t("টি প্রশ্ন"," questions"),base,
-    ()->{sp().edit().putInt("quiz_question_count",count).apply();refreshQuizSelection();});
-   qCountRows.put(String.valueOf(count),r);}
+   Button cb=btn(num(count),quizQuestionCount()==count);cb.setLayoutParams(weight());cb.setMinHeight(dp(44));
+   cb.setContentDescription(num(count)+t("টি প্রশ্ন"," questions"));
+   cb.setOnClickListener(v->{sp().edit().putInt("quiz_question_count",count).apply();refreshQuizSelection();});
+   qCountBtns.put(String.valueOf(count),cb);countRow.addView(cb);
+   if(count!=30){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));countRow.addView(g);}}
+  l.addView(countRow);
+  qCountInfo=tv("",12,MUTED);qCountInfo.setGravity(Gravity.CENTER);l.addView(qCountInfo);
   section(l,t("Category বাছুন","Choose Category"));
   LinkedHashMap<String,String> cats=new LinkedHashMap<>();
   cats.put("all",t("🌐 সব Category","🌐 All Categories"));
@@ -1036,7 +1434,7 @@ public class MainActivity extends Activity{
   qModeRows.put("hard",menuRow(l,"🔥",t("Hard Mode ⭐","Hard Mode ⭐"),qModeBaseSub.get("hard"),
    ()->{if(!hasTier(Gold.TIER_QUIZ_HARD)){goldGate("Quiz Hard Mode","Quiz Hard Mode",Gold.TIER_QUIZ_HARD);return;}qHard=true;refreshQuizSelection();}));
   addGap(l,8);
-  Button start=btn(t("▶ Quiz শুরু করুন","▶ Start Quiz"),true);start.setTextSize(ts(17));
+  Button start=btn(t("▶ Quiz শুরু করুন","▶ Start Quiz"),true);start.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,ts(17));
   start.setOnClickListener(v->{feedback(true);startQuiz();});l.addView(start);qStartBtns.add(start);
   scaffold(l,"games");refreshQuizSelection();}
  void startQuiz(){List<QuizData.Q> pool=new ArrayList<>();
@@ -1047,59 +1445,87 @@ public class MainActivity extends Activity{
   else for(QuizData.Q q:QuizData.ALL)if(qCategory.equals("all")||qCategory.equals(q.catEn))pool.add(q);
   if(pool.isEmpty())pool.addAll(QuizData.ALL);
   Collections.shuffle(pool);qRound=new ArrayList<>(pool.subList(0,Math.min(quizQuestionCount(),pool.size())));
-  qIdx=0;qScore=0;qCorrect=0;qLife=false;qRecorded=false;showQuizQuestion();}
+  qIdx=0;qScore=0;qCorrect=0;qLife=false;qRecorded=false;qPaused=false;qPartialBase=0;showQuizQuestion();}
  List<Integer> qOrder=new ArrayList<>();List<Button> qBtns=new ArrayList<>();Button qLifeBtn;TextView quizHeadTv;
  void showQuizQuestion(){stopTimers();screen="quiz";backTo=()->showQuizStart();palette();qAnswered=false;
-  qTime=quizHardActive()?10:20;
+  qLifeUsedThis=false;qPaused=false;
+  qTime=quizHardActive()?10:20;qDeadlineMs=System.currentTimeMillis()+qTime*1000L;
   QuizData.Q q=qRound.get(qIdx);
   qOrder=new ArrayList<>(Arrays.asList(0,1,2,3));Collections.shuffle(qOrder);
-  LinearLayout l=col();pageTitle(l,"🧠 Quiz",()->{confirm(t("Quiz ছাড়বেন?","Quit quiz?"),t("এই রাউন্ডের Score Save হবে না।","This round's score won't be saved."),()->showQuizStart());});
+  LinearLayout l=col();pageTitle(l,"🧠 Quiz",()->{confirm(t("Quiz ছাড়বেন?","Quit quiz?"),
+   qScore>0?t("এ পর্যন্ত পাওয়া Points জমা হয়ে যাবে, রাউন্ড শেষ হবে না।","Points earned so far will be collected; the round will end.")
+    :t("এই রাউন্ড ছেড়ে যাবেন?","Leave this round?"),
+   ()->{collectPartialPoints();showQuizStart();});});
   quizHeadTv=tv(t("প্রশ্ন ","Question ")+num(qIdx+1)+"/"+num(qRound.size())+"  •  "+(bn()?q.catBn:q.catEn)
-   +"  •  Score: "+num(qScore)+(quizHardActive()?"  •  🔥 Hard":""),15,ACCENT,true);l.addView(quizHeadTv);addGap(l,8);
+   +"  •  Score: "+num(qScore)+(quizHardActive()?"  •  🔥 Hard":""),14.5f,ACCENT,true);l.addView(quizHeadTv);addGap(l,6);
+  ProgressBar roundBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+  roundBar.setMax(Math.max(1,qRound.size()));roundBar.setProgress(qIdx);
+  roundBar.getProgressDrawable().setColorFilter(0xFF38BDF8,PorterDuff.Mode.SRC_IN);
+  l.addView(roundBar);addGap(l,6);
   LinearLayout timerRow=row();quizTimerTv=tv("",15,TEXT,true);timerRow.addView(quizTimerTv);
+  Button pauseBtn=btn(t("⏸ Pause","⏸ Pause"),false);pauseBtn.setMinHeight(dp(40));
+  pauseBtn.setOnClickListener(v->{if(qAnswered||qPaused)return;qPaused=true;
+   qPauseLeftMs=Math.max(0,qDeadlineMs-System.currentTimeMillis());handler.removeCallbacks(quizTick);
+   new AlertDialog.Builder(this,dlgTheme()).setTitle(t("⏸ Quiz থামানো আছে","⏸ Quiz paused"))
+    .setMessage(t("প্রশ্ন লুকানো আছে। তৈরি হলে চালিয়ে যান — বাকি সময় থেকেই শুরু হবে।","The question is hidden. Resume when ready — the clock continues where it stopped."))
+    .setPositiveButton(t("▶ চালিয়ে যান","▶ Resume"),(d,w)->{qPaused=false;
+     qDeadlineMs=System.currentTimeMillis()+qPauseLeftMs;
+     handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);})
+    .setCancelable(false).show();});
+  timerRow.addView(pauseBtn);
   quizBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);quizBar.setMax(quizHardActive()?10:20);quizBar.setProgress(qTime);
   quizBar.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);
   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1f);bp.setMargins(dp(12),0,0,0);quizBar.setLayoutParams(bp);timerRow.addView(quizBar);
-  l.addView(timerRow);addGap(l,12);
+  l.addView(timerRow);addGap(l,9);
   LinearLayout qc=card();qc.setBackground(modernGrad(blend(CARD,0xFF0284C7,0.30f),CARD,26,1,blend(LINE,0xFF38BDF8,0.55f)));qc.setElevation(dp(7));
-  qc.addView(chip(bn()?q.catBn:q.catEn,0xFF38BDF8));addGap(qc,10);
-  qc.addView(tv(bn()?q.qBn:q.qEn,21,TEXT,true));l.addView(qc);
+  qc.addView(chip(bn()?q.catBn:q.catEn,0xFF38BDF8));addGap(qc,8);
+  qc.addView(tv(bn()?q.qBn:q.qEn,19,TEXT,true));l.addView(qc);
   qBtns.clear();String[] opts=bn()?q.bn:q.en;
   String[] letters={"ক","খ","গ","ঘ"};String[] lettersEn={"A","B","C","D"};
   for(int i=0;i<4;i++){final int optIdx=qOrder.get(i);
    Button b=btn((bn()?letters[i]:lettersEn[i])+"   "+opts[optIdx],false);
-   b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setPadding(dp(18),dp(14),dp(18),dp(14));b.setMinHeight(dp(62));b.setTextSize(ts(16));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(11));b.setLayoutParams(p);
+   b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setPadding(dp(14),dp(10),dp(14),dp(10));b.setMinHeight(dp(52));setTextDp(b,15.5f);
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));b.setLayoutParams(p);
    b.setOnClickListener(v->answerQuiz(optIdx,b));qBtns.add(b);l.addView(b);}
   qLifeBtn=btn(hasTier(Gold.TIER_LIFELINE)?t("⭐ 50/50 Lifeline (Unlimited)","⭐ 50/50 Lifeline (Unlimited)")
    :(qLife?t("50/50 Lifeline ব্যবহার হয়ে গেছে","50/50 Lifeline used"):t("🆘 50/50 Lifeline (১ বার)","🆘 50/50 Lifeline (once)")),false);
   qLifeBtn.setEnabled(hasTier(Gold.TIER_LIFELINE)||!qLife);
-  qLifeBtn.setOnClickListener(v->{if(qAnswered)return;if(!hasTier(Gold.TIER_LIFELINE)&&qLife)return;qLife=true;
+  qLifeBtn.setOnClickListener(v->{if(qAnswered||qPaused||qLifeUsedThis)return;
+   if(!hasTier(Gold.TIER_LIFELINE)&&qLife)return;
+   qLife=true;qLifeUsedThis=true;
    List<Button> wrong=new ArrayList<>();
-   for(int i=0;i<4;i++)if(qOrder.get(i)!=0)wrong.add(qBtns.get(i));
-   Collections.shuffle(wrong);wrong.get(0).setVisibility(View.INVISIBLE);wrong.get(1).setVisibility(View.INVISIBLE);
-   if(!hasTier(Gold.TIER_LIFELINE)){qLifeBtn.setEnabled(false);qLifeBtn.setText(t("50/50 Lifeline ব্যবহার হয়ে গেছে","50/50 Lifeline used"));}
+   for(int i=0;i<4;i++)if(qOrder.get(i)!=0&&qBtns.get(i).getVisibility()==View.VISIBLE)wrong.add(qBtns.get(i));
+   Collections.shuffle(wrong);
+   if(wrong.size()>=2){wrong.get(0).setVisibility(View.INVISIBLE);wrong.get(1).setVisibility(View.INVISIBLE);}
+   qLifeBtn.setEnabled(false);
+   qLifeBtn.setText(hasTier(Gold.TIER_LIFELINE)
+    ?t("⭐ 50/50 এই প্রশ্নে ব্যবহার হয়েছে (পরের প্রশ্নে আবার)","⭐ 50/50 used on this question (again next question)")
+    :t("50/50 Lifeline ব্যবহার হয়ে গেছে","50/50 Lifeline used"));
    feedback(true);});
   l.addView(qLifeBtn);
   scaffold(l,"games");updateQuizTimer();
-  handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,1000);}
- void updateQuizTimer(){if(quizTimerTv!=null)quizTimerTv.setText("⏱ "+num(qTime));
-  if(quizBar!=null)quizBar.setProgress(Math.max(0,qTime));}
+  handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);}
+ void updateQuizTimer(){if(quizTimerTv!=null){quizTimerTv.setText("⏱ "+num(Math.max(0,qTime)));
+   quizTimerTv.setTextColor(qTime<=5?0xFFF87171:TEXT);}
+  if(quizBar!=null){quizBar.setProgress(Math.max(0,qTime));
+   quizBar.getProgressDrawable().setColorFilter(qTime<=5?0xFFEF4444:ACCENT,PorterDuff.Mode.SRC_IN);}}
  void answerQuiz(int optIdx,Button clicked){if(qAnswered)return;qAnswered=true;handler.removeCallbacks(quizTick);
   QuizData.Q q=qRound.get(qIdx);boolean correct=optIdx==0;
   for(int i=0;i<4;i++){Button b=qBtns.get(i);b.setEnabled(false);
    if(qOrder.get(i)==0){b.setBackground(modernGrad(0xFF34D399,0xFF059669,20,1,0xFFA7F3D0));b.setTextColor(0xFFFFFFFF);}
    else if(b==clicked){b.setBackground(modernGrad(0xFFF87171,0xFFDC2626,20,1,0xFFFECACA));b.setTextColor(0xFFFFFFFF);}}
-  if(correct){int pts=10+Math.max(0,qTime/2);if(quizHardActive())pts*=2;qScore+=pts;qCorrect++;feedback(true);
+  if(correct){int pts=15+Math.max(0,qTime/2);if(quizHardActive())pts*=2;qScore+=pts;qCorrect++;feedback(true);
    toast(t("✅ সঠিক! +","✅ Correct! +")+num(pts));}
   else{feedback(false);toast(optIdx==-1?t("⏱ সময় শেষ! সঠিক উত্তর সবুজে দেখানো হয়েছে।","⏱ Time up! Correct answer shown in green.")
    :t("❌ ভুল। সঠিক উত্তর সবুজে দেখানো হয়েছে।","❌ Wrong. Correct answer shown in green."));}
   handler.postDelayed(()->{if(!"quiz".equals(screen))return;qIdx++;
    if(qIdx>=qRound.size())finishQuiz();else showQuizQuestion();},1300);}
  void finishQuiz(){screen="quizresult";stopTimers();
-  if(!qRecorded){qRecorded=true;recordGame("quiz",qScore,qScore);}
+  int completionBonus=20+(qCorrect==qRound.size()&&qRound.size()>0?30:0);
+  int earned=0;
+  if(!qRecorded){qRecorded=true;earned=recordGame("quiz",qScore,Math.max(0,qScore+completionBonus-qPartialBase));}
   String msg=t("সঠিক উত্তর: ","Correct: ")+num(qCorrect)+"/"+num(qRound.size())
-   +"\nScore: "+num(qScore)+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_quiz",0))
+   +"\nScore: "+num(qScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points (শেষ করার বোনাসসহ)"," points (incl. completion bonus)")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_quiz",0))
    +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")"
    +(qCorrect*5>=qRound.size()*4?t("\n🌟 অসাধারণ!"," \n🌟 Excellent!"):qCorrect*2>=qRound.size()?t("\n👍 ভালো করেছেন!","\n👍 Well done!"):t("\n💪 আবার চেষ্টা করুন, পারবেন!","\n💪 Try again, you can do it!"));
   if(qCorrect*5>=qRound.size()*4||qScore>=sp().getInt("best_quiz",0))celebrate(t("🧠 Quiz শেষ!","🧠 Quiz Finished!"),msg,()->startQuiz());
@@ -1110,27 +1536,33 @@ public class MainActivity extends Activity{
  // ---------- Fruit Catch ----------
  String fruitInfoText(){return t("Score: ","Score: ")+num(fScore)
   +"  •  "+t("সময়: ","Time: ")+num(Math.max(0,(fTimeMs+999)/1000))+t(" সেকেন্ড"," sec")
-  +"  •  "+"❤️".repeat(Math.max(0,fLives))
+  +"  •  "+(fLives>=3?"❤️❤️❤️":fLives==2?"❤️❤️":fLives==1?"❤️":"💔")
   +"  •  Combo ×"+num(fCombo);}
+ void refreshFruitSpeedButtons(){for(int i=0;i<fruitSpeedBtns.size();i++){Button b=fruitSpeedBtns.get(i);
+   boolean sel=i==fSpeedLevel;b.setTextColor(sel?ONACCENT:TEXT);
+   b.setBackground(ripple(sel?modernGrad(blend(ACCENT,0xFFFFFFFF,0.16f),shade(ACCENT,0.82f),14,1,blend(ACCENT,0xFFFFFFFF,0.35f))
+    :modernGrad(blend(CARD2,0xFFFFFFFF,0.05f),CARD,14,1,LINE),blend(ACCENT,0x00000000,0.5f)));}}
  void showFruit(){stopTimers();screen="fruit";backTo=()->showGames();palette();LinearLayout l=col();
   pageTitle(l,t("🍎 Fruit Catch (ফল ধরুন)","🍎 Fruit Catch"),()->showGames());
-  LinearLayout c=card();c.setBackground(modernGrad(0xFF7C2D12,0xFFB45309,28,1,0xFFFBBF24));c.setElevation(dp(8));
-  c.addView(chip(t("🍎 ফল ধরুন • ⭐ বোনাস • 💣 এড়ান","🍎 Catch fruit • ⭐ bonus • Dodge 💣"),0xFFFDE68A));addGap(c,10);
-  c.addView(tv(t("পড়ন্ত ফল ঝুড়িতে ধরুন!","Catch the falling fruit!"),23,0xFFFFFFFF,true));
-  c.addView(tv(t("Board-এ আঙুল সরালেই ঝুড়ি নড়বে। ৪৫ সেকেন্ড, ৩টি জীবন। ফল মিস বা 💣 ধরলে জীবন কমবে, পরপর ধরলে Combo বোনাস!\nসেরা Score: ","Drag on the board to move the basket. 45 seconds, 3 lives. Missing fruit or catching 💣 costs a life; catching in a row earns combo bonus!\nBest score: ")
-   +num(sp().getInt("best_fruit",0))+t("  •  Fruit Catch Points: ","  •  Fruit Catch points: ")+num(gamePoints("fruit")),14,0xFFFFEDD5));
+  LinearLayout c=card();c.setBackground(modernGrad(0xFF7C2D12,0xFFB45309,20,1,0xFFFBBF24));c.setElevation(dp(6));
+  c.setPadding(dp(14),dp(10),dp(14),dp(10));
+  c.addView(tv(t("🍎 পড়ন্ত ফল ঝুড়িতে ধরুন! ⭐ বোনাস, 💣 এড়ান","🍎 Catch falling fruit! ⭐ bonus, dodge 💣"),16.5f,0xFFFFFFFF,true));
+  c.addView(tv(t("আঙুল সরালেই ঝুড়ি নড়বে • ৪৫ সেকেন্ড • ৩ জীবন • সেরা Score: ","Drag to move basket • 45 sec • 3 lives • Best: ")
+   +num(sp().getInt("best_fruit",0))+t("  •  Points: ","  •  Points: ")+num(gamePoints("fruit")),12.5f,0xFFFFEDD5));
   l.addView(c);
   section(l,t("Speed বাছুন","Choose Speed"));
   LinearLayout speeds=row();String[] speedNames={t("😊 সাধারণ","😊 Normal"),t("⚡ দ্রুত","⚡ Fast"),t("🚀 Turbo ⭐","🚀 Turbo ⭐")};
-  for(int i=0;i<3;i++){final int idx=i;Button b=btn(speedNames[i],fSpeedLevel==i);b.setLayoutParams(weight());
+  fruitSpeedBtns.clear();
+  for(int i=0;i<3;i++){final int idx=i;Button b=btn(speedNames[i],fSpeedLevel==i);b.setLayoutParams(weight());b.setMinHeight(dp(42));
    b.setOnClickListener(v->{if(idx==2&&!hasTier(Gold.TIER_FRUIT_TURBO)){goldGate("Fruit Catch Turbo Speed","Fruit Catch Turbo speed",Gold.TIER_FRUIT_TURBO);return;}
-    fSpeedLevel=idx;showFruit();});
-   speeds.addView(b);if(i<2){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));speeds.addView(g);}}
-  l.addView(speeds);addGap(l,10);
+    fSpeedLevel=idx;refreshFruitSpeedButtons();feedback(true);});
+   fruitSpeedBtns.add(b);speeds.addView(b);
+   if(i<2){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));speeds.addView(g);}}
+  l.addView(speeds);addGap(l,8);
   fruitInfoTv=tv(fRunning||fOver?fruitInfoText():t("Score: ০  •  সময়: ৪৫ সেকেন্ড  •  ❤️❤️❤️  •  Combo ×০","Score: 0  •  Time: 45 sec  •  ❤️❤️❤️  •  Combo ×0"),15,ACCENT,true);
   fruitInfoTv.setGravity(Gravity.CENTER);l.addView(fruitInfoTv);addGap(l,8);
   fruitBoard=new View(this){
-   protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(430));}
+   protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(350));}
    protected void onDraw(Canvas cv){super.onDraw(cv);float W=getWidth(),H=getHeight();
     Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     p.setShader(new LinearGradient(0,0,0,H,0xFF0EA5E9,0xFF14532D,Shader.TileMode.CLAMP));
@@ -1143,11 +1575,11 @@ public class MainActivity extends Activity{
     p.setColor(0xFF166534);cv.drawOval(-W*0.25f,H*0.82f,W*0.65f,H*1.18f,p);
     p.setColor(0xFF15803D);cv.drawOval(W*0.38f,H*0.86f,W*1.25f,H*1.20f,p);
     p.setTextAlign(Paint.Align.CENTER);
-    for(FruitItem it:fruitItems){p.setTextSize(dp(it.kind==1?38:42));
+    for(FruitItem it:fruitItems){p.setTextSize(dp(it.kind==1?34:38));
      cv.drawText(it.emoji,it.x*W,it.y*H,p);}
     float bx=basketX*W,by=H*0.94f;
     p.setColor(0x66000000);cv.drawOval(bx-dp(42),by-dp(8),bx+dp(42),by+dp(10),p);
-    p.setTextSize(dp(64));cv.drawText("🧺",bx,by,p);
+    p.setTextSize(dp(56));cv.drawText("🧺",bx,by,p);
     if(!fRunning&&!fOver){p.setColor(0xAA02140C);cv.drawRoundRect(0,H*0.36f,W,H*0.62f,dp(24),dp(24),p);
      p.setColor(0xFFFFFFFF);p.setTextSize(dp(24));p.setTypeface(Typeface.DEFAULT_BOLD);
      cv.drawText(bn()?"▶ শুরু চাপুন":"▶ Press Start",W/2f,H*0.48f,p);
@@ -1163,34 +1595,38 @@ public class MainActivity extends Activity{
     if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){
      if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;}
     return super.onTouchEvent(e);}};
-  fruitBoard.setElevation(dp(8));l.addView(fruitBoard);addGap(l,10);
-  LinearLayout controls=row();
-  Button left=btn("◀",false);left.setTextSize(ts(22));left.setLayoutParams(weight());
-  left.setOnClickListener(v->{basketX=Math.max(0.08f,basketX-0.14f);if(fruitBoard!=null)fruitBoard.invalidate();});
-  fruitPauseBtn=btn(fPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ থামান","⏸ Pause"),false);fruitPauseBtn.setLayoutParams(weight());
-  fruitPauseBtn.setOnClickListener(v->{if(!fRunning||fOver)return;fPaused=!fPaused;
+  LinearLayout topControls=row();
+  Button start=btn(fOver||fScore>0?t("↻ আবার খেলুন","↻ Play Again"):t("▶ খেলা শুরু করুন","▶ Start Game"),true);
+  fruitStartBtn=start;setTextDp(start,15.5f);start.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1.4f));
+  start.setOnClickListener(v->{collectPartialPoints();feedback(true);startFruit();});topControls.addView(start);
+  View tcg=new View(this);tcg.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));topControls.addView(tcg);
+  fruitPauseBtn=btn(fPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ থামান","⏸ Pause"),false);
+  fruitPauseBtn.setLayoutParams(weight());
+  fruitPauseBtn.setOnClickListener(v->{if(!fRunning||fOver){toast(t("আগে খেলা শুরু করুন","Start the game first"));return;}fPaused=!fPaused;
    fruitPauseBtn.setText(fPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ থামান","⏸ Pause"));
    handler.removeCallbacks(fruitTick);if(!fPaused)handler.postDelayed(fruitTick,50);
    if(fruitBoard!=null)fruitBoard.invalidate();});
-  Button right=btn("▶",false);right.setTextSize(ts(22));right.setLayoutParams(weight());
+  topControls.addView(fruitPauseBtn);l.addView(topControls);addGap(l,8);
+  fruitBoard.setElevation(dp(6));l.addView(fruitBoard);addGap(l,8);
+  LinearLayout controls=row();
+  Button left=btn("◀",false);left.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,ts(22));left.setLayoutParams(weight());
+  left.setOnClickListener(v->{basketX=Math.max(0.08f,basketX-0.14f);if(fruitBoard!=null)fruitBoard.invalidate();});
+  Button right=btn("▶",false);right.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,ts(22));right.setLayoutParams(weight());
   right.setOnClickListener(v->{basketX=Math.min(0.92f,basketX+0.14f);if(fruitBoard!=null)fruitBoard.invalidate();});
   controls.addView(left);View cg1=new View(this);cg1.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));controls.addView(cg1);
-  controls.addView(fruitPauseBtn);View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));controls.addView(cg2);
-  controls.addView(right);l.addView(controls);addGap(l,8);
-  Button start=btn(fOver||fScore>0?t("↻ আবার খেলুন","↻ Play Again"):t("▶ খেলা শুরু করুন","▶ Start Game"),true);
-  start.setTextSize(ts(17));start.setOnClickListener(v->{feedback(true);startFruit();});l.addView(start);
-  scaffold(l,"games");}
+  controls.addView(right);l.addView(controls);
+  scaffold(l,"games");refreshFruitSpeedButtons();}
  void startFruit(){fruitItems.clear();fScore=0;fLives=3;fCombo=0;fBestCombo=0;fCaught=0;fMissed=0;
-  fTimeMs=45000;fSpawnMs=0;basketX=0.5f;fOver=false;fRecorded=false;fPaused=false;fRunning=true;
+  fTimeMs=45000;fSpawnMs=0;basketX=0.5f;fOver=false;fRecorded=false;fPartialBase=0;fPaused=false;fRunning=true;
   showFruit();fRunning=true;fPaused=false;
   if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
   if(fruitBoard!=null)fruitBoard.invalidate();
   handler.removeCallbacks(fruitTick);handler.postDelayed(fruitTick,50);}
  void spawnFruit(){int roll=fruitRandom.nextInt(100);String emoji;int points,kind=0;
   if(roll<8){emoji="💣";points=0;kind=2;}
-  else if(roll<15){emoji="⭐";points=25;kind=1;}
+  else if(roll<16){emoji="⭐";points=30;kind=1;}
   else{String[] fruits={"🍎","🍌","🍊","🍇","🍓","🥭","🍉","🍍"};
-   int[] values={10,10,10,15,15,15,20,20};int i=fruitRandom.nextInt(fruits.length);
+   int[] values={12,12,12,18,18,18,24,24};int i=fruitRandom.nextInt(fruits.length);
    emoji=fruits[i];points=values[i];}
   float base=fSpeedLevel==0?0.16f:fSpeedLevel==1?0.22f:0.30f;
   float speed=base+fruitRandom.nextFloat()*0.07f;
@@ -1205,12 +1641,10 @@ public class MainActivity extends Activity{
     if(item.kind==2){fLives--;fCombo=0;fScore=Math.max(0,fScore-20);feedback(false);
      toast(t("💣 বোমা! জীবন কমলো","💣 Bomb! You lost a life"));}
     else{fCaught++;fCombo++;fBestCombo=Math.max(fBestCombo,fCombo);
-     int bonus=fCombo%5==0?10:0;fScore+=item.points+bonus;feedback(true);
-     if(item.kind==1)toast(t("⭐ বোনাস +","⭐ Bonus +")+num(item.points));
-     else if(bonus>0)toast(t("🔥 Combo বোনাস +","🔥 Combo bonus +")+num(bonus));}}
+     int bonus=fCombo%5==0?15:0;fScore+=item.points+bonus;feedback(true);
+     if(bonus>0)toast(t("🔥 Combo বোনাস +","🔥 Combo bonus +")+num(bonus));}}
    else if(item.y>1.02f){it.remove();
-    if(item.kind==0){fMissed++;fLives--;fCombo=0;feedback(false);
-     toast(t("😢 ফল মিস! জীবন কমলো","😢 Missed fruit! You lost a life"));}}}
+    if(item.kind==0){fMissed++;fLives--;fCombo=0;feedback(false);}}}
   if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
   if(fruitBoard!=null)fruitBoard.invalidate();
   if(fLives<=0||fTimeMs<=0)finishFruit();}
@@ -1219,10 +1653,11 @@ public class MainActivity extends Activity{
   if(fCaught>sp().getInt("best_fruit_caught",0))e.putInt("best_fruit_caught",fCaught);
   if(fBestCombo>sp().getInt("best_fruit_combo",0))e.putInt("best_fruit_combo",fBestCombo);
   e.apply();
-  if(!fRecorded){fRecorded=true;recordGame("fruit",fScore,fScore);}
+  int earned=0;
+  if(!fRecorded){fRecorded=true;earned=recordGame("fruit",fScore,Math.max(0,fScore+fCaught*2+15-fPartialBase));}
   String msg=t("ধরেছেন: ","Caught: ")+num(fCaught)+t("টি ফল"," fruit")
    +"\n"+t("সেরা Combo: ×","Best combo: ×")+num(fBestCombo)
-   +"\nScore: "+num(fScore)+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_fruit",0))
+   +"\nScore: "+num(fScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_fruit",0))
    +"\n"+t("Fruit Catch Points: ","Fruit Catch points: ")+num(gamePoints("fruit"))
    +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")";
   if(fruitBoard!=null)fruitBoard.invalidate();
@@ -1232,7 +1667,7 @@ public class MainActivity extends Activity{
    .setPositiveButton(t("আবার খেলুন","Play Again"),(d,w)->startFruit())
    .setNegativeButton(t("হোম","Home"),(d,w)->showHome()).setCancelable(false).show();}
  // ---------- Gold Member ----------
- Map<String,LinearLayout> goldDurationRows=new LinkedHashMap<>();
+ Map<String,LinearLayout> goldDurationRows=new LinkedHashMap<>();View goldStepAnchor=null;
  String goldDurationKey(){String k=sp().getString("gold_duration","lifetime");
   return Arrays.asList("1m","3m","6m","1y","lifetime").contains(k)?k:"lifetime";}
  String goldDurationLabel(String key){
@@ -1271,6 +1706,11 @@ public class MainActivity extends Activity{
      :"\n"+t("মেয়াদ শেষ: ","Expires: ")+Gold.expiryIso(this)+"  •  "+t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left")),15,0xFF3A2E05,true));
   else if(Gold.isExpired(this))hero.addView(tv(t("Username: @","Username: @")+Gold.username(this)+"\n"+t("মেয়াদ শেষ হয়েছিল: ","Expired on: ")+Gold.expiryIso(this)
    +t("\nনতুন Code নিয়ে আবার চালু করুন — আপনার Score/Data সব থাকবে।","\nGet a fresh code to renew — your scores/data stay safe."),14,0xFF3A2E05));
+  Button jump=btn(isGold()?t("⬇ মেয়াদ বাড়ানো / Code বসানো","⬇ Renew / Enter Code")
+   :sp().getBoolean("gold_requested",false)?t("⬇ ধাপ ২: Code বসান","⬇ Step 2: Enter Code")
+   :t("⬇ ধাপ ১: ফ্রি Code চান","⬇ Step 1: Request Free Code"),true);
+  jump.setOnClickListener(v->scrollToView(goldStepAnchor));
+  addGap(hero,8);hero.addView(jump);
   l.addView(hero);
   LinearLayout free=card();free.setBackground(bg(CARD2,18,2,ACCENT));
   free.addView(tv(t("💚 Code সম্পূর্ণ ফ্রি — স্পষ্ট করে বলছি","💚 The code is completely free — clearly stated"),17,ACCENT,true));
@@ -1307,7 +1747,7 @@ public class MainActivity extends Activity{
    boolean requested=sp().getBoolean("gold_requested",false);
    if(!requested){
     // Step 1 only: email request. Username comes from Profile (set once).
-    section(l,t("ধাপ ১: Email-এ ফ্রি Code চান","Step 1: Request free code by email"));
+    goldStepAnchor=section(l,t("ধাপ ১: Email-এ ফ্রি Code চান","Step 1: Request free code by email"));
     LinearLayout s1=card();
     if(Gold.validUsername(uname)){
      s1.addView(tv(t("আপনার Username: @","Your username: @")+uname,16,TEXT,true));
@@ -1318,9 +1758,9 @@ public class MainActivity extends Activity{
       String subject="My Gaming App Gold Code Request - @"+uname;
       String pname=sp().getString("profile_name","").trim();
       String body="আসসালামু আলাইকুম,\n\nআমি My Gaming App-এর Gold Member (Premium) Code চাই। জানি Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না।\n\n"
-       +"নাম: "+pname+"\nUsername: @"+uname+"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+" (Tier "+durationTier(goldDurationKey())+")"+" (Tier "+durationTier(goldDurationKey())+")"+"\nApp Version: "+UpdateChecker.currentVersion(this)
+       +"নাম: "+pname+"\nUsername: @"+uname+"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+" (Tier "+durationTier(goldDurationKey())+")"+"\nApp Version: "+UpdateChecker.currentVersion(this)
        +"\n\nদয়া করে আমার Username-এর জন্য Gold Code পাঠিয়ে দিন।\n\nধন্যবাদ।";
-      if(sendEmail(subject,body)){sp().edit().putBoolean("gold_requested",true).apply();showGold();}});
+      if(sendEmail(subject,body)){pendingGoldEmail=true;externalLaunch=true;}});
      s1.addView(req);
     }else{
      s1.addView(tv(t("আগে Profile-এ একবার Username বসান (যেমন: user123)। তারপর এখান থেকে Email-এ Code চাইতে পারবেন — Username বারবার লিখতে হবে না।",
@@ -1331,7 +1771,7 @@ public class MainActivity extends Activity{
     l.addView(s1);
    }else{
     // Step 2 only: appears after the email request was sent.
-    section(l,t("ধাপ ২: Email-এ পাওয়া Code বসান","Step 2: Enter the code from your email"));
+    goldStepAnchor=section(l,t("ধাপ ২: Email-এ পাওয়া Code বসান","Step 2: Enter the code from your email"));
     LinearLayout s2=card();
     s2.addView(tv(t("আপনার Username: @","Your username: @")+uname,16,TEXT,true));
     s2.addView(tv(t("Code Email-এ পাঠানো হবে। পেলে নিচে বসিয়ে চালু করুন। মনে রাখুন: প্রতিটি Code একবারই ব্যবহার করা যাবে।",
@@ -1360,12 +1800,12 @@ public class MainActivity extends Activity{
     addGap(s2,8);s2.addView(again);l.addView(s2);
    }
   }else{
-   LinearLayout c=card();
+   LinearLayout c=card();goldStepAnchor=c;
    Button renew=btn(t("✉️ মেয়াদ বাড়াতে নতুন Code চান (ফ্রি)","✉️ Request renewal code (free)"),false);
    renew.setOnClickListener(v->sendEmail("My Gaming App Gold Renewal - @"+Gold.username(this),
     "আসসালামু আলাইকুম,\n\nআমার Gold মেয়াদ বাড়ানোর জন্য নতুন Code চাই (সম্পূর্ণ ফ্রি)।\n\nনাম: "+sp().getString("profile_name","").trim()
     +"\nUsername: @"+Gold.username(this)+"\nবর্তমান মেয়াদ শেষ: "+Gold.expiryIso(this)
-    +"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+" (Tier "+durationTier(goldDurationKey())+")"+" (Tier "+durationTier(goldDurationKey())+")"+"\nApp Version: "+UpdateChecker.currentVersion(this)
+    +"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+" (Tier "+durationTier(goldDurationKey())+")"+"\nApp Version: "+UpdateChecker.currentVersion(this)
     +"\n\nদয়া করে নতুন Gold Code পাঠিয়ে দিন।\n\nধন্যবাদ।"));
    c.addView(renew);addGap(c,12);
    c.addView(tv(t("নতুন Code পেলে এখানে বসিয়ে মেয়াদ বাড়ান (প্রতিটি Code একবারই ব্যবহার করা যাবে):",
@@ -1393,14 +1833,28 @@ public class MainActivity extends Activity{
  // user only taps Send. Subject/body go BOTH in the mailto URI
  // (percent-encoded, Bangla included) and as extras — bare mailto +
  // extras alone left Gmail's compose empty on some phones (v1.0 bug).
+ boolean goldDowngradeBlocked(String uname,String code){
+  if(!isGold())return false;
+  long[] dec=Gold.decodeCode(uname,code,Gold.effectiveToday(this));
+  if(dec==null)return false;
+  long curExp=Gold.expiryDays(this);int curTier=goldTier();
+  if(dec[1]<curTier||dec[0]<curExp){
+   alert(t("⚠️ এই Code আপনার বর্তমান Gold কমিয়ে দেবে","⚠️ This code would downgrade your Gold"),
+    t("আপনার বর্তমান মেয়াদ: ","Your current membership: ")+tierDurationLabel(curTier)
+    +(curTier>=5?"":" • "+Gold.expiryIso(this))
+    +t("\nএই Code তার চেয়ে ছোট মেয়াদের, তাই চালু করা হয়নি — Code-টি ব্যবহারও হয়নি, পরে মেয়াদ শেষ হলে কাজে লাগতে পারে। বড় মেয়াদের Code নিন।",
+     "\nThis code is shorter, so it was not activated and not consumed. Please use a longer-duration code."));
+   return true;}
+  return false;}
  boolean sendEmail(String subject,String body){
   String to="whyitworks.science@gmail.com";
+  externalLaunch=true;
   try{Uri uri=Uri.parse("mailto:"+to+"?subject="+Uri.encode(subject)+"&body="+Uri.encode(body));
    Intent i=new Intent(Intent.ACTION_SENDTO,uri);
    i.putExtra(Intent.EXTRA_EMAIL,new String[]{to});
    i.putExtra(Intent.EXTRA_SUBJECT,subject);i.putExtra(Intent.EXTRA_TEXT,body);
    startActivity(i);return true;}
-  catch(Exception e){alert(t("Email App পাওয়া যায়নি","No email app found"),
+  catch(Exception e){externalLaunch=false;alert(t("Email App পাওয়া যায়নি","No email app found"),
    t("নিজে Email পাঠান এই ঠিকানায়:\nwhyitworks.science@gmail.com\n\nSubject: ","Send it yourself to:\nwhyitworks.science@gmail.com\n\nSubject: ")+subject+"\n\n"+body);return false;}}
  // ---------- settings ----------
  void showSettings(){stopTimers();screen="settings";tab="settings";backTo=null;palette();LinearLayout l=col();
@@ -1411,7 +1865,7 @@ public class MainActivity extends Activity{
   menuRow(l,"🌐",t("ভাষা (Language)","Language"),bn()?"বাংলা":"English",()->showLanguage());
   menuRow(l,"🎨",t("Appearance (Theme, Accent, Text Size)","Appearance (Theme, Accent, Text Size)"),
    themeLabel()+" • "+(bn()?ACCENT_BN[accentIdx()]:ACCENT_EN[accentIdx()]),()->showAppearance());
-  menuRow(l,"🔊",t("Sound ও Vibration","Sound & Vibration"),
+  menuRow(l,"🔊",t("Sound, গান ও Vibration","Sound, Song & Vibration"),
    (sp().getBoolean("sound",true)?t("Sound চালু","Sound on"):t("Sound বন্ধ","Sound off"))+" • "+(sp().getBoolean("vibration",true)?t("Vibration চালু","Vibration on"):t("Vibration বন্ধ","Vibration off")),()->showSound());
   menuRow(l,"🔔",t("Notification","Notifications"),sp().getBoolean("notifications",true)?t("চালু","On"):t("বন্ধ","Off"),()->showNotifications());
   menuRow(l,"🔒",t("নিরাপত্তা (App Lock)","Security (App Lock)"),hasLock()?t("Lock চালু আছে","Lock is on"):t("Lock নেই","No lock"),()->showSecurity());
@@ -1448,29 +1902,53 @@ public class MainActivity extends Activity{
     ()->{if(!hasTier(themeTier)){goldGate(th[1]+" Theme",th[1]+" theme",themeTier);return;}
      sp().edit().putString("theme",key).apply();showAppearance();});}
   section(l,t("Accent Color","Accent Color"));
-  LinearLayout grid=col();
-  for(int i=0;i<ACCENTS.length;i++){final int idx=i;boolean goldAccent=idx>=GOLD_ACCENT_FROM;
-   LinearLayout r=row();r.setBackground(bg(CARD,16,1,LINE));r.setPadding(dp(14),dp(10),dp(14),dp(10));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(10));r.setLayoutParams(p);
-   View swatch=new View(this);swatch.setBackground(grad(ACCENTS[idx],ACCENTS[idx],12));
-   swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));r.addView(swatch);
-   LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(12),0,0,0);
-   texts.addView(tv(bn()?ACCENT_BN[i]:ACCENT_EN[i],16,TEXT,true));
-   texts.addView(tv(idx==Prefs.accent(this)&&hasTier(accentTier(idx))?t("✅ বাছাই করা আছে","✅ Selected")
-    :goldAccent?(hasTier(accentTier(idx))?tierDurationLabel(accentTier(idx))+t(" থেকে খোলা"," unlocked")
-      :t("🔒 ","🔒 ")+tierDurationLabel(accentTier(idx))+t(" থেকে Gold (Code ফ্রি)"," Gold (free code)")):"",13,MUTED));
-   r.addView(texts);
-   r.setOnClickListener(v->{if(!hasTier(accentTier(idx))){goldGate(t("Gold Accent Color","Gold accent color"),"Gold accent color",accentTier(idx));return;}
-    sp().edit().putInt("accent",idx).apply();showAppearance();});
-   grid.addView(r);}
-  l.addView(grid);
+  for(int rowI=0;rowI<3;rowI++){LinearLayout r=row();r.setGravity(Gravity.TOP);
+   for(int colI=0;colI<3;colI++){final int idx=rowI*3+colI;boolean goldAccent=idx>=GOLD_ACCENT_FROM;
+    LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);
+    cell.setPadding(dp(6),dp(8),dp(6),dp(8));
+    boolean sel=idx==Prefs.accent(this)&&hasTier(accentTier(idx));
+    cell.setBackground(ripple(bg(sel?blend(CARD2,ACCENT,0.25f):CARD,14,sel?2:1,sel?ACCENT:LINE),
+     blend(ACCENT,0x00000000,0.5f)));
+    View swatch=new View(this);swatch.setBackground(grad(ACCENTS[idx],shade(ACCENTS[idx],0.75f),999));
+    swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(34),dp(34)));cell.addView(swatch);addGap(cell,5);
+    TextView nm=tv(bn()?ACCENT_BN[idx]:ACCENT_EN[idx],11.5f,TEXT,true);nm.setGravity(Gravity.CENTER);cell.addView(nm);
+    TextView st=tv(sel?t("✅ বাছাই করা","✅ Selected")
+     :goldAccent?(hasTier(accentTier(idx))?tierDurationLabel(accentTier(idx))+t(" থেকে খোলা"," unlocked")
+       :"🔒 "+tierDurationLabel(accentTier(idx))):"",10.5f,MUTED,true);
+    st.setGravity(Gravity.CENTER);cell.addView(st);
+    cell.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));
+    cell.setClickable(true);cell.setContentDescription(bn()?ACCENT_BN[idx]:ACCENT_EN[idx]);
+    cell.setOnClickListener(v->{if(!hasTier(accentTier(idx))){goldGate(t("Gold Accent Color","Gold accent color"),"Gold accent color",accentTier(idx));return;}
+     sp().edit().putInt("accent",idx).apply();showAppearance();});
+    r.addView(cell);
+    if(colI<2){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));r.addView(g);}}
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.setMargins(0,0,0,dp(7));
+   r.setLayoutParams(rp);l.addView(r);}
   section(l,t("Text Size (লেখার আকার)","Text Size"));
   float[] scales={0.9f,1f,1.15f,1.3f};String[] names={t("ছোট","Small"),t("সাধারণ","Normal"),t("বড়","Large"),t("অনেক বড়","Extra Large")};
+  LinearLayout tsRow=row();
   for(int i=0;i<scales.length;i++){final float sc=scales[i];
-   menuRow(l,"🔤",names[i],Math.abs(sp().getFloat("text_scale",1f)-sc)<0.01?t("✅ বাছাই করা আছে","✅ Selected"):"",
-    ()->{sp().edit().putFloat("text_scale",sc).apply();showAppearance();});}
+   boolean sel=Math.abs(sp().getFloat("text_scale",1f)-sc)<0.01;
+   Button b=btn((sel?"✅ ":"")+names[i],sel);b.setLayoutParams(weight());b.setMinHeight(dp(44));setTextDp(b,13);
+   b.setOnClickListener(v->{sp().edit().putFloat("text_scale",sc).apply();showAppearance();});
+   tsRow.addView(b);
+   if(i<scales.length-1){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));tsRow.addView(g);}}
+  l.addView(tsRow);addGap(l,8);
   l.addView(tv(t("Theme/Accent/Text Size বদলালে পুরো App-এ সঙ্গে সঙ্গে দেখা যাবে।","Theme/accent/text size apply to the whole app instantly."),13,MUTED));
   scaffold(l,"settings");}
+ SeekBar volumeRow(LinearLayout parent,String title,int value,java.util.function.Consumer<Integer> cb){
+  LinearLayout r=row();TextView label=tv(title+"  "+num(value)+"%",14,TEXT,true);
+  label.setLayoutParams(new LinearLayout.LayoutParams(dp(150),-2));r.addView(label);
+  SeekBar seek=new SeekBar(this);seek.setMax(100);seek.setProgress(value);
+  seek.setProgressTintList(ColorStateList.valueOf(ACCENT));
+  seek.setThumbTintList(ColorStateList.valueOf(ACCENT));
+  seek.setLayoutParams(weight());seek.setContentDescription(title);
+  seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(SeekBar sb,int prog,boolean fromUser){
+    label.setText(title+"  "+num(prog)+"%");if(fromUser)cb.accept(prog);}
+   public void onStartTrackingTouch(SeekBar sb){}
+   public void onStopTrackingTouch(SeekBar sb){}});
+  r.addView(seek);parent.addView(r);addGap(parent,4);return seek;}
  void showSound(){stopTimers();screen="sound";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🔊 Sound ও Vibration","🔊 Sound & Vibration"),()->showSettings());
   LinearLayout c=card();
@@ -1478,19 +1956,110 @@ public class MainActivity extends Activity{
    v->{sp().edit().putBoolean("sound",v).apply();if(v)beep(true);});
   switchRow(c,"📳 Vibration",t("গেমে হালকা কাঁপন","Light vibration in games"),sp().getBoolean("vibration",true),
    v->{sp().edit().putBoolean("vibration",v).apply();if(v)vibrate(60);});
+  volumeRow(c,t("🔊 Effect Volume","🔊 Effect volume"),effectVolume(),
+   v->{sp().edit().putInt("effect_volume",v).apply();});
+  volumeRow(c,t("🎵 Song Volume","🎵 Song volume"),musicVolume(),
+   v->{sp().edit().putInt("music_volume",v).apply();applyMusicVolume();
+    if(v>0)startBackgroundSong();else pauseBackgroundSong();});
   l.addView(c);
-  Button test=btn(t("▶ Test করুন","▶ Test"),true);test.setOnClickListener(v->feedback(true));l.addView(test);
+  section(l,t("🎼 Game Sound বাছুন","🎼 Choose Game Sound"));
+  String[][] styles={{"classic",t("Classic (সাধারণ)","Classic"),t("সঠিক/ভুলে পরিচিত Beep","Familiar right/wrong beeps")},
+   {"chime","Chime",t("হালকা ঘণ্টার মতো শব্দ","Light bell-like tone")},
+   {"arcade","Arcade",t("পুরোনো Arcade গেমের মতো","Retro arcade style")},
+   {"soft","Soft",t("নরম, কম জোরের শব্দ","Soft and gentle")},
+   {"alert","Alert",t("ভুলে জোরালো সতর্ক শব্দ","Strong wrong-answer alert")},
+   {"custom",t("🎵 আমার Custom Sound","🎵 My Custom Sound"),
+    customSoundFile().exists()?t("Gallery/File থেকে বাছা শব্দ বাজবে (সঠিক উত্তরে)","Your chosen audio plays on correct answers")
+     :t("এখনো বাছা হয়নি — নিচে বাছুন","Not chosen yet — pick below")}};
+  String curStyle=sp().getString("sound_style","classic");
+  for(String[] st:styles){final String key=st[0];
+   menuRow(l,"🎼",st[1],(key.equals(curStyle)?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")+st[2],
+    ()->{if("custom".equals(key)&&!customSoundFile().exists()){pickAudio(105);return;}
+     sp().edit().putString("sound_style",key).putBoolean("sound",true).apply();beep(true);showSound();});}
+  LinearLayout customCard=card();
+  customCard.addView(tv(t("🎵 Custom Sound (Gallery/File থেকে)","🎵 Custom Sound (from Gallery/File)"),15,TEXT,true));
+  customCard.addView(tv(customSoundFile().exists()
+   ?t("বাছা আছে ✅ — সঠিক উত্তরে এই শব্দ বাজবে।","Chosen ✅ — plays on correct answers.")
+   :t("নিজের পছন্দের ছোট Audio ফাইল বাছুন (সর্বোচ্চ ১০ MB)।","Pick a short audio file you like (max 10 MB)."),12.5f,MUTED));
+  addGap(customCard,8);
+  LinearLayout cr=row();
+  Button pickCustom=btn(t("📁 Audio বাছুন","📁 Choose Audio"),true);pickCustom.setLayoutParams(weight());
+  pickCustom.setOnClickListener(v->pickAudio(105));cr.addView(pickCustom);
+  if(customSoundFile().exists()){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));cr.addView(g);
+   Button testCustom=btn(t("▶ শুনুন","▶ Listen"),false);testCustom.setLayoutParams(weight());
+   testCustom.setOnClickListener(v->playEffectFile(customSoundFile()));cr.addView(testCustom);
+   View g2=new View(this);g2.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));cr.addView(g2);
+   Button delCustom=btn(t("🗑 মুছুন","🗑 Remove"),false);delCustom.setLayoutParams(weight());
+   delCustom.setOnClickListener(v->{customSoundFile().delete();
+    if("custom".equals(sp().getString("sound_style","")))sp().edit().putString("sound_style","classic").apply();
+    toast(t("Custom Sound মুছে ফেলা হয়েছে","Custom sound removed"));showSound();});cr.addView(delCustom);}
+  customCard.addView(cr);l.addView(customCard);
+  section(l,t("🎶 Background Song","🎶 Background Song"));
+  String curBg=sp().getString("bg_music","off");
+  String[][] bgModes={{"off",t("বন্ধ (Off)","Off"),t("Background-এ কোনো গান নয়","No background music")},
+   {"calm",t("🌿 Calm (Built-in)","🌿 Calm (built-in)"),t("শান্ত সুর, App-এর ভেতরেই তৈরি","Calm loop, made inside the app")},
+   {"arcade",t("🕹 Arcade (Built-in)","🕹 Arcade (built-in)"),t("মজার Arcade সুর","Fun arcade loop")},
+   {"focus",t("🎯 Focus (Built-in)","🎯 Focus (built-in)"),t("গভীর, মনোযোগের সুর","Deep focus loop")},
+   {"custom",t("🎵 আমার গান (Gallery/File)","🎵 My Song (Gallery/File)"),
+    bgSongFile().exists()?t("আপনার বাছা গান Loop হয়ে বাজবে","Your chosen song loops")
+     :t("এখনো বাছা হয়নি — নিচে বাছুন","Not chosen yet — pick below")}};
+  for(String[] bm:bgModes){final String key=bm[0];
+   menuRow(l,"🎶",bm[1],(key.equals(curBg)?t("✅ বাজছে • ","✅ Playing • "):"")+bm[2],
+    ()->{if("custom".equals(key)&&!bgSongFile().exists()){pickAudio(106);return;}
+     sp().edit().putString("bg_music",key).apply();
+     if("off".equals(key))stopBackgroundSong();else startBackgroundSong();
+     showSound();});}
+  LinearLayout bgCard=card();
+  bgCard.addView(tv(t("🎵 নিজের গান বাছুন","🎵 Choose Your Own Song"),15,TEXT,true));
+  bgCard.addView(tv(bgSongFile().exists()
+   ?t("গান বাছা আছে ✅ — Background Song-এ \"আমার গান\" বাছলেই Loop বাজবে।","Song chosen ✅ — pick \"My Song\" above to loop it.")
+   :t("Gallery/File থেকে পছন্দের গান বাছুন (সর্বোচ্চ ২৫ MB)। App-এর ভেতরে Loop হয়ে বাজবে।","Pick a song from Gallery/File (max 25 MB). It loops inside the app."),12.5f,MUTED));
+  addGap(bgCard,8);
+  LinearLayout br=row();
+  Button pickBg=btn(t("📁 গান বাছুন","📁 Choose Song"),true);pickBg.setLayoutParams(weight());
+  pickBg.setOnClickListener(v->pickAudio(106));br.addView(pickBg);
+  if(bgSongFile().exists()){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));br.addView(g);
+   Button delBg=btn(t("🗑 মুছুন","🗑 Remove"),false);delBg.setLayoutParams(weight());
+   delBg.setOnClickListener(v->{stopBackgroundSong();bgSongFile().delete();
+    if("custom".equals(sp().getString("bg_music","")))sp().edit().putString("bg_music","off").apply();
+    toast(t("গান মুছে ফেলা হয়েছে","Song removed"));showSound();});br.addView(delBg);}
+  bgCard.addView(br);l.addView(bgCard);
+  Button test=btn(t("▶ Sound Test করুন","▶ Test Sound"),false);
+  test.setOnClickListener(v->feedback(true));l.addView(test);
   scaffold(l,"settings");}
+ void pickAudio(int req){externalLaunch=true;
+  try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
+   i.setType("audio/*");startActivityForResult(i,req);}
+  catch(Exception e){externalLaunch=false;toast(t("Audio বাছা খোলা যায়নি","Could not open audio picker"));}}
  void showNotifications(){stopTimers();screen="notifications";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🔔 Notification","🔔 Notifications"),()->showSettings());
+  boolean granted=Build.VERSION.SDK_INT<33
+   ||checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+     ==android.content.pm.PackageManager.PERMISSION_GRANTED;
   LinearLayout c=card();
   switchRow(c,t("Notification চালু রাখুন","Enable notifications"),
    t("নতুন App Update এলে জানানো হবে (প্রতি Version-এ একবার)","New update alerts (once per version)"),
    sp().getBoolean("notifications",true),
    v->{sp().edit().putBoolean("notifications",v).apply();
     if(v&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
-     requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},201);});
+     requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},201);
+    else showNotifications();});
+  c.addView(tv(granted?t("✅ ফোনের Notification অনুমতি দেওয়া আছে।","✅ Notification permission granted.")
+   :t("⚠️ ফোনের Notification অনুমতি দেওয়া নেই — অনুমতি ছাড়া Update-এর খবর আসবে না।","⚠️ Notification permission not granted — update alerts cannot arrive without it."),
+   13,granted?ACCENT:0xFFF87171,true));
   l.addView(c);
+  if(!granted){Button perm=btn(t("🔔 Notification অনুমতি দিন","🔔 Allow Notifications"),true);
+   perm.setOnClickListener(v->requestPermissions(
+    new String[]{android.Manifest.permission.POST_NOTIFICATIONS},201));
+   l.addView(perm);addGap(l,8);}
+  Button testN=btn(t("▶ Test Notification পাঠান","▶ Send Test Notification"),false);
+  testN.setOnClickListener(v->{Prefs.ensureChannels(this);
+   boolean sent=Prefs.notify(this,Prefs.CH_UPDATES,7402,
+    t("My Gaming App — Test","My Gaming App — Test"),
+    t("Notification ঠিকমতো কাজ করছে ✅","Notifications are working ✅"));
+   toast(sent?t("Test Notification পাঠানো হয়েছে 🔔","Test notification sent 🔔")
+    :t("Notification পাঠানো যায়নি — অনুমতি ও Toggle দেখুন","Could not send — check permission and toggle"));});
+  l.addView(testN);addGap(l,8);
   l.addView(tv(t("বন্ধ রাখলে কোনো Notification আসবে না। Update নিজে Settings থেকে Check করতে পারবেন।","Off = no notifications. You can still check updates manually in Settings."),13,MUTED));
   scaffold(l,"settings");}
  void showSecurity(){stopTimers();screen="security";backTo=()->showSettings();palette();LinearLayout l=col();
@@ -1548,61 +2117,100 @@ public class MainActivity extends Activity{
    Object v=e.getValue();if(v instanceof String||v instanceof Integer||v instanceof Long||v instanceof Float||v instanceof Boolean)prefs.put(k,v);}
   root.put("prefs",prefs);
   File photo=new File(getFilesDir(),"profile.jpg");
-  if(photo.exists()){byte[] bytes=new byte[(int)photo.length()];
+  if(photo.exists()&&photo.length()<1500000){byte[] bytes=new byte[(int)photo.length()];
    try(InputStream in=new FileInputStream(photo)){int off=0,n;while(off<bytes.length&&(n=in.read(bytes,off,bytes.length-off))!=-1)off+=n;}
    root.put("profile_photo_base64",Base64.encodeToString(bytes,Base64.NO_WRAP));}
   return root;}
+ static final Set<String> BACKUP_BOOL_KEYS=new HashSet<>(Arrays.asList(
+  "bn","sound","vibration","notifications","auto_update","intro_done","lock_setup_done",
+  "badge_goldquiz","points_split_v1","fruit_points_migration_v1","badge_rewards_v15","notif_perm_asked"));
+ static final Set<String> BACKUP_STRING_KEYS=new HashSet<>(Arrays.asList(
+  "theme","username","profile_name","profile_bio","member_id","history","streak_last",
+  "hint_day","sound_style","bg_music","rewarded_badges"));
+ boolean backupKeyAllowed(String k){
+  if(BACKUP_BOOL_KEYS.contains(k)||BACKUP_STRING_KEYS.contains(k))return true;
+  if(k.equals("accent")||k.equals("text_scale")||k.equals("auto_lock_min")
+   ||k.equals("quiz_question_count")||k.equals("effect_volume")||k.equals("music_volume"))return true;
+  return k.matches("^(total_points|points_[a-z]+|played_[a-z]+|best_[a-z0-9_]+|streak|best_streak|puzzle_wins|hint_used|earn_count_[a-z]+)$")
+   ||k.matches("^earn_day_[a-z]+$");}
+ /** Validate + sanitise everything BEFORE touching current data, so a
+     corrupt/tampered backup can never half-wipe the app. */
  void restoreBackup(JSONObject root)throws Exception{
   if(!"MyGamingApp".equals(root.optString("app")))throw new Exception("not mygaming backup");
-  JSONObject prefs=root.getJSONObject("prefs");
-  // Preserve device-local security/update state across restore.
+  if(!getPackageName().equals(root.optString("package",getPackageName())))
+   throw new Exception("wrong package");
+  JSONObject prefs=root.optJSONObject("prefs");
+  if(prefs==null)throw new Exception("no prefs");
+  Map<String,Object> clean=new LinkedHashMap<>();
+  Iterator<String> keys=prefs.keys();int count=0;
+  while(keys.hasNext()){String k=keys.next();if(++count>300)throw new Exception("too many keys");
+   if(!backupKeyAllowed(k))continue;
+   Object v=prefs.get(k);
+   if(BACKUP_BOOL_KEYS.contains(k)){if(v instanceof Boolean)clean.put(k,v);continue;}
+   if(k.equals("accent")){if(v instanceof Number)clean.put(k,Math.max(0,Math.min(ACCENTS.length-1,((Number)v).intValue())));continue;}
+   if(k.equals("text_scale")){if(v instanceof Number)clean.put(k,Math.max(0.85f,Math.min(1.35f,((Number)v).floatValue())));continue;}
+   if(k.equals("theme")){if(v instanceof String&&Arrays.asList("dark","mid","light","royal","ocean").contains(v))clean.put(k,v);continue;}
+   if(k.equals("username")){String u=Gold.normalizeUsername(String.valueOf(v));if(Gold.validUsername(u))clean.put(k,u);continue;}
+   if(k.equals("auto_lock_min")){if(v instanceof Number&&Arrays.asList(-1,0,1,5,15,30).contains(((Number)v).intValue()))clean.put(k,((Number)v).intValue());continue;}
+   if(k.equals("quiz_question_count")){if(v instanceof Number&&Arrays.asList(5,10,15,20,30).contains(((Number)v).intValue()))clean.put(k,((Number)v).intValue());continue;}
+   if(k.equals("effect_volume")||k.equals("music_volume")){
+    if(v instanceof Number)clean.put(k,Math.max(0,Math.min(100,((Number)v).intValue())));continue;}
+   if(k.equals("sound_style")){if(v instanceof String&&Arrays.asList("classic","chime","arcade","soft","alert","custom").contains(v))clean.put(k,v);continue;}
+   if(k.equals("bg_music")){if(v instanceof String&&Arrays.asList("off","calm","arcade","focus","custom").contains(v))clean.put(k,v);continue;}
+   if(BACKUP_STRING_KEYS.contains(k)||k.startsWith("earn_day_")){
+    if(v instanceof String&&((String)v).length()<=20000)clean.put(k,v);continue;}
+   if(v instanceof Number){double d=((Number)v).doubleValue();
+    if(Double.isNaN(d)||Double.isInfinite(d))continue;
+    clean.put(k,(int)Math.max(0,Math.min(100000000,d)));}}
+  // Custom audio files are not inside the backup: don't point at missing files.
+  if("custom".equals(clean.get("sound_style"))&&!customSoundFile().exists())clean.put("sound_style","classic");
+  if("custom".equals(clean.get("bg_music"))&&!bgSongFile().exists())clean.put("bg_music","off");
+  // Decode photo fully first; write to temp, swap only after prefs commit.
+  File photoTmp=null;String b64=root.optString("profile_photo_base64","");
+  if(!b64.isEmpty()){
+   if(b64.length()>3000000)throw new Exception("photo too large");
+   byte[] bytes=Base64.decode(b64,Base64.NO_WRAP);
+   Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+   if(bm==null)throw new Exception("bad photo");
+   float scale=Math.min(1f,512f/Math.max(bm.getWidth(),bm.getHeight()));
+   Bitmap small=Bitmap.createScaledBitmap(bm,Math.max(1,(int)(bm.getWidth()*scale)),
+    Math.max(1,(int)(bm.getHeight()*scale)),true);
+   photoTmp=new File(getFilesDir(),"profile_restore.tmp");
+   try(OutputStream out=new FileOutputStream(photoTmp)){
+    if(!small.compress(Bitmap.CompressFormat.JPEG,88,out))throw new Exception("photo write");}}
   Map<String,Object> keep=new HashMap<>();
   for(Map.Entry<String,?> e:sp().getAll().entrySet()){String k=e.getKey();
    if(k.startsWith("lock_")||k.startsWith("lockout_")||k.startsWith("gold_")
     ||k.startsWith("pending_")||k.equals("notified_version")
     ||k.equals("backup_folder_uri")||k.equals("last_auto_backup"))keep.put(k,e.getValue());}
   SharedPreferences.Editor ed=sp().edit();ed.clear();
-  for(Map.Entry<String,Object> e:keep.entrySet()){Object v=e.getValue();
-   if(v instanceof String)ed.putString(e.getKey(),(String)v);
-   else if(v instanceof Boolean)ed.putBoolean(e.getKey(),(Boolean)v);
-   else if(v instanceof Integer)ed.putInt(e.getKey(),(Integer)v);
-   else if(v instanceof Long)ed.putLong(e.getKey(),(Long)v);
-   else if(v instanceof Float)ed.putFloat(e.getKey(),(Float)v);}
-  Iterator<String> keys=prefs.keys();
-  while(keys.hasNext()){String k=keys.next();Object v=prefs.get(k);
-   if(keep.containsKey(k)||k.startsWith("lock_")||k.startsWith("lockout_")
-    ||k.startsWith("gold_")||k.equals("backup_folder_uri"))continue;
-   // sanitize known keys so a damaged/tampered backup cannot crash the app
-   if(k.equals("accent")){if(v instanceof Number)ed.putInt(k,Math.max(0,Math.min(ACCENTS.length-1,((Number)v).intValue())));continue;}
-   if(k.equals("text_scale")){if(v instanceof Number)ed.putFloat(k,Math.max(0.8f,Math.min(1.5f,((Number)v).floatValue())));continue;}
-   if(k.equals("theme")){if(v instanceof String&&Arrays.asList("dark","mid","light","royal","ocean").contains(v))ed.putString(k,(String)v);continue;}
-   if(k.equals("username")){String u=Gold.normalizeUsername(String.valueOf(v));if(Gold.validUsername(u))ed.putString(k,u);continue;}
-   if(k.equals("auto_lock_min")){if(v instanceof Number&&Arrays.asList(-1,0,1,5,15,30).contains(((Number)v).intValue()))ed.putInt(k,((Number)v).intValue());continue;}
-   if(v instanceof String)ed.putString(k,(String)v);
-   else if(v instanceof Boolean)ed.putBoolean(k,(Boolean)v);
-   else if(v instanceof Number){double d=((Number)v).doubleValue();
-    if(d<0)d=0;if(d>1000000000)d=1000000000;
-    if(v instanceof Double||v instanceof Float)ed.putLong(k,(long)d);else ed.putInt(k,(int)d);}}
-  ed.apply();
-  String b64=root.optString("profile_photo_base64","");
-  if(!b64.isEmpty()&&b64.length()<3000000){byte[] bytes=Base64.decode(b64,Base64.NO_WRAP);
-   Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
-   if(bm!=null){float scale=Math.min(1f,512f/Math.max(bm.getWidth(),bm.getHeight()));
-    Bitmap small=Bitmap.createScaledBitmap(bm,Math.max(1,(int)(bm.getWidth()*scale)),Math.max(1,(int)(bm.getHeight()*scale)),true);
-    try(OutputStream out=new FileOutputStream(new File(getFilesDir(),"profile.jpg"))){
-     small.compress(Bitmap.CompressFormat.JPEG,88,out);}
-    cachedProfile=null;}}}
+  for(Map<String,Object> src:Arrays.asList(keep,clean))
+   for(Map.Entry<String,Object> e:src.entrySet()){Object v=e.getValue();
+    if(v instanceof String)ed.putString(e.getKey(),(String)v);
+    else if(v instanceof Boolean)ed.putBoolean(e.getKey(),(Boolean)v);
+    else if(v instanceof Integer)ed.putInt(e.getKey(),(Integer)v);
+    else if(v instanceof Long)ed.putLong(e.getKey(),(Long)v);
+    else if(v instanceof Float)ed.putFloat(e.getKey(),(Float)v);}
+  if(!ed.commit()){if(photoTmp!=null)photoTmp.delete();throw new Exception("commit failed");}
+  if(photoTmp!=null){File dest=new File(getFilesDir(),"profile.jpg");
+   File old=new File(getFilesDir(),"profile_old.tmp");
+   if(dest.exists())dest.renameTo(old);
+   if(photoTmp.renameTo(dest)){old.delete();}
+   else{try{copyFile(photoTmp,dest);photoTmp.delete();old.delete();}
+    catch(Exception e){if(old.exists()){dest.delete();old.renameTo(dest);}}}
+   cachedProfile=null;}
+  stopBackgroundSong();if(unlocked)startBackgroundSong();}
  void showBackup(){stopTimers();screen="backup";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("💾 Backup ও Restore","💾 Backup & Restore"),()->showSettings());
-  l.addView(tv(t("Score, Level, Badge, Profile ও Settings Backup হয়। Password/Gold Code Backup-এ যায় না (নিরাপত্তার জন্য)।",
-   "Scores, level, badges, profile & settings are backed up. Password/Gold code are never included."),13,MUTED));addGap(l,10);
+  l.addView(tv(t("Score, Level, Badge, Profile ও Settings Backup হয়। Password/Gold Code ও Custom Audio/গানের ফাইল Backup-এ যায় না (নিরাপত্তা ও Size-এর জন্য)।",
+   "Scores, level, badges, profile & settings are backed up. Password/Gold code and custom audio/song files are not included."),13,MUTED));addGap(l,10);
   section(l,t("Manual Backup","Manual Backup"));
   menuRow(l,"📤",t("Backup Export করুন (JSON)","Export Backup (JSON)"),t("ফাইলটি নিজের পছন্দের জায়গায় Save করুন","Save the file anywhere you like"),()->{
    try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");
-    i.putExtra(Intent.EXTRA_TITLE,"MyGamingApp-backup.json");startActivityForResult(i,102);}
+    i.putExtra(Intent.EXTRA_TITLE,"MyGamingApp-backup.json");externalLaunch=true;startActivityForResult(i,102);}
    catch(Exception e){toast(t("Export খোলা যায়নি","Could not open export"));}});
   menuRow(l,"📥",t("Backup Import / Restore করুন","Import / Restore Backup"),t("আগের Backup JSON ফাইল বাছুন","Choose a previous backup JSON"),()->{
-   try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+   try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");externalLaunch=true;
     startActivityForResult(i,103);}catch(Exception e){toast(t("Import খোলা যায়নি","Could not open import"));}});
   section(l,"Auto Backup");
   LinearLayout c=card();
@@ -1622,22 +2230,48 @@ public class MainActivity extends Activity{
   change.setOnClickListener(v->pickBackupFolder());c.addView(change);
   l.addView(c);
   scaffold(l,"settings");}
- void pickBackupFolder(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+ void pickBackupFolder(){externalLaunch=true;try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-  startActivityForResult(i,104);}catch(Exception e){toast(t("Folder বাছা যায়নি","Could not choose folder"));}}
- synchronized boolean writeAutoBackup(){String uriStr=sp().getString("backup_folder_uri","");if(uriStr.isEmpty())return false;
+  startActivityForResult(i,104);}catch(Exception e){externalLaunch=false;toast(t("Folder বাছা যায়নি","Could not choose folder"));}}
+ synchronized boolean writeAutoBackup(){String uriStr=sp().getString("backup_folder_uri","");
+  if(uriStr.isEmpty())return false;
   try{Uri tree=Uri.parse(uriStr);String docId=DocumentsContract.getTreeDocumentId(tree);
    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
-   String fileId=null;
-   try(Cursor cur=getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
-    if(cur!=null)while(cur.moveToNext())if("MyGamingApp-backup.json".equals(cur.getString(1)))fileId=cur.getString(0);}
-   Uri fileUri;
-   if(fileId!=null)fileUri=DocumentsContract.buildDocumentUriUsingTree(tree,fileId);
-   else fileUri=DocumentsContract.createDocument(getContentResolver(),
-     DocumentsContract.buildDocumentUriUsingTree(tree,docId),"application/json","MyGamingApp-backup.json");
-   if(fileUri==null)return false;
-   try(OutputStream out=getContentResolver().openOutputStream(fileUri,"wt")){
-    if(out==null)return false;out.write(backupJson().toString(2).getBytes("UTF-8"));}
+   String finalId=null,tmpId=null;
+   try(Cursor cur=getContentResolver().query(children,
+     new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+      DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
+    if(cur!=null)while(cur.moveToNext()){
+     if("MyGamingApp-backup.json".equals(cur.getString(1)))finalId=cur.getString(0);
+     if("MyGamingApp-backup.tmp.json".equals(cur.getString(1)))tmpId=cur.getString(0);}}
+   byte[] bytes=backupJson().toString(2).getBytes("UTF-8");
+   // 1) Write the full backup to a temp file and read it back to verify.
+   Uri tmpUri=tmpId!=null?DocumentsContract.buildDocumentUriUsingTree(tree,tmpId)
+    :DocumentsContract.createDocument(getContentResolver(),
+      DocumentsContract.buildDocumentUriUsingTree(tree,docId),
+      "application/json","MyGamingApp-backup.tmp.json");
+   if(tmpUri==null)return false;
+   try(OutputStream out=getContentResolver().openOutputStream(tmpUri,"wt")){
+    if(out==null)return false;out.write(bytes);out.flush();}
+   long readBack=0;try(InputStream in=getContentResolver().openInputStream(tmpUri)){
+    byte[] buf=new byte[8192];int n;while(in!=null&&(n=in.read(buf))!=-1)readBack+=n;}
+   if(readBack!=bytes.length)return false;
+   // 2) Swap temp -> final (rename where the provider allows it).
+   boolean swapped=false;
+   try{if(finalId!=null)DocumentsContract.deleteDocument(getContentResolver(),
+     DocumentsContract.buildDocumentUriUsingTree(tree,finalId));
+    Uri renamed=DocumentsContract.renameDocument(getContentResolver(),tmpUri,
+     "MyGamingApp-backup.json");
+    swapped=renamed!=null;}catch(Exception ignored){}
+   if(!swapped){
+    // Fallback: write verified bytes to final, then remove temp.
+    Uri finalUri=DocumentsContract.createDocument(getContentResolver(),
+     DocumentsContract.buildDocumentUriUsingTree(tree,docId),
+     "application/json","MyGamingApp-backup.json");
+    if(finalUri==null)return false;
+    try(OutputStream out=getContentResolver().openOutputStream(finalUri,"wt")){
+     if(out==null)return false;out.write(bytes);out.flush();}
+    try{DocumentsContract.deleteDocument(getContentResolver(),tmpUri);}catch(Exception ignored){}}
    sp().edit().putLong("last_auto_backup",System.currentTimeMillis()).apply();return true;
   }catch(Exception e){return false;}}
  void maybeAutoBackup(){if(!sp().getString("backup_folder_uri","").isEmpty())
@@ -1646,7 +2280,8 @@ public class MainActivity extends Activity{
  void backgroundUpdateCheck(){if(!Prefs.autoUpdate(this))return;
   long last=sp().getLong("last_update_check",0);
   if(System.currentTimeMillis()-last>15*60000L)UpdateChecker.check(this,false,(status,msg)->runOnUiThread(()->maybeUpdatePopup()));}
- void maybeUpdatePopup(){if(!unlocked||updatePopupShown)return;
+ void maybeUpdatePopup(){if(!unlocked||!activityResumed||updatePopupShown||dialogShowing)return;
+  if("lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
   String pending=UpdateChecker.pendingVersion(this);if(pending.isEmpty())return;
   updatePopupShown=true;showUpdatePopup(pending);}
  void showUpdatePopup(String version){
@@ -1654,9 +2289,13 @@ public class MainActivity extends Activity{
   box.addView(tv("⬆️ My Gaming App v"+version,20,TEXT,true));
   box.addView(tv("What Is New In This Version",16,ACCENT,true));addGap(box,8);
   List<String> items=UpdateChecker.changelogItems(this);
-  if(items.isEmpty())box.addView(tv(t("১. নতুন Update এসেছে — আরও ভালো অভিজ্ঞতার জন্য Update করুন।","1. A new update is here — update for a better experience."),14,TEXT));
-  else for(int i=0;i<items.size();i++)box.addView(tv(num(i+1)+". "+items.get(i),14,TEXT));
-  addGap(box,14);
+  LinearLayout listBox=col();
+  if(items.isEmpty())listBox.addView(tv(t("১. নতুন Update এসেছে — আরও ভালো অভিজ্ঞতার জন্য Update করুন।","1. A new update is here — update for a better experience."),14,TEXT));
+  else for(int i=0;i<items.size();i++){TextView item=tv(num(i+1)+". "+items.get(i),14,TEXT);
+   item.setSingleLine(false);listBox.addView(item);addGap(listBox,4);}
+  ScrollView listScroll=new ScrollView(this);listScroll.addView(listBox);
+  listScroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(Math.min(240,56+Math.max(1,items.size())*38))));
+  box.addView(listScroll);addGap(box,12);
   LinearLayout r=row();Button later=btn(t("পরে (Later)","Later"),false);later.setLayoutParams(weight());
   Button update=btn(t("⬆️ Update করুন","⬆️ Update"),true);update.setLayoutParams(weight());
   r.addView(later);View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(10),1));r.addView(g);r.addView(update);
@@ -1667,7 +2306,8 @@ public class MainActivity extends Activity{
    d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));}
   later.setOnClickListener(v->d.dismiss());
   update.setOnClickListener(v->{d.dismiss();downloadUpdate();});
-  d.show();}
+  d.setOnDismissListener(dlg->dialogShowing=false);
+  dialogShowing=true;d.show();}
  void downloadUpdate(){
   ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);
   LinearLayout box=col();box.setPadding(dp(20),dp(16),dp(20),dp(16));
@@ -1680,6 +2320,7 @@ public class MainActivity extends Activity{
    public void onProgress(int pct){runOnUiThread(()->{pb.setProgress(pct);status.setText(t("Download হচ্ছে… ","Downloading… ")+num(pct)+"%");});}
    public void onDone(File apk,String error){runOnUiThread(()->{try{d.dismiss();}catch(Exception ignored){}
     if(error!=null){alert(t("Update হয়নি","Update failed"),error);return;}
+    externalLaunch=true;
     if(apk!=null&&!UpdateChecker.install(MainActivity.this,apk))
      alert(t("Install Permission লাগবে","Install permission needed"),
       t("Settings থেকে এই App-কে Install করার অনুমতি দিন, তারপর আবার Update চাপুন।","Allow this app to install updates in Settings, then tap Update again."));});}});}
@@ -1693,8 +2334,20 @@ public class MainActivity extends Activity{
   c.addView(tv(t("শেষ Check: ","Last checked: ")+Prefs.timeLabel(this,sp().getLong("last_update_check",0)),13,MUTED));
   addGap(c,10);
   switchRow(c,t("Auto Update Check","Auto update check"),t("প্রায় ১৫ মিনিট পরপর নিজে থেকে Check (Offline-এ নীরব)","Checks about every 15 minutes (silent offline)"),
-   Prefs.autoUpdate(this),v->{sp().edit().putBoolean("auto_update",v).apply();Prefs.scheduleUpdate(this);});
+   Prefs.autoUpdate(this),v->{sp().edit().putBoolean("auto_update",v).apply();Prefs.scheduleUpdate(this,true);showUpdate();});
+  if(Prefs.autoUpdate(this)&&Build.VERSION.SDK_INT>=33
+   &&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+     !=android.content.pm.PackageManager.PERMISSION_GRANTED){
+   c.addView(tv(t("⚠️ Notification অনুমতি নেই — Background-এ Update এলে খবর পাবেন না।","⚠️ No notification permission — background update alerts won't arrive."),13,0xFFF87171,true));
+   Button perm=btn(t("🔔 Notification অনুমতি দিন","🔔 Allow Notifications"),false);
+   perm.setOnClickListener(v->requestPermissions(
+    new String[]{android.Manifest.permission.POST_NOTIFICATIONS},201));
+   addGap(c,6);c.addView(perm);}
   l.addView(c);
+  LinearLayout whatsNew=card();
+  whatsNew.addView(tv(t("✨ এই Version-এ (v1.5) নতুন","✨ What's New in v1.5"),15.5f,ACCENT,true));
+  whatsNew.addView(tv(getString(R.string.changelog_v15),13,TEXT));
+  l.addView(whatsNew);
   if(!pending.isEmpty()){Button up=btn(t("⬆️ এখনই Update করুন (v","⬆️ Update Now (v")+pending+")",true);
    up.setOnClickListener(v->showUpdatePopup(pending));l.addView(up);addGap(l,10);}
   Button check=btn(t("🔍 এখনই Check করুন","🔍 Check Now"),pending.isEmpty());
@@ -1762,13 +2415,41 @@ public class MainActivity extends Activity{
   l.addView(send);scaffold(l,"settings");}
  // ---------- activity results ----------
  public void onRequestPermissionsResult(int req,String[] perms,int[] grants){super.onRequestPermissionsResult(req,perms,grants);
-  if(req==201&&(grants.length==0||grants[0]!=android.content.pm.PackageManager.PERMISSION_GRANTED)){
-   sp().edit().putBoolean("notifications",false).apply();
-   toast(t("Notification অনুমতি দেওয়া হয়নি — বন্ধ রাখা হলো","Notification permission denied — kept off"));}}
+  if(req==201){boolean granted=grants.length>0
+    &&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED;
+   if(granted){sp().edit().putBoolean("notifications",true).apply();
+    toast(t("Notification অনুমতি দেওয়া হয়েছে 🔔","Notifications allowed 🔔"));}
+   else{sp().edit().putBoolean("notifications",false).apply();
+    toast(t("Notification অনুমতি দেওয়া হয়নি — বন্ধ রাখা হলো","Notification permission denied — kept off"));}
+   if("notifications".equals(screen))showNotifications();
+   else if("update".equals(screen))showUpdate();}}
  protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);
   if(res!=RESULT_OK||data==null)return;
   try{
-   if(req==101&&data.getData()!=null){ // profile photo from gallery
+   if((req==105||req==106)&&data.getData()!=null){ // custom sound / background song
+    boolean isSong=req==106;long limit=isSong?25L*1024*1024:10L*1024*1024;
+    File dest=isSong?bgSongFile():customSoundFile();
+    File tmp=new File(getFilesDir(),dest.getName()+".tmp");long total=0;boolean tooBig=false;
+    try(InputStream in=getContentResolver().openInputStream(data.getData());
+        OutputStream out=new FileOutputStream(tmp)){
+     byte[] buf=new byte[16384];int n;
+     while((n=in.read(buf))!=-1){total+=n;if(total>limit){tooBig=true;break;}out.write(buf,0,n);}}
+    if(tooBig||total==0){tmp.delete();
+     toast(tooBig?t("ফাইলটি অনেক বড় — ছোট Audio বাছুন","File too large — choose smaller audio")
+      :t("Audio ফাইলটি পড়া যায়নি","Could not read that audio file"));showSound();return;}
+    // Verify it really plays before replacing the old one.
+    boolean playable=false;
+    try{MediaPlayer probe=new MediaPlayer();probe.setDataSource(tmp.getAbsolutePath());
+     probe.prepare();playable=probe.getDuration()>0;probe.release();}catch(Exception ignored){}
+    if(!playable){tmp.delete();toast(t("এই Audio ফাইলটি বাজানো যায় না","That audio file cannot be played"));showSound();return;}
+    if(dest.exists())dest.delete();
+    if(!tmp.renameTo(dest)){copyFile(tmp,dest);tmp.delete();}
+    if(isSong){sp().edit().putString("bg_music","custom").apply();stopBackgroundSong();startBackgroundSong();
+     toast(t("🎵 আপনার গান Background-এ বাজছে","🎵 Your song is playing in the background"));}
+    else{sp().edit().putString("sound_style","custom").putBoolean("sound",true).apply();
+     toast(t("🎵 Custom Sound বসানো হয়েছে","🎵 Custom sound set"));playEffectFile(dest);}
+    showSound();
+   }else if(req==101&&data.getData()!=null){ // profile photo from gallery
     Uri uri=data.getData();
     BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
     try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,bounds);}
@@ -1797,14 +2478,22 @@ public class MainActivity extends Activity{
      out.write(backupJson().toString(2).getBytes("UTF-8"));}
     toast(t("Backup Export হয়েছে ✅","Backup exported ✅"));
    }else if(req==103&&data.getData()!=null){ // import
-    StringBuilder sb=new StringBuilder();
+    StringBuilder sb=new StringBuilder();boolean tooBig=false;
     try(BufferedReader br=new BufferedReader(new InputStreamReader(getContentResolver().openInputStream(data.getData()),"UTF-8"))){
-     char[] buf=new char[8192];int n;while((n=br.read(buf))!=-1)sb.append(buf,0,n);}
-    JSONObject root=new JSONObject(sb.toString());
+     char[] buf=new char[8192];int n;
+     while((n=br.read(buf))!=-1){sb.append(buf,0,n);if(sb.length()>6000000){tooBig=true;break;}}}
+    if(tooBig){alert(t("Restore হয়নি","Restore failed"),
+     t("ফাইলটি অনেক বড় — এটি My Gaming App-এর Backup নয়।","File too large — not a My Gaming App backup."));return;}
+    JSONObject root;
+    try{root=new JSONObject(sb.toString());
+     if(!"MyGamingApp".equals(root.optString("app"))||root.optJSONObject("prefs")==null)
+      throw new Exception("bad backup");}
+    catch(Exception e){alert(t("Restore হয়নি","Restore failed"),
+     t("ফাইলটি My Gaming App-এর সঠিক Backup নয়। বর্তমান Data অপরিবর্তিত আছে।","This file is not a valid My Gaming App backup. Your current data is unchanged."));return;}
     confirm(t("Restore করবেন?","Restore backup?"),
-     t("বর্তমান Score/Profile/Settings Backup-এর Data দিয়ে বদলে যাবে।","Current scores/profile/settings will be replaced by the backup."),
+     t("বর্তমান Score/Profile/Settings Backup-এর Data দিয়ে বদলে যাবে। Password ও Gold Membership থাকবে।","Current scores/profile/settings will be replaced by the backup. Password and Gold membership stay."),
      ()->{try{restoreBackup(root);feedback(true);toast(t("Restore হয়ে গেছে ✅","Restored ✅"));palette();showSettings();}
-      catch(Exception e){alert(t("Restore হয়নি","Restore failed"),t("ফাইলটি My Gaming App-এর সঠিক Backup নয়।","This file is not a valid My Gaming App backup."));}});
+      catch(Exception e){alert(t("Restore হয়নি","Restore failed"),t("Backup ফাইলটি নষ্ট। বর্তমান Data অপরিবর্তিত রাখা হয়েছে।","Backup file is corrupt. Your current data was kept unchanged."));}});
    }else if(req==104&&data.getData()!=null){ // auto backup folder
     Uri tree=data.getData();
     try{getContentResolver().takePersistableUriPermission(tree,

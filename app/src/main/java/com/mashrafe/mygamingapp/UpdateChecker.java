@@ -113,22 +113,30 @@ public class UpdateChecker {
      *  github.com/releases/latest redirect, which needs no API quota.
      *  Only if both fail is it reported as an internet error. */
     public static void check(Context ctx,boolean manual,Callback cb){
+        final Context app=ctx.getApplicationContext();
+        new Thread(()->checkSync(app,manual,cb),"update-check").start();
+    }
+    /** Synchronous check for the background receiver (goAsync): the
+     *  process must stay alive until this returns. */
+    public static void checkSync(Context ctx,boolean manual,Callback cb){
         if(!CHECKING.compareAndSet(false,true)){
             if(manual&&cb!=null) cb.onResult("error",Prefs.bn(ctx)
                 ?"Update চেক চলছে…":"Update check already running…");
             return;
         }
         final Context app=ctx.getApplicationContext();
-        new Thread(()->{ try{
+        try{
             boolean bn=Prefs.bn(app);
+            lastError="";
             if(checkViaApi(app,manual,cb,bn)) return;
             if(checkViaRedirect(app,manual,cb,bn)) return;
+            String detail=lastError.isEmpty()?"":(bn?" ("+lastError+")":" ("+lastError+")");
             finish(app,manual,cb,"error",bn
-                ?"Update চেক করা যায়নি — Internet চালু আছে কিনা দেখে আবার চেষ্টা করুন।"
-                :"Could not check for updates — check your internet and try again.");
-            }finally{ CHECKING.set(false); }
-        },"update-check").start();
+                ?"Update চেক করা যায়নি — Internet চালু আছে কিনা দেখে আবার চেষ্টা করুন।"+detail
+                :"Could not check for updates — check your internet and try again."+detail);
+        }finally{ CHECKING.set(false); }
     }
+    private static volatile String lastError="";
     private static boolean checkViaApi(Context app,boolean manual,
                                        Callback cb,boolean bn){
         try{
@@ -139,7 +147,10 @@ public class UpdateChecker {
             con.setRequestProperty("Accept","application/vnd.github+json");
             con.setRequestProperty("User-Agent","MyGamingApp");
             int code=con.getResponseCode();
-            if(code<200||code>=300) return false; // 403 rate-limit etc.
+            if(code<200||code>=300){
+                lastError=code==403?"GitHub rate limit":code==404?"no release yet":"HTTP "+code;
+                return false;
+            }
             StringBuilder sb=new StringBuilder();
             try(BufferedReader br=new BufferedReader(new InputStreamReader(
                     con.getInputStream(),StandardCharsets.UTF_8))){
@@ -151,7 +162,7 @@ public class UpdateChecker {
             String tag=rel.optString("tag_name","");
             Matcher vm=Pattern.compile("(\\d+(?:\\.\\d+)*)").matcher(tag);
             String ver=vm.find()?vm.group(1):"";
-            if(ver.isEmpty()) return false;
+            if(ver.isEmpty()){ lastError="bad release tag"; return false; }
             String apkUrl="",digest=""; long apkSize=0;
             JSONArray assets=rel.optJSONArray("assets");
             if(assets!=null) for(int i=0;i<assets.length();i++){
@@ -168,7 +179,11 @@ public class UpdateChecker {
             finishWithVersion(app,manual,cb,bn,ver,
                 rel.optString("body",""),apkUrl,digest,apkSize);
             return true;
-        }catch(Exception e){ return false; }
+        }catch(Exception e){
+            lastError=e instanceof java.net.UnknownHostException?"no internet"
+                :e instanceof java.net.SocketTimeoutException?"timeout":"network error";
+            return false;
+        }
     }
     private static boolean checkViaRedirect(Context app,boolean manual,
                                             Callback cb,boolean bn){
@@ -221,10 +236,12 @@ public class UpdateChecker {
                 +(bn?" পাওয়া গেছে!":" available!");
             if(!manual&&!ver.equals(
                     Prefs.sp(app).getString("notified_version",""))){
-                Prefs.sp(app).edit()
-                    .putString("notified_version",ver).apply();
-                Prefs.notify(app,Prefs.CH_UPDATES,7401,
+                boolean sent=Prefs.notify(app,Prefs.CH_UPDATES,7401,
                     "My Gaming App "+ver,msg);
+                // Only mark notified when it truly went out, so a
+                // missing permission doesn't swallow the alert forever.
+                if(sent) Prefs.sp(app).edit()
+                    .putString("notified_version",ver).apply();
             }
         }else{
             clearPending(app);
@@ -290,8 +307,11 @@ public class UpdateChecker {
                 con.setInstanceFollowRedirects(true);
                 con.setRequestProperty("User-Agent","MyGamingApp");
                 activeDownload=con;
-                if(con.getResponseCode()<200||con.getResponseCode()>=300)
-                    throw new Exception("HTTP "+con.getResponseCode());
+                int http=con.getResponseCode();
+                if(http<200||http>=300)
+                    throw new Exception(http==404
+                        ?(bn?"Update ফাইলটি GitHub-এ পাওয়া যায়নি (404)।":"Update file not found on GitHub (404).")
+                        :(bn?"Download ব্যর্থ (HTTP ":"Download failed (HTTP ")+http+")");
                 long total=con.getContentLengthLong(),done=0;
                 try(InputStream in=con.getInputStream();
                     FileOutputStream fos=new FileOutputStream(out)){
@@ -312,10 +332,14 @@ public class UpdateChecker {
                 if(cb!=null) cb.onDone(out,null);
             }catch(Exception e){
                 if(outFile!=null) outFile.delete(); // no partial APK
+                String em=e.getMessage();
                 if(cb!=null) cb.onDone(null,downloadCancelled
                     ?(bn?"Download বাতিল করা হয়েছে।":"Download cancelled.")
+                    :(em!=null&&(em.contains("HTTP")||em.contains("404")||em.contains("GitHub"))?em
+                    :e instanceof java.io.IOException&&em!=null&&em.toLowerCase().contains("space")
+                        ?(bn?"ফোনে জায়গা নেই — কিছু জায়গা খালি করে আবার চেষ্টা করুন।":"Not enough storage — free some space and try again.")
                     :(bn?"Download করা যায়নি। Internet দেখে আবার চেষ্টা করুন।"
-                        :"Download failed. Check internet and try again."));
+                        :"Download failed. Check internet and try again.")));
             }finally{
                 activeDownload=null; DOWNLOADING.set(false);
             }
@@ -347,15 +371,16 @@ public class UpdateChecker {
                              :"Downloaded file failed SHA-256 check. Try again.";
             }
             PackageManager pm=app.getPackageManager();
-            PackageInfo info=pm.getPackageArchiveInfo(apk.getAbsolutePath(),
-                PackageManager.GET_SIGNING_CERTIFICATES);
+            int certFlag=Build.VERSION.SDK_INT>=28
+                ?PackageManager.GET_SIGNING_CERTIFICATES
+                :PackageManager.GET_SIGNATURES;
+            PackageInfo info=pm.getPackageArchiveInfo(apk.getAbsolutePath(),certFlag);
             if(info==null||!app.getPackageName().equals(info.packageName))
                 return bn?"এই File এই App-এর Update নয়।"
                          :"This file is not an update for this app.";
             long newCode=Build.VERSION.SDK_INT>=28?info.getLongVersionCode()
                 :info.versionCode;
-            PackageInfo cur=pm.getPackageInfo(app.getPackageName(),
-                PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo cur=pm.getPackageInfo(app.getPackageName(),certFlag);
             long curCode=Build.VERSION.SDK_INT>=28?cur.getLongVersionCode()
                 :cur.versionCode;
             if(newCode<=curCode)
@@ -382,8 +407,12 @@ public class UpdateChecker {
         java.util.Set<String> out=new java.util.HashSet<>();
         try{
             Signature[] sigs=null;
-            if(info.signingInfo!=null)
-                sigs=info.signingInfo.getApkContentsSigners();
+            if(Build.VERSION.SDK_INT>=28){
+                if(info.signingInfo!=null)
+                    sigs=info.signingInfo.getApkContentsSigners();
+            }else{
+                sigs=info.signatures; // Android 8 path
+            }
             if(sigs!=null) for(Signature s:sigs){
                 MessageDigest md=MessageDigest.getInstance("SHA-256");
                 StringBuilder hex=new StringBuilder();

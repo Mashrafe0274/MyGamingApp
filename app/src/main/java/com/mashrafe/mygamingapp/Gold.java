@@ -29,7 +29,7 @@ public class Gold{
  private static String derive(String msg){try{Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(secret().getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
   byte[] h=mac.doFinal(msg.getBytes(StandardCharsets.UTF_8));StringBuilder sb=new StringBuilder();
   for(int i=0;i<12;i++)sb.append(ALPHABET.charAt((h[i]&0xFF)%32));return sb.toString();}catch(Exception e){return "";}}
- static long effectiveToday(Context c){long today=java.time.LocalDate.now().toEpochDay();
+ public static long effectiveToday(Context c){long today=java.time.LocalDate.now().toEpochDay();
   long seen=Prefs.sp(c).getLong("gold_max_seen_day",0);
   if(today>seen&&(seen==0||today-seen<=400)){Prefs.sp(c).edit().putLong("gold_max_seen_day",today).apply();seen=today;}
   return Math.max(today,seen);}
@@ -119,11 +119,20 @@ public class Gold{
   Prefs.sp(c).edit().putLong("gold_expiry_days",exp).putInt("gold_tier",(int)tier)
    .putString("gold_proof",activationProof(c,u,exp,tier))
    .putString("gold_consumed_codes",stored).remove("gold_code").commit();}
- public static long activationLockMillis(Context c){long until=Prefs.sp(c).getLong("gold_lock_until_wall",0);
-  return Math.max(0,until-System.currentTimeMillis());}
+ public static long activationLockMillis(Context c){
+  long wall=Prefs.sp(c).getLong("gold_lock_until_wall",0)-System.currentTimeMillis();
+  long setElapsed=Prefs.sp(c).getLong("gold_lock_set_elapsed",-1);
+  long dur=Prefs.sp(c).getLong("gold_lock_duration_ms",0);
+  long elapsedLeft=0;
+  if(setElapsed>=0&&dur>0&&SystemClock.elapsedRealtime()>=setElapsed)
+   elapsedLeft=dur-(SystemClock.elapsedRealtime()-setElapsed);
+  return Math.max(0,Math.max(elapsedLeft,Math.min(wall,dur>0?dur:wall)));}
  private static void noteFailure(Context c){int fails=Prefs.sp(c).getInt("gold_fail_count",0)+1;
   SharedPreferences.Editor ed=Prefs.sp(c).edit().putInt("gold_fail_count",fails);
-  if(fails>=5)ed.putLong("gold_lock_until_wall",System.currentTimeMillis()+Math.min(900000L,30000L<<Math.min(5,fails-5)));
+  if(fails>=5){long wait=Math.min(900000L,30000L<<Math.min(5,fails-5));
+   ed.putLong("gold_lock_until_wall",System.currentTimeMillis()+wait)
+    .putLong("gold_lock_set_elapsed",SystemClock.elapsedRealtime())
+    .putLong("gold_lock_duration_ms",wait);}
   ed.commit();}
  public static boolean isGold(Context c){if(!deviceOk(c))return false;
   migrateLegacy(c);migrateTier(c);
@@ -148,9 +157,16 @@ public class Gold{
   long[] dec=decodeCode(u,code,effectiveToday(c));
   long exp=dec==null?-1:dec[0],tier=dec==null?0:dec[1];
   if(!validUsername(u)||isRevoked(u)||exp<effectiveToday(c)){noteFailure(c);return false;}
+  // Never downgrade an active membership, and never switch username mid-term.
+  // The new code is NOT consumed in either case.
+  if(isGold(c)){
+   String curUser=normalizeUsername(Prefs.sp(c).getString("gold_username",""));
+   if(!curUser.isEmpty()&&!curUser.equals(u))return false;
+   if(tier<Prefs.sp(c).getInt("gold_tier",0)
+    ||exp<Prefs.sp(c).getLong("gold_expiry_days",-1))return false;}
   String hash=consumedHash(u,code);String stored=Prefs.sp(c).getString("gold_consumed_codes","");
   stored=stored.isEmpty()?hash:stored+","+hash;
-  Prefs.sp(c).edit().remove("gold_fail_count").remove("gold_lock_until_wall").commit();
+  Prefs.sp(c).edit().remove("gold_fail_count").remove("gold_lock_until_wall").remove("gold_lock_set_elapsed").remove("gold_lock_duration_ms").commit();
   // Consume the code: keep only expiry + device-bound proof, never the code.
   return Prefs.sp(c).edit().putString("gold_username",u).putString("username",u)
    .putLong("gold_expiry_days",exp).putInt("gold_tier",(int)tier)

@@ -15,7 +15,20 @@ public class Prefs{
  public static final String CH_UPDATES="app_updates";
  public static void ensureChannels(Context c){NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(nm==null)return;nm.createNotificationChannel(new NotificationChannel(CH_UPDATES,bn(c)?"App Update":"App updates",NotificationManager.IMPORTANCE_DEFAULT));}
  public static boolean canNotify(Context c){if(!notifications(c))return false;if(Build.VERSION.SDK_INT<33)return true;return c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED;}
- public static void notify(Context c,String channel,int id,String title,String body){if(!canNotify(c))return;try{ensureChannels(c);Intent open=new Intent(c,MainActivity.class);open.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);PendingIntent pi=PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);Notification n=new Notification.Builder(c,channel).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(pi).setAutoCancel(true).build();NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(nm!=null)nm.notify(id,n);}catch(Exception ignored){}}
+ public static boolean notify(Context c,String channel,int id,String title,String body){if(!canNotify(c))return false;try{ensureChannels(c);Intent open=new Intent(c,MainActivity.class);open.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);PendingIntent pi=PendingIntent.getActivity(c,id,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);Notification n=new Notification.Builder(c,channel).setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(pi).setAutoCancel(true).build();NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);if(nm==null)return false;nm.notify(id,n);return true;}catch(Exception ignored){return false;}}
  public static void scheduleAll(Context c){scheduleUpdate(c);}
- public static void scheduleUpdate(Context c){AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);if(am==null)return;PendingIntent pi=PendingIntent.getBroadcast(c,7102,new Intent(c,Receivers.Update.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);if(autoUpdate(c)){long at=System.currentTimeMillis()+15*60000L;try{am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi);}catch(Exception e){am.set(AlarmManager.RTC_WAKEUP,at,pi);}}else am.cancel(pi);}
+ public static void scheduleUpdate(Context c){scheduleUpdate(c,false);}
+ public static void scheduleUpdate(Context c,boolean force){
+  AlarmManager am=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);if(am==null)return;
+  PendingIntent pi=PendingIntent.getBroadcast(c,7102,new Intent(c,Receivers.Update.class),
+   PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  if(!autoUpdate(c)){am.cancel(pi);sp(c).edit().remove("next_update_alarm").apply();return;}
+  long now=System.currentTimeMillis();
+  long existing=sp(c).getLong("next_update_alarm",0);
+  // Do not push the alarm forward on every app open, or it would never fire.
+  if(!force&&existing>now+30000&&existing<now+20*60000L)return;
+  long at=now+15*60000L;
+  sp(c).edit().putLong("next_update_alarm",at).apply();
+  try{am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,at,pi);}
+  catch(Exception e){try{am.set(AlarmManager.RTC_WAKEUP,at,pi);}catch(Exception ignored){}}}
 }
