@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Fruit Catch, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 1.8 (versionCode 9)
+- **Version:** 1.9 (versionCode 10)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -36,6 +36,9 @@ Points ধীরে ধীরে কমে (Farming রোধে), কিন্�
 ২,০০,০০০ → ৫,০০,০০০ → ১০,০০,০০০ (1M) Points — Points সহজে পাওয়া যায়
 বলে আগের ১০০/৫০০/২,০০০ ধাপ তুলে দেওয়া হয়েছে। সব Icon এখন
 সাদা-ক্রিম Tile-এর উপর গাঢ় Borderসহ, সব Theme-এ স্পষ্ট।
+**v1.9 থেকে Icon Tile আরও High-Contrast:** গাঢ় Frame + সোনালি Edge-এর
+ভেতরে বিশুদ্ধ সাদা Plate-এর উপর Icon — Dark/Mid/Light/Royal/Ocean ও সব
+Accent-এই স্পষ্ট, Background-এর রঙের সঙ্গে মেশে না।
 
 ## 👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি
 
