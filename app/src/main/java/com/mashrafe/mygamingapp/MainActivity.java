@@ -762,6 +762,7 @@ public class MainActivity extends Activity{
      null (content carries its own buttons). Button tap dismisses first,
      then runs its action (same order the old AlertDialogs used). */
  boolean suppressNextDialogX=false;
+ float nextDialogContentFraction=0.38f;
  Dialog premiumDialog(String title,String subtitle,View content,
    String[] labels,int[] kinds,Runnable[] actions,boolean cancelable){
   palette();
@@ -780,11 +781,17 @@ public class MainActivity extends Activity{
   dlp.setMargins(dp(28),dp(12),dp(28),dp(12));divider.setLayoutParams(dlp);
   card.addView(divider);
   if(content!=null){
+   final float frac=Math.max(0.20f,Math.min(0.82f,nextDialogContentFraction));
+   nextDialogContentFraction=0.38f;
    ScrollView sc=new ScrollView(this){
     protected void onMeasure(int w,int h){
-     int cap=(int)(getResources().getDisplayMetrics().heightPixels*0.38f);
+     int cap=(int)(getResources().getDisplayMetrics().heightPixels*frac);
      super.onMeasure(w,MeasureSpec.makeMeasureSpec(cap,MeasureSpec.AT_MOST));}};
-   sc.setVerticalScrollBarEnabled(false);sc.addView(content);card.addView(sc);}
+   // Visible scrollbar only when content can actually overflow, so a
+   // cut-off list never looks complete (pause-menu bug report).
+   sc.setVerticalScrollBarEnabled(frac>0.40f);
+   sc.setScrollbarFadingEnabled(true);
+   sc.addView(content);card.addView(sc);}
   Dialog d=new Dialog(this,dlgTheme());d.setContentView(card);
   d.setCancelable(cancelable);d.setCanceledOnTouchOutside(cancelable);
   boolean hideX=suppressNextDialogX;suppressNextDialogX=false;
@@ -846,6 +853,7 @@ public class MainActivity extends Activity{
     if(cb.test(idx))showGameOptions(game);});
    box.addView(b);}
   suppressNextDialogX=true; // Back row below is the only close (no duplicate ✕)
+  nextDialogContentFraction=0.68f;
   holder[0]=premiumDialog(title,null,box,
    new String[]{t("⬅ Back — সব Options-এ ফিরুন","⬅ Back — all Options")},
    new int[]{2},new Runnable[]{()->showGameOptions(game)},true);}
@@ -1008,39 +1016,135 @@ public class MainActivity extends Activity{
   lp.setMargins(0,dp(6),dp(6),0);b.setLayoutParams(lp);
   b.setElevation(dp(22)); // above board (12) and Start overlay box (20)
   f.addView(b);return b;}
- void addOptionRow(LinearLayout box,Dialog d,String label,Runnable act){
-  Button b=btn(label,false);
-  b.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(54)));
-  ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(0,0,0,dp(7));
-  compactBtn(b,54,16f);b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-  b.setPadding(dp(14),dp(2),dp(10),dp(2));
-  b.setOnClickListener(v->{if(d!=null)d.dismiss();act.run();});
-  box.addView(b);}
+ // ---------- Professional pause menu (game-developer style) ----------
+ // Icon tile + small label + bold value + chevron pill rows, a big
+ // gradient Resume row, and (Car Racing) an inline 3-way Control
+ // selector. Row height shrinks on short screens and the dialog
+ // content cap is sized to the rows, so EVERY option is visible at
+ // once — nothing is cut off below the fold.
+ int pauseRowH=52;
+ LinearLayout pauseRow(LinearLayout box,Dialog d,String icon,String label,
+   String value,String right,boolean primary,Runnable act){
+  LinearLayout r=row();
+  r.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(pauseRowH)));
+  ((LinearLayout.LayoutParams)r.getLayoutParams()).setMargins(0,0,0,dp(6));
+  r.setPadding(dp(8),dp(5),dp(10),dp(5));
+  Drawable base=primary
+   ?grad3(0xFF10B981,0xFF047857,0xFF064E3B,17,2,0xFFFFD700)
+   :modernGrad(lightMode()?0xFFFFFFFF:0xFF0B2E20,
+     lightMode()?0xFFF1F7E8:0xFF051A10,17,1,
+     lightMode()?0xFFB9CBA8:0xFF1E6B4A);
+  r.setBackground(ripple(base,primary?0x66FFFFFF:0x55FFD700));
+  r.setElevation(dp(primary?7:3));
+  r.addView(iconTile(icon,Math.min(40,pauseRowH-10),19,
+   primary?0xFF047857:0xFF8A6508));
+  LinearLayout texts=col();texts.setLayoutParams(weight());
+  texts.setPadding(dp(11),0,dp(6),0);
+  TextView lab=tv(label,10.5f,primary?0xFFD1FAE5:MUTED,true);
+  lab.setSingleLine(true);texts.addView(lab);
+  TextView val=tv(value,primary?17f:15.5f,primary?0xFFFFFFFF:TEXT,true);
+  val.setSingleLine(true);val.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  texts.addView(val);r.addView(texts);
+  if(right!=null&&!right.isEmpty()){
+   TextView pill=tv(right,12.5f,primary?0xFF064E3B:0xFFFFD54A,true);
+   pill.setGravity(Gravity.CENTER);pill.setSingleLine(true);
+   pill.setPadding(dp(10),dp(4),dp(10),dp(4));
+   pill.setBackground(bg(primary?0xFFFFD700:(lightMode()?0xFF123524:0xFF04120B),
+    999,1,primary?0xFFFFD700:0xFF8A6508));
+   r.addView(pill);}
+  for(int i=0;i<r.getChildCount();i++){View ch=r.getChildAt(i);
+   ch.setClickable(false);ch.setFocusable(false);}
+  texts.setClickable(false);texts.setFocusable(false);
+  r.setClickable(true);r.setFocusable(true);
+  r.setContentDescription(label+" "+value);
+  r.setOnClickListener(v->{feedback(true);if(d!=null)d.dismiss();act.run();});
+  box.addView(r);return r;}
+ /** Car Racing Control selector inside the pause menu: Arrow / Wheel /
+     Tilt as three segmented buttons. Selecting one applies it at once
+     (the board behind the popup rebuilds with the new control, the
+     paused run is preserved) and the highlight updates in place —
+     the popup stays open so Resume is one tap away. */
+ void addRaceControlRow(LinearLayout box){
+  LinearLayout panel=col();
+  int panelH=pauseRowH+dp(46);
+  panel.setLayoutParams(new LinearLayout.LayoutParams(-1,panelH));
+  ((LinearLayout.LayoutParams)panel.getLayoutParams()).setMargins(0,0,0,dp(6));
+  panel.setPadding(dp(10),dp(7),dp(10),dp(9));
+  panel.setBackground(modernGrad(lightMode()?0xFFFFFFFF:0xFF0B2E20,
+   lightMode()?0xFFF1F7E8:0xFF051A10,17,1,
+   lightMode()?0xFFB9CBA8:0xFF1E6B4A));
+  panel.setElevation(dp(3));
+  LinearLayout head=row();
+  head.addView(iconTile("🕹️",30,16,0xFF8A6508));
+  LinearLayout texts=col();texts.setLayoutParams(weight());
+  texts.setPadding(dp(10),0,0,0);
+  texts.addView(tv("CONTROL",10.5f,MUTED,true));
+  final TextView cur=tv(raceControlNames()[rControlMode],15f,TEXT,true);
+  cur.setSingleLine(true);texts.addView(cur);head.addView(texts);
+  panel.addView(head);
+  LinearLayout seg=row();seg.setPadding(0,dp(7),0,0);
+  String[] icons={"◀ ▶","◎","📱"};
+  String[] names={t("Arrow","Arrow"),t("Wheel","Wheel"),t("Tilt","Tilt")};
+  final Button[] btns=new Button[3];
+  final Runnable[] paint=new Runnable[1];
+  paint[0]=()->{for(int i=0;i<3;i++){boolean sel=i==rControlMode;
+    btns[i].setText((sel?"✅ ":"")+icons[i]+" "+names[i]);
+    btns[i].setTextColor(sel?0xFF064E3B:(lightMode()?0xFF123524:0xFFFFF8E7));
+    btns[i].setBackground(ripple(sel
+      ?grad3(0xFFFFE27A,0xFFFFD700,0xFFF59E0B,13,2,0xFFFFF3C4)
+      :bg(lightMode()?0xFFE7EFE0:0xFF04120B,13,1,
+        lightMode()?0xFFB9CBA8:0xFF1E6B4A),0x55FFD700));
+    btns[i].setContentDescription(raceControlNames()[i]
+     +(sel?t(" (বর্তমান)"," (current)"):""));}
+   cur.setText(raceControlNames()[rControlMode]);};
+  for(int i=0;i<3;i++){final int idx=i;
+   Button b=btn("",false);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1f);
+   lp.setMargins(i==0?0:dp(5),0,0,0);b.setLayoutParams(lp);
+   compactBtn(b,42,13.5f);b.setPadding(dp(2),0,dp(2),0);
+   b.setOnClickListener(v->{if(idx==rControlMode)return;
+    feedback(true);
+    boolean wasRunning=rRunning,wasPaused=rPaused;
+    setRaceControl(idx);
+    showRacing(); // rebuild board controls behind the popup
+    rRunning=wasRunning;rPaused=wasPaused; // preserve the paused run
+    refreshRacingToggle();
+    paint[0].run();});
+   btns[i]=b;seg.addView(b);}
+  paint[0].run();
+  panel.addView(seg);box.addView(panel);}
  void showGameOptions(String game){
   LinearLayout box=col();
   // Options is a POPUP (not a page): opening it pauses the game;
   // Close/Cancel below the options closes it and resumes unchanged.
   final Dialog[] holder=new Dialog[1];
-  Dialog d=null; // rows dismiss via holder once shown
+  // Size rows to the screen so every option fits without scrolling:
+  // units = row count (Control panel counts ~1.9 rows).
+  float units="racing".equals(game)?7.9f:"tictactoe".equals(game)?8f:6f;
+  float screenDp=getResources().getDisplayMetrics().heightPixels
+   /getResources().getDisplayMetrics().density;
+  pauseRowH=(int)Math.max(44,Math.min(54,(screenDp*0.90f-112f)/units-6f));
   // Resume first (pause menu), then Mode, Restart, then the rest.
   // Tapping Resume just dismisses: registerDialog paused the game on
   // open and its dismiss listener resumes it unchanged.
-  addOptionRow(box,holderDialog(holder),
-   t("▶ Resume — খেলায় ফিরুন","▶ Resume — back to game"),()->{});
+  pauseRow(box,holderDialog(holder),"▶","RESUME",
+   t("খেলায় ফিরুন","Back to game"),"▶",true,()->{});
   if("snake".equals(game)){
    String[] names={t("🐢 ধীর (Easy)","🐢 Slow (Easy)"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 দ্রুত (Hard)","🔥 Fast (Hard)"),t("💀 Extreme","💀 Extreme")};
-   addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+names[sSpeed]+"    ▼",
+   pauseRow(box,holderDialog(holder),"🎮","MODE",names[sSpeed],"▼",false,
     ()->optionSheet(game,t("🎮 Mode বাছুন","🎮 Choose Mode"),names,sSpeed,idx->{
      if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return false;}
      sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);return true;}));
-   addOptionRow(box,holderDialog(holder),t("↻ Restart","↻ Restart"),()->{
+   pauseRow(box,holderDialog(holder),"↻","RESTART",
+    t("আবার শুরু","Start again"),"›",false,()->{
     if((sRunning||sScore>0)&&!sOver)confirm(t("আবার শুরু করবেন?","Restart?"),
      t("চলমান খেলা শেষ হবে, পাওয়া Points জমা থাকবে।","Current game ends; earned points stay collected."),
      ()->{collectPartialPoints();showSnake();});
     else{collectPartialPoints();showSnake();}});
   }else if("puzzle".equals(game)){
    int maxLevel=sp().getInt("puzzle_max_level",1);
-   addOptionRow(box,holderDialog(holder),t("🏆 Level: ","🏆 Level: ")+num(pLevel)+" • "+num(puzzleLevelSize(pLevel))+"×"+num(puzzleLevelSize(pLevel))+"    ▼",
+   pauseRow(box,holderDialog(holder),"🏆","LEVEL",
+    num(pLevel)+"  •  "+num(puzzleLevelSize(pLevel))+"×"+num(puzzleLevelSize(pLevel)),"▼",false,
     ()->{String[] opts=new String[maxLevel];
      for(int i=1;i<=maxLevel;i++)opts[i-1]=t("🏆 Level ","🏆 Level ")+num(i)+"  •  "+num(puzzleLevelSize(i))+"×"+num(puzzleLevelSize(i));
      optionSheet(game,t("🏆 Level বাছুন","🏆 Choose Level"),opts,pLevel-1,idx->{
@@ -1056,35 +1160,32 @@ public class MainActivity extends Activity{
          ()->showGameOptions(game)},true);
        return false;}
       go.run();return true;});});
-   addOptionRow(box,holderDialog(holder),t("↻ Restart / Shuffle","↻ Restart / Shuffle"),()->{
+   pauseRow(box,holderDialog(holder),"↻","RESTART",
+    t("Shuffle — নতুন করে সাজান","Shuffle the puzzle"),"›",false,()->{
     Runnable go=()->{collectPartialPoints();playGameSound("slide");startPuzzle();showPuzzle();};
     if(pStarted&&!pWon&&pMoves>0)confirm(t("Shuffle করবেন?","Shuffle?"),
      t("চলমান Puzzle নতুন করে সাজানো হবে।","Current puzzle will be reshuffled."),go);else go.run();});
   }else if("racing".equals(game)){
    String[] names={t("😊 সহজ (Easy)","😊 Easy"),t("⚡ সাধারণ (Normal)","⚡ Normal"),
     t("🔥 কঠিন (Hard)","🔥 Hard"),t("💀 Extreme ⭐","💀 Extreme ⭐")};
-   addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+names[rMode]+"    ▼",
+   pauseRow(box,holderDialog(holder),"🎮","MODE",names[rMode],"▼",false,
     ()->optionSheet(game,t("🎮 Mode বাছুন","🎮 Choose Mode"),names,rMode,idx->{
      if(idx==3&&!hasTier(Gold.TIER_RACING_EXTREME)){
       goldGate("Car Racing Extreme Mode","Car Racing Extreme mode",Gold.TIER_RACING_EXTREME);return false;}
      rMode=idx;sp().edit().putInt("racing_mode",idx).apply();feedback(true);return true;}));
-   String[] ctlNames=raceControlNames();
-   addOptionRow(box,holderDialog(holder),
-    t("🕹️ Control: ","🕹️ Control: ")+ctlNames[rControlMode]+"    ▼",
-    ()->optionSheet(game,t("🕹️ Control বাছুন","🕹️ Choose Control"),
-     ctlNames,rControlMode,idx->{setRaceControl(idx);showRacing();
-      return true;}));
-   addOptionRow(box,holderDialog(holder),t("↻ Restart","↻ Restart"),
+   addRaceControlRow(box);
+   pauseRow(box,holderDialog(holder),"↻","RESTART",
+    t("আবার শুরু","Start again"),"›",false,
     ()->{collectPartialPoints();feedbackEvent("engineRev",true);startRacing();});
   }else{ // Tic Tac Toe
    String[] diffNames={t("😊 সহজ (Easy)","😊 Easy"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 কঠিন (Hard)","🔥 Hard"),t("💀 Extreme","💀 Extreme")};
-   if(tttMode==0)addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+diffNames[tttDiff]+"    ▼",
+   if(tttMode==0)pauseRow(box,holderDialog(holder),"🎮","MODE",diffNames[tttDiff],"▼",false,
     ()->optionSheet(game,t("🎮 Mode বাছুন","🎮 Choose Mode"),diffNames,tttDiff,idx->{
      if(tttDiff==idx)return true;tttDiff=idx;
      sp().edit().putInt("ttt_diff",idx).apply();clearSavedGame("tictactoe");
      startTttRound(true);showTicTacToeKeep();return true;}));
    String[] modeNames={t("🤖 Computer-এর বিপক্ষে","🤖 Vs Computer"),t("👥 ২ জন খেলোয়াড় (Friend)","👥 2 Players (Friend)")};
-   addOptionRow(box,holderDialog(holder),t("👥 খেলোয়াড়: ","👥 Players: ")+modeNames[tttMode]+"    ▼",
+   pauseRow(box,holderDialog(holder),"👥",t("খেলোয়াড়","PLAYERS"),modeNames[tttMode],"▼",false,
     ()->optionSheet(game,t("🎮 কার বিপক্ষে?","🎮 Opponent"),modeNames,tttMode,idx->{
      if(tttMode==idx)return true;tttMode=idx;
      sp().edit().putInt("ttt_mode",idx).apply();clearSavedGame("tictactoe");
@@ -1092,24 +1193,33 @@ public class MainActivity extends Activity{
    String[] firstNames=tttMode==1
     ?new String[]{t("খেলোয়াড় ১","Player 1"),t("খেলোয়াড় ২","Player 2"),t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")}
     :new String[]{t("আপনি","You"),"Computer",t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")};
-   addOptionRow(box,holderDialog(holder),t("প্রথম চাল: ","First move: ")+firstNames[tttFirst]+"    ▼",
+   pauseRow(box,holderDialog(holder),"🏁",t("প্রথম চাল","FIRST MOVE"),firstNames[tttFirst],"▼",false,
     ()->optionSheet(game,t("প্রথম চাল কে দেবে?","Who moves first?"),firstNames,tttFirst,idx->{
      if(tttFirst==idx)return true;tttFirst=idx;
      sp().edit().putInt("ttt_first",idx).apply();clearSavedGame("tictactoe");
      startTttRound(true);showTicTacToeKeep();return true;}));
-   addOptionRow(box,holderDialog(holder),t("↻ Restart / নতুন Round","↻ Restart / New Round"),
+   pauseRow(box,holderDialog(holder),"↻","RESTART",
+    t("নতুন Round","New round"),"›",false,
     ()->{clearSavedGame("tictactoe");startTttRound(false);showTicTacToeKeep();});
   }
   boolean soundOn=sp().getBoolean("sound",true);
-  addOptionRow(box,holderDialog(holder),t("🔊 Sound: ","🔊 Sound: ")+(soundOn?t("চালু","On"):t("বন্ধ","Off")),
+  pauseRow(box,holderDialog(holder),"🔊","SOUND",
+   soundOn?t("চালু আছে","Sound on"):t("বন্ধ আছে","Sound off"),
+   soundOn?"ON":"OFF",false,
    // Toggle, then back to the full Options list with the new state.
    ()->{sp().edit().putBoolean("sound",!soundOn).apply();feedback(true);if(soundOn)stopEngineSound();
     showGameOptions(game);});
-  addOptionRow(box,holderDialog(holder),t("ℹ️ কীভাবে খেলবেন","ℹ️ How to play"),()->showGameHelp(game));
+  pauseRow(box,holderDialog(holder),"ℹ️",t("সাহায্য","HELP"),
+   t("কীভাবে খেলবেন","How to play"),"›",false,()->showGameHelp(game));
   // Close/Cancel below all popup options: resume game unchanged.
-  addOptionRow(box,holderDialog(holder),t("✕ Close / Cancel — খেলায় ফিরুন","✕ Close / Cancel — back to game"),()->{});
-  suppressNextDialogX=true; // Close/Cancel row is the only close (no duplicate ✕)
-  holder[0]=premiumDialog("⏸ "+gameName(game)+t(" — থামানো আছে / Options"," — Paused / Options"),null,box,null,null,null,true);}
+  pauseRow(box,holderDialog(holder),"✕","CLOSE",
+   t("বন্ধ করে খেলায় ফিরুন","Close — back to game"),"›",false,()->{});
+  suppressNextDialogX=true; // Close row is the only close (no duplicate ✕)
+  nextDialogContentFraction=Math.min(0.82f,
+   (units*(pauseRowH+6f)+8f)/Math.max(1f,screenDp));
+  holder[0]=premiumDialog("⏸ "+gameName(game),
+   t("থামানো আছে — Resume বা Option বাছুন","Paused — resume or pick an option"),
+   box,null,null,null,true);}
  /** Dismiss-proxy so option rows built before the popup exists can close it. */
  Dialog holderDialog(Dialog[] holder){
   return new Dialog(this){public void dismiss(){if(holder[0]!=null)holder[0].dismiss();}};}
@@ -4532,13 +4642,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setTextSize(dp(11.5f));p.setColor(0xFFFDE68A);
   cv.drawText(t("সেরা ","BEST ")+num(Math.max(rScore,sp().getInt("best_racing",0)))
    +"  •  "+num((int)rDistance)+" m",W/2,ty+dp(67),p);
-  // coin pill under pause (top-right)
-  float cw=dp(92),cx2=W-cw-dp(8),cy2=dp(72);
-  hudPanelPath(cv,p,cx2,cy2,cw,dp(34),dp(10));
-  p.setTextSize(dp(16));p.setColor(0xFFFFFFFF);
-  cv.drawText("🪙 "+num(rCoins),cx2+cw/2,cy2+dp(23),p);
-  // speedometer bottom-right, above pedals
-  float scx=W-dp(76),scy=H-dp(212),sr=dp(64);
+  // speedometer directly below the pause button (top-right stack:
+  // pause -> speedometer -> coin -> nitro), so the bottom of the
+  // road stays free — the horn button lives down there now.
+  float sr=dp(52),scx=W-dp(8)-sr,scy=dp(72)+sr;
   p.setShader(new RadialGradient(scx,scy,sr,
    new int[]{0xF2053B2A,0xF2021F16},null,Shader.TileMode.CLAMP));
   cv.drawCircle(scx,scy,sr,p);p.setShader(null);
@@ -4552,7 +4659,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setColor(v>=180?0xFFF59E0B:0xFFD1FAE5);
    cv.drawLine(scx+(float)Math.cos(a)*r1,scy+(float)Math.sin(a)*r1,
     scx+(float)Math.cos(a)*r2,scy+(float)Math.sin(a)*r2,p);
-   if(v%40==0){p.setStyle(Paint.Style.FILL);p.setTextSize(dp(9));
+   if(v%40==0){p.setStyle(Paint.Style.FILL);p.setTextSize(dp(8));
     p.setColor(0xFFD1FAE5);
     cv.drawText(num(v),scx+(float)Math.cos(a)*(sr-dp(19)),
      scy+(float)Math.sin(a)*(sr-dp(19))+dp(3),p);
@@ -4563,13 +4670,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    scy+(float)Math.sin(na)*(sr-dp(16)),p);
   p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFD700);
   cv.drawCircle(scx,scy,dp(5),p);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(30));
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(24));
   p.setColor(0xFFFFFFFF);
-  cv.drawText(num(raceKmh()),scx,scy+dp(38),p);
-  p.setTextSize(dp(11));p.setColor(0xFFFFD700);
-  cv.drawText("km/h",scx,scy+dp(53),p);
-  // NITRO / speed bar under speedometer
-  float nw=dp(150),nx=W-nw-dp(8),ny=H-dp(138);
+  cv.drawText(num(raceKmh()),scx,scy+dp(30),p);
+  p.setTextSize(dp(10));p.setColor(0xFFFFD700);
+  cv.drawText("km/h",scx,scy+dp(43),p);
+  // coin pill under the speedometer
+  float cw=dp(92),cx2=W-cw-dp(8),cy2=scy+sr+dp(8);
+  hudPanelPath(cv,p,cx2,cy2,cw,dp(34),dp(10));
+  p.setTextSize(dp(16));p.setColor(0xFFFFFFFF);
+  cv.drawText("🪙 "+num(rCoins),cx2+cw/2,cy2+dp(23),p);
+  // NITRO / speed bar under the coin pill
+  float nw=dp(150),nx=W-nw-dp(8),ny=cy2+dp(42);
   hudPanelPath(cv,p,nx,ny,nw,dp(26),dp(9));
   p.setTextSize(dp(11));p.setColor(0xFF7DD3FC);p.setTextAlign(Paint.Align.LEFT);
   cv.drawText("⚡ NITRO",nx+dp(8),ny+dp(17),p);
@@ -4730,28 +4842,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        p.setColor(0xFF14532D);cv.drawCircle(tx,sy-dp(34)*sc,dp(24)*sc,p);
        p.setColor(0xFF16A34A);cv.drawCircle(tx-dp(10)*sc,sy-dp(46)*sc,dp(17)*sc,p);
        p.setColor(0xFF22C55E);cv.drawCircle(tx+dp(8)*sc,sy-dp(52)*sc,dp(13)*sc,p);}}}
-    // overhead sign gantry scrolling in (Coastal Hwy / Airport)
-    float signD=(roadOffset*0.55f)%1f;
-    if(signD<0.72f){
-     float sy0=-0.20f+signD*1.34f;
-     float gy=perspY(sy0,H),gs=perspScale(sy0);
-     float gw=roadWAt(sy0,W);
-     p.setColor(0xFF475569);
-     cv.drawRect(W/2-gw/2-dp(5)*gs,gy-dp(86)*gs,W/2-gw/2,gy,p);
-     cv.drawRect(W/2+gw/2,gy-dp(86)*gs,W/2+gw/2+dp(5)*gs,gy,p);
-     cv.drawRect(W/2-gw/2,gy-dp(88)*gs,W/2+gw/2,gy-dp(82)*gs,p);
-     for(int sd=-1;sd<=1;sd+=2){
-      float sx=W/2+sd*gw*0.26f,sw=gw*0.44f,sh=dp(40)*gs;
-      p.setColor(0xFF065F46);
-      cv.drawRoundRect(sx-sw/2,gy-dp(82)*gs,sx+sw/2,gy-dp(82)*gs+sh,dp(4)*gs,dp(4)*gs,p);
-      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,dp(2)*gs));
-      p.setColor(0xFFFFFFFF);
-      cv.drawRoundRect(sx-sw/2,gy-dp(82)*gs,sx+sw/2,gy-dp(82)*gs+sh,dp(4)*gs,dp(4)*gs,p);
-      p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-      p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(Math.max(6f,dp(13)*gs));
-      p.setColor(0xFFFFFFFF);
-      cv.drawText(sd<0?"Coastal Hwy":"✈ Airport",sx,gy-dp(82)*gs+sh*0.62f,p);
-      p.setTypeface(Typeface.DEFAULT);}}
     // speed streaks
     if(animOn()&&rRunning&&!rPaused&&rSpeedFrac>0.30f){
      float sf=Math.min(1f,(rSpeedFrac-0.30f)/0.70f);
@@ -4789,9 +4879,64 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
        it.hornUntil>now?it.hornDir:0,blink);}}
-    // ---- player car: emerald rear view, big like visualization ----
+    // Overhead sign gantry: HIGH above the road — the player car
+    // passes UNDER it. Drawn after traffic (it hangs over the road)
+    // but its sign bottom always stays above the player car's roof;
+    // as it reaches the car it sweeps up and exits the top of the
+    // screen like a real overhead sign, instead of dropping onto /
+    // vanishing behind the car. Signs stay readable on approach.
+    float signD=(roadOffset*0.55f)%1f;
+    {
+     float sy0=-0.20f+signD*1.34f;
+     float baseY=perspY(sy0,H),gs=perspScale(sy0);
+     float gw=roadWAt(sy0,W);
+     float riseT=Math.max(0f,Math.min(1f,(signD-0.70f)/0.29f));
+     float beamY=baseY-dp(150)*gs-dp(650)*riseT*riseT;
+     float signH=Math.min(dp(54),Math.max(dp(20),dp(48)*gs));
+     float signTop=beamY+dp(8)*gs;
+     if(signTop+signH>0){
+      int alpha=(int)(255*Math.min(1f,signD/0.05f));
+      float postL=Math.max(dp(6),W/2-gw/2-dp(6)*gs);
+      float postR=Math.min(W-dp(6),W/2+gw/2+dp(6)*gs);
+      p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+      p.setStrokeWidth(Math.max(2f,dp(6)*gs));
+      p.setColor(Color.argb(alpha,71,85,105));
+      cv.drawLine(postL,baseY,postL,beamY,p);
+      cv.drawLine(postR,baseY,postR,beamY,p);
+      p.setStyle(Paint.Style.FILL);
+      p.setColor(Color.argb(alpha,51,65,85));
+      cv.drawRect(postL,beamY-Math.max(2f,dp(5)*gs),postR,beamY+dp(3)*gs,p);
+      float sw=Math.min(gw*0.44f,dp(196));
+      for(int sd=-1;sd<=1;sd+=2){
+       float sx=W/2+sd*gw*0.26f;
+       sx=sd<0?Math.max(sw/2+dp(4),Math.min(W/2-sw/2-dp(4),sx))
+              :Math.min(W-sw/2-dp(4),Math.max(W/2+sw/2+dp(4),sx));
+       p.setColor(Color.argb((int)(alpha*0.45f),0,0,0));
+       cv.drawRoundRect(sx-sw/2,signTop+dp(4)*gs,sx+sw/2,
+        signTop+signH+dp(4)*gs,dp(5)*gs,dp(5)*gs,p);
+       p.setColor(Color.argb(alpha,6,95,70));
+       cv.drawRoundRect(sx-sw/2,signTop,sx+sw/2,signTop+signH,
+        dp(5)*gs,dp(5)*gs,p);
+       p.setStyle(Paint.Style.STROKE);
+       p.setStrokeWidth(Math.max(1f,dp(2)*gs));
+       p.setColor(Color.argb(alpha,255,255,255));
+       cv.drawRoundRect(sx-sw/2,signTop,sx+sw/2,signTop+signH,
+        dp(5)*gs,dp(5)*gs,p);
+       p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+       p.setTypeface(Typeface.DEFAULT_BOLD);
+       String label=sd<0?"Coastal Hwy ↓":"✈ Airport ↓";
+       float ts2=Math.min(dp(17),Math.max(dp(8),dp(15)*gs));
+       p.setTextSize(ts2);
+       while(ts2>dp(7)&&p.measureText(label)>sw-dp(12)){
+        ts2-=dp(1);p.setTextSize(ts2);}
+       p.setColor(Color.argb(alpha,255,255,255));
+       cv.drawText(label,sx,signTop+signH*0.64f,p);
+       p.setTypeface(Typeface.DEFAULT);}}}
+    // ---- player car: emerald rear view, SMALLER than traffic at
+    // the same depth (traffic ~0.185W there) so the road ahead and
+    // the passable gap stay clearly visible ----
     float px=perspX(carX,0.84f,W),py=perspY(0.84f,H);
-    float pw=W*0.30f;
+    float pw=W*0.175f;
     float tilt=Math.max(-dp(8),Math.min(dp(8),carVelX*dp(9)));
     if(rRunning&&!rPaused&&rSpeedFrac>0.25f){
      for(int i=0;i<5;i++){float age=((now/90+i*37)%100)/100f;
@@ -5009,11 +5154,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(10),1));
   controls.addView(cg2);controls.addView(speed);
   boardWrap.addView(controls);
-  // horn round button left of speedometer, above pedals
+  // horn round button in the freed bottom space where the
+  // speedometer used to be — right side, just above the pedals
   Button horn=btn("📯",true);
   FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(58),dp(58),
    Gravity.BOTTOM|Gravity.END);
-  hlp.setMargins(0,0,dp(162),dp(150));horn.setLayoutParams(hlp);
+  hlp.setMargins(0,0,dp(47),dp(142));horn.setLayoutParams(hlp);
   compactBtn(horn,58,24);horn.setPadding(0,0,0,dp(2));
   horn.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   horn.setElevation(dp(23));
