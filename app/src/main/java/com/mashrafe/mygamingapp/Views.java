@@ -30,24 +30,83 @@ public class Views{
  }
  public static class Bars extends View{
   List<String> labels;List<Integer> values;int accent,textCol,mutedCol;boolean bn;long startMs=0;
-  public Bars(Context c,List<String> l,List<Integer> v,int a,int t,int m,boolean bn){super(c);labels=l;values=v;accent=a;textCol=t;mutedCol=m;this.bn=bn;}
-  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(170));}
+  public Bars(Context c,List<String> l,List<Integer> v,int a,int t,int m,boolean bn){
+   super(c);labels=l;values=v;accent=a;textCol=t;mutedCol=m;this.bn=bn;
+   StringBuilder cd=new StringBuilder(bn?"সেরা Score-এর Graph: ":"Best scores graph: ");
+   for(int i=0;i<labels.size()&&i<values.size();i++)
+    cd.append(labels.get(i)).append(' ').append(Prefs.num(c,String.valueOf(values.get(i)))).append(", ");
+   setContentDescription(cd.toString());}
+  protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(238));}
   int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
-  protected void onDraw(Canvas cv){super.onDraw(cv);if(startMs==0)startMs=System.currentTimeMillis();float anim=Math.min(1f,(System.currentTimeMillis()-startMs)/650f);anim=1f-(1f-anim)*(1f-anim);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   int max=1;for(int v:values)max=Math.max(max,v);
-   float W=getWidth(),H=getHeight(),base=H-dp(32),top=dp(24);
-   p.setColor(mutedCol);p.setStrokeWidth(dp(1));cv.drawLine(dp(8),base,W-dp(8),base,p);
-   int n=Math.max(1,values.size());float slot=(W-dp(16))/n,bw=Math.min(dp(46),slot*0.55f);
+  /** Nice axis ceiling: 4 grid steps of 1/2/5 x 10^k covering max. */
+  static int axisStep(int max){
+   if(max<=0)return 25;
+   double raw=max/4.0,mag=Math.pow(10,Math.floor(Math.log10(raw))),norm=raw/mag;
+   int step=(int)(mag*(norm<=1?1:norm<=2?2:norm<=5?5:10));
+   return Math.max(1,step);}
+  protected void onDraw(Canvas cv){super.onDraw(cv);
+   if(startMs==0)startMs=System.currentTimeMillis();
+   float anim=Math.min(1f,(System.currentTimeMillis()-startMs)/650f);
+   anim=1f-(1f-anim)*(1f-anim);
+   if(anim<1f)postInvalidateDelayed(16);
+   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   int max=0;for(int v:values)max=Math.max(max,v);
+   int step=axisStep(max),axisMax=step*4;
+   float W=getWidth(),H=getHeight();
+   // Plot area: left room for Y labels, top for value labels,
+   // bottom for two-line X labels.
+   p.setTextSize(dp(11));p.setTypeface(Typeface.DEFAULT_BOLD);
+   float yLabelW=p.measureText(Prefs.num(getContext(),String.valueOf(axisMax)));
+   float left=dp(10)+yLabelW+dp(8),right=W-dp(10),top=dp(26),base=H-dp(44);
+   // Gridlines + Y-axis scale values (0 .. axisMax, labelled)
+   for(int i=0;i<=4;i++){float y=base-(base-top)*i/4f;int val=step*i;
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(i==0?2:1));
+    p.setColor(mutedCol);p.setAlpha(i==0?255:110);
+    if(i>0)p.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(5)},0));
+    cv.drawLine(left,y,right,y,p);p.setPathEffect(null);p.setAlpha(255);
+    p.setStyle(Paint.Style.FILL);p.setColor(mutedCol);
+    p.setTextAlign(Paint.Align.RIGHT);p.setTextSize(dp(11));
+    p.setTypeface(Typeface.DEFAULT_BOLD);
+    cv.drawText(Prefs.num(getContext(),String.valueOf(val)),left-dp(7),y+dp(4),p);}
+   // Axis lines (L shape)
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(mutedCol);
+   cv.drawLine(left,top-dp(6),left,base,p);
+   p.setStyle(Paint.Style.FILL);
+   int n=Math.max(1,values.size());
+   float slot=(right-left)/n,bw=Math.min(dp(52),slot*0.56f);
+   int[][] grads={{0xFF6EE7B7,0xFF059669},{0xFFC4B5FD,0xFF7C3AED},
+    {0xFF7DD3FC,0xFF0284C7},{0xFFFFF3C4,0xFFD97706}};
    p.setTextAlign(Paint.Align.CENTER);
-   for(int i=0;i<values.size();i++){float cx=dp(8)+slot*i+slot/2;float bh=(base-top)*values.get(i)/max*anim;
-    int[] cols={0xFF10B981,0xFFA78BFA,0xFF38BDF8,0xFFF59E0B};p.setShader(new LinearGradient(0,base-bh,0,base,cols[i%cols.length],accent,Shader.TileMode.CLAMP));float drawH=Math.max(bh,dp(3));
-    RectF r=new RectF(cx-bw/2,base-drawH,cx+bw/2,base);cv.drawRoundRect(r,dp(8),dp(8),p);p.setShader(null);
-    p.setColor(textCol);p.setTextSize(dp(13));p.setTypeface(Typeface.DEFAULT_BOLD);
-    cv.drawText(Prefs.num(getContext(),String.valueOf(values.get(i))),cx,base-Math.max(bh,dp(3))-dp(6),p);
-    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));p.setColor(textCol);
+   for(int i=0;i<values.size();i++){
+    float cx=left+slot*i+slot/2;int v=Math.max(0,values.get(i));
+    float bh=(base-top)*(float)v/axisMax*anim;
+    if(v>0){float drawH=Math.max(bh,dp(7)); // tiny values stay visible
+     int[] g=grads[i%grads.length];
+     p.setShader(new LinearGradient(0,base-drawH,0,base,g[0],g[1],Shader.TileMode.CLAMP));
+     RectF r=new RectF(cx-bw/2,base-drawH,cx+bw/2,base);
+     cv.drawRoundRect(r,dp(9),dp(9),p);
+     cv.drawRect(cx-bw/2,base-dp(9),cx+bw/2,base,p);p.setShader(null);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
+     p.setColor(0xCCFFFFFF);cv.drawRoundRect(r,dp(9),dp(9),p);
+     p.setStyle(Paint.Style.FILL);}
+    else{ // zero: clear baseline tick, no fake bar
+     p.setColor(mutedCol);
+     cv.drawRoundRect(new RectF(cx-bw/2,base-dp(4),cx+bw/2,base),dp(2),dp(2),p);}
+    // value on top of the bar
+    p.setColor(textCol);p.setTextSize(dp(13.5f));p.setTypeface(Typeface.DEFAULT_BOLD);
+    cv.drawText(Prefs.num(getContext(),String.valueOf(v)),cx,
+     base-Math.max(bh,v>0?dp(7):dp(4))-dp(7),p);
+    // X label, wrapped to two lines instead of truncated
+    p.setTextSize(dp(11.5f));p.setColor(textCol);
     String label=labels.get(i);
-    while(p.measureText(label)>slot-4&&label.length()>3)label=label.substring(0,label.length()-1);
-    cv.drawText(label,cx,H-dp(11),p);}
+    if(p.measureText(label)<=slot-dp(4))
+     cv.drawText(label,cx,H-dp(24),p);
+    else{String[] words=label.split(" ");
+     String l1="",l2="";
+     for(String w:words){if(p.measureText((l1+" "+w).trim())<=slot-dp(4))l1=(l1+" "+w).trim();
+      else l2=(l2+" "+w).trim();}
+     if(l2.isEmpty()){l2=l1;l1="";}
+     cv.drawText(l1,cx,H-dp(26),p);cv.drawText(l2,cx,H-dp(11),p);}}
   }
  }
 

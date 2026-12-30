@@ -34,7 +34,8 @@ public class MainActivity extends Activity{
  static final int[] SNAKE_MS={230,165,115,75};
  Runnable snakeTick=new Runnable(){public void run(){if(!sRunning||sPaused||sOver)return;stepSnake();if(sRunning&&!sPaused&&!sOver)handler.postDelayed(this,SNAKE_MS[sSpeed]);}};
  // puzzle
- int pSize=3,pMoves=0,pSecs=0,pHintIdx=-1,pHintDest=-1;boolean pPaused=false,pAnimating=false,pAwaitStart=true;
+ int pSize=3,pMoves=0,pSecs=0,pHintIdx=-1,pHintDest=-1;
+ java.util.List<Long> pSolStates=new ArrayList<>();java.util.List<Integer> pSolTiles=new ArrayList<>();boolean pPaused=false,pAnimating=false,pAwaitStart=true;
  Button[] pBtns=new Button[0];int[] pTiles=new int[9];boolean pWon=false,pRecorded=false,pStarted=false;TextView puzzleInfoTv;GridLayout puzzleGrid;
  Runnable puzzleTick=new Runnable(){public void run(){if(pWon||pPaused||!"puzzle".equals(screen))return;pSecs++;updatePuzzleInfo();handler.postDelayed(this,1000);}};
  int pLevel=1;
@@ -399,31 +400,98 @@ public class MainActivity extends Activity{
   d.setOnDismissListener(dlg->{activeDialogs.remove(d);dialogShowing=!activeDialogs.isEmpty();resumeGamesAfterDialog();});}
  void dismissAllDialogs(){for(Dialog d:new ArrayList<>(activeDialogs)){try{d.dismiss();}catch(Exception ignored){}}activeDialogs.clear();dialogShowing=false;
   dialogPausedQuiz=dialogPausedSnake=dialogPausedFruit=dialogPausedPuzzle=false;}
- AlertDialog showSilent(AlertDialog.Builder b){AlertDialog d=b.create();registerDialog(d);d.show();
-  if(d.getWindow()!=null)silenceClickSounds(d.getWindow().getDecorView());return d;}
- void alert(String title,String msg){showSilent(new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setMessage(msg)
-  .setPositiveButton(t("ঠিক আছে","OK"),null));}
+
+ // ---------- Premium dialog design (every popup in the app) ----------
+ // One professional shell for Continue/New Game, Options, Mode sheet,
+ // Gold, confirm, game-over, update download, etc.: emerald gradient card
+ // (cream in Light), gold border, rounded corners, gold divider, big
+ // full-width buttons. No plain flat/system-looking dialogs anywhere.
+ GradientDrawable premiumCardBg(){
+  if(lightMode())return grad3(0xFFFFFFFF,0xFFF7F3DF,0xFFEAF3E2,26,2,0xFFB8860B);
+  return grad3(blend(CARD2,0xFFFFFFFF,0.07f),CARD,BG,26,2,0xFFFFD700);}
+ TextView dialogMessage(String msg){
+  TextView m=tv(msg,14.5f,TEXT);m.setLineSpacing(dp(2),1.12f);return m;}
+ Button dialogButton(String label,int kind){ // 0 primary gold, 1 outlined, 2 small cancel
+  Button b=btn(label,kind==0);
+  b.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(kind==2?42:54)));
+  ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(0,dp(8),0,0);
+  compactBtn(b,kind==2?42:54,kind==2?13.5f:15.5f);
+  b.setSingleLine(false);b.setEllipsize(null);
+  if(kind==2){b.setBackground(ripple(bg(0x00000000,14,0,0),blend(ACCENT,0x00000000,0.5f)));
+   b.setTextColor(MUTED);b.setElevation(0);}
+  return b;}
+ /** Shows a premium popup and returns it. labels/kinds/actions may be
+     null (content carries its own buttons). Button tap dismisses first,
+     then runs its action (same order the old AlertDialogs used). */
+ Dialog premiumDialog(String title,String subtitle,View content,
+   String[] labels,int[] kinds,Runnable[] actions,boolean cancelable){
+  palette();
+  LinearLayout card=col();card.setBackground(premiumCardBg());card.setElevation(dp(18));
+  card.setPadding(dp(20),dp(18),dp(20),dp(16));
+  if(title!=null&&!title.isEmpty()){
+   TextView tt=tv(title,19,TEXT,true);tt.setGravity(Gravity.CENTER);
+   tt.setSingleLine(false);card.addView(tt);}
+  if(subtitle!=null&&!subtitle.isEmpty()){
+   TextView st=tv(subtitle,13.5f,lightMode()?0xFF8A5A00:0xFFFFD54A,true);
+   st.setGravity(Gravity.CENTER);st.setSingleLine(false);
+   st.setPadding(0,dp(3),0,0);card.addView(st);}
+  View divider=new View(this);
+  divider.setBackground(modernGrad(0x00FFD700,0xFFFFD700,999,0,0));
+  LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(-1,dp(2));
+  dlp.setMargins(dp(28),dp(12),dp(28),dp(12));divider.setLayoutParams(dlp);
+  card.addView(divider);
+  if(content!=null){
+   ScrollView sc=new ScrollView(this){
+    protected void onMeasure(int w,int h){
+     int cap=(int)(getResources().getDisplayMetrics().heightPixels*0.52f);
+     super.onMeasure(w,MeasureSpec.makeMeasureSpec(cap,MeasureSpec.AT_MOST));}};
+   sc.setVerticalScrollBarEnabled(false);sc.addView(content);card.addView(sc);}
+  Dialog d=new Dialog(this,dlgTheme());d.setContentView(card);
+  d.setCancelable(cancelable);d.setCanceledOnTouchOutside(cancelable);
+  if(labels!=null)for(int i=0;i<labels.length;i++){final int idx=i;
+   Button b=dialogButton(labels[i],kinds!=null&&idx<kinds.length?kinds[idx]:1);
+   b.setOnClickListener(v->{d.dismiss();
+    if(actions!=null&&idx<actions.length&&actions[idx]!=null)actions[idx].run();});
+   card.addView(b);}
+  registerDialog(d);d.show();
+  if(d.getWindow()!=null){
+   d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+   int w=Math.min(dp(420),(int)(getResources().getDisplayMetrics().widthPixels*0.92f));
+   d.getWindow().setLayout(w,ViewGroup.LayoutParams.WRAP_CONTENT);
+   silenceClickSounds(d.getWindow().getDecorView());}
+  if(animOn()){card.setAlpha(0f);card.setScaleX(0.92f);card.setScaleY(0.92f);
+   card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+    .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();}
+  return d;}
+ Dialog premiumDialog(String title,String msg,String[] labels,int[] kinds,
+   Runnable[] actions,boolean cancelable){
+  return premiumDialog(title,null,msg==null?null:dialogMessage(msg),
+   labels,kinds,actions,cancelable);}
+
+ void alert(String title,String msg){
+  premiumDialog(title,msg,new String[]{t("ঠিক আছে","OK")},new int[]{0},null,true);}
  int dlgTheme(){return "light".equals(Prefs.theme(this))?R.style.DialogProLight:R.style.DialogPro;}
- void confirm(String title,String msg,Runnable yes){showSilent(new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setMessage(msg)
-  .setPositiveButton(t("হ্যাঁ","Yes"),(d,w)->yes.run()).setNegativeButton(t("না","No"),null));}
+ void confirm(String title,String msg,Runnable yes){
+  premiumDialog(title,msg,
+   new String[]{t("✅ হ্যাঁ","✅ Yes"),t("না","No")},new int[]{0,1},
+   new Runnable[]{yes,null},true);}
  /** One compact selector button instead of a row of mode buttons:
      tapping it opens a professional option sheet; current choice is
      checked and highlighted. Dialog pauses the game (registerDialog)
      and stays silent. */
  void optionSheet(String title,String[] options,int selected,java.util.function.IntConsumer cb){
-  LinearLayout box=col();box.setPadding(dp(16),dp(8),dp(16),dp(12));
-  AlertDialog d=new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setView(box)
-   .setNegativeButton(t("বাতিল","Cancel"),null).create();
+  LinearLayout box=col();
+  final Dialog[] holder=new Dialog[1];
   for(int i=0;i<options.length;i++){final int idx=i;
    Button b=btn((idx==selected?"✅ ":"")+options[i],idx==selected);
    b.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(48)));
    ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(0,0,0,dp(7));
    compactBtn(b,48,14.5f);
    b.setContentDescription(options[i]+(idx==selected?t(" (বর্তমান)"," (current)"):""));
-   b.setOnClickListener(v->{d.dismiss();cb.accept(idx);});
+   b.setOnClickListener(v->{if(holder[0]!=null)holder[0].dismiss();cb.accept(idx);});
    box.addView(b);}
-  registerDialog(d);d.show();
-  if(d.getWindow()!=null)silenceClickSounds(d.getWindow().getDecorView());}
+  holder[0]=premiumDialog(title,null,box,
+   new String[]{t("✕ বাতিল (Cancel)","✕ Cancel")},new int[]{2},null,true);}
  Button selectorBtn(String label){Button b=btn(label+"  ▾",false);return b;}
  // ---- User game-screen design (all games) ----
  // Entering a game: big "গেম শুরু করুন" button in the middle of the board.
@@ -465,35 +533,35 @@ public class MainActivity extends Activity{
   compactBtn(b,38,13);
   b.setContentDescription(t("Options — Mode, Restart, Hint, Sound","Options — mode, restart, hint, sound"));
   b.setOnClickListener(v->showGameOptions(game));return b;}
- void addOptionRow(LinearLayout box,AlertDialog d,String label,Runnable act){
+ void addOptionRow(LinearLayout box,Dialog d,String label,Runnable act){
   Button b=btn(label,false);
   b.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(50)));
   ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(0,0,0,dp(7));
   compactBtn(b,50,14.5f);b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
   b.setPadding(dp(14),dp(2),dp(10),dp(2));
-  b.setOnClickListener(v->{d.dismiss();act.run();});
+  b.setOnClickListener(v->{if(d!=null)d.dismiss();act.run();});
   box.addView(b);}
  void showGameOptions(String game){
-  LinearLayout box=col();box.setPadding(dp(16),dp(8),dp(16),dp(12));
+  LinearLayout box=col();
   // Options is a POPUP (not a page): opening it pauses the game;
   // Close/Cancel below the options closes it and resumes unchanged.
-  AlertDialog d=new AlertDialog.Builder(this,dlgTheme())
-   .setTitle("⚙️ "+gameName(game)+" — Options").setView(box).create();
+  final Dialog[] holder=new Dialog[1];
+  Dialog d=null; // rows dismiss via holder once shown
   // Mode first, Restart right below it (user design), then the rest.
   if("snake".equals(game)){
    String[] names={t("🐢 ধীর (Easy)","🐢 Slow (Easy)"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 দ্রুত (Hard)","🔥 Fast (Hard)"),t("💀 Extreme","💀 Extreme")};
-   addOptionRow(box,d,t("🎮 Mode: ","🎮 Mode: ")+names[sSpeed]+"  ▾",
+   addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+names[sSpeed]+"  ▾",
     ()->optionSheet(t("🎮 Mode বাছুন","🎮 Choose Mode"),names,sSpeed,idx->{
      if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return;}
      sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);}));
-   addOptionRow(box,d,t("↻ Restart","↻ Restart"),()->{
+   addOptionRow(box,holderDialog(holder),t("↻ Restart","↻ Restart"),()->{
     if((sRunning||sScore>0)&&!sOver)confirm(t("আবার শুরু করবেন?","Restart?"),
      t("চলমান খেলা শেষ হবে, পাওয়া Points জমা থাকবে।","Current game ends; earned points stay collected."),
      ()->{collectPartialPoints();showSnake();});
     else{collectPartialPoints();showSnake();}});
   }else if("puzzle".equals(game)){
    int maxLevel=sp().getInt("puzzle_max_level",1);
-   addOptionRow(box,d,t("🏆 Level: ","🏆 Level: ")+num(pLevel)+" • "+num(puzzleLevelSize(pLevel))+"×"+num(puzzleLevelSize(pLevel))+"  ▾",
+   addOptionRow(box,holderDialog(holder),t("🏆 Level: ","🏆 Level: ")+num(pLevel)+" • "+num(puzzleLevelSize(pLevel))+"×"+num(puzzleLevelSize(pLevel))+"  ▾",
     ()->{String[] opts=new String[maxLevel];
      for(int i=1;i<=maxLevel;i++)opts[i-1]=t("🏆 Level ","🏆 Level ")+num(i)+"  •  "+num(puzzleLevelSize(i))+"×"+num(puzzleLevelSize(i));
      optionSheet(t("🏆 Level বাছুন","🏆 Choose Level"),opts,pLevel-1,idx->{
@@ -503,26 +571,26 @@ public class MainActivity extends Activity{
        startPuzzle();showPuzzle();};
       if(pStarted&&!pWon&&pMoves>0)confirm(t("Level বদলাবেন?","Change level?"),
        t("চলমান Puzzle শেষ হবে।","Current puzzle will end."),go);else go.run();});});
-   addOptionRow(box,d,t("↻ Restart / Shuffle","↻ Restart / Shuffle"),()->{
+   addOptionRow(box,holderDialog(holder),t("↻ Restart / Shuffle","↻ Restart / Shuffle"),()->{
     Runnable go=()->{collectPartialPoints();playGameSound("slide");startPuzzle();showPuzzle();};
     if(pStarted&&!pWon&&pMoves>0)confirm(t("Shuffle করবেন?","Shuffle?"),
      t("চলমান Puzzle নতুন করে সাজানো হবে।","Current puzzle will be reshuffled."),go);else go.run();});
   }else if("fruit".equals(game)){
    String[] names={t("😊 সাধারণ (Easy)","😊 Normal (Easy)"),t("⚡ দ্রুত (Hard)","⚡ Fast (Hard)"),t("🚀 Turbo ⭐ (Extreme)","🚀 Turbo ⭐ (Extreme)")};
-   addOptionRow(box,d,t("🎮 Mode: ","🎮 Mode: ")+names[fSpeedLevel]+"  ▾",
+   addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+names[fSpeedLevel]+"  ▾",
     ()->optionSheet(t("🎮 Mode বাছুন","🎮 Choose Mode"),names,fSpeedLevel,idx->{
      if(idx==2&&!hasTier(Gold.TIER_FRUIT_TURBO)){goldGate("Fruit Catch Turbo Speed","Fruit Catch Turbo speed",Gold.TIER_FRUIT_TURBO);return;}
      fSpeedLevel=idx;feedback(true);}));
-   addOptionRow(box,d,t("↻ Restart","↻ Restart"),()->{collectPartialPoints();feedbackEvent("start",true);startFruit();});
+   addOptionRow(box,holderDialog(holder),t("↻ Restart","↻ Restart"),()->{collectPartialPoints();feedbackEvent("start",true);startFruit();});
   }else{ // Tic Tac Toe
    String[] diffNames={t("😊 সহজ (Easy)","😊 Easy"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 কঠিন (Hard)","🔥 Hard"),t("💀 Extreme","💀 Extreme")};
-   if(tttMode==0)addOptionRow(box,d,t("🎮 Mode: ","🎮 Mode: ")+diffNames[tttDiff]+"  ▾",
+   if(tttMode==0)addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+diffNames[tttDiff]+"  ▾",
     ()->optionSheet(t("🎮 Mode বাছুন","🎮 Choose Mode"),diffNames,tttDiff,idx->{
      if(tttDiff==idx)return;tttDiff=idx;
      sp().edit().putInt("ttt_diff",idx).apply();clearSavedGame("tictactoe");
      startTttRound(true);showTicTacToeKeep();}));
    String[] modeNames={t("🤖 Computer-এর বিপক্ষে","🤖 Vs Computer"),t("👥 ২ জন খেলোয়াড় (Friend)","👥 2 Players (Friend)")};
-   addOptionRow(box,d,t("👥 খেলোয়াড়: ","👥 Players: ")+modeNames[tttMode]+"  ▾",
+   addOptionRow(box,holderDialog(holder),t("👥 খেলোয়াড়: ","👥 Players: ")+modeNames[tttMode]+"  ▾",
     ()->optionSheet(t("🎮 কার বিপক্ষে?","🎮 Opponent"),modeNames,tttMode,idx->{
      if(tttMode==idx)return;tttMode=idx;
      sp().edit().putInt("ttt_mode",idx).apply();clearSavedGame("tictactoe");
@@ -530,22 +598,24 @@ public class MainActivity extends Activity{
    String[] firstNames=tttMode==1
     ?new String[]{t("খেলোয়াড় ১","Player 1"),t("খেলোয়াড় ২","Player 2"),t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")}
     :new String[]{t("আপনি","You"),"Computer",t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")};
-   addOptionRow(box,d,t("প্রথম চাল: ","First move: ")+firstNames[tttFirst]+"  ▾",
+   addOptionRow(box,holderDialog(holder),t("প্রথম চাল: ","First move: ")+firstNames[tttFirst]+"  ▾",
     ()->optionSheet(t("প্রথম চাল কে দেবে?","Who moves first?"),firstNames,tttFirst,idx->{
      if(tttFirst==idx)return;tttFirst=idx;
      sp().edit().putInt("ttt_first",idx).apply();clearSavedGame("tictactoe");
      startTttRound(true);showTicTacToeKeep();}));
-   addOptionRow(box,d,t("↻ Restart / নতুন Round","↻ Restart / New Round"),
+   addOptionRow(box,holderDialog(holder),t("↻ Restart / নতুন Round","↻ Restart / New Round"),
     ()->{clearSavedGame("tictactoe");startTttRound(false);showTicTacToeKeep();});
   }
   boolean soundOn=sp().getBoolean("sound",true);
-  addOptionRow(box,d,t("🔊 Sound: ","🔊 Sound: ")+(soundOn?t("চালু","On"):t("বন্ধ","Off")),
+  addOptionRow(box,holderDialog(holder),t("🔊 Sound: ","🔊 Sound: ")+(soundOn?t("চালু","On"):t("বন্ধ","Off")),
    ()->{sp().edit().putBoolean("sound",!soundOn).apply();feedback(true);});
-  addOptionRow(box,d,t("ℹ️ কীভাবে খেলবেন","ℹ️ How to play"),()->showGameHelp(game));
+  addOptionRow(box,holderDialog(holder),t("ℹ️ কীভাবে খেলবেন","ℹ️ How to play"),()->showGameHelp(game));
   // Close/Cancel below all popup options: resume game unchanged.
-  addOptionRow(box,d,t("✕ Close / Cancel — খেলায় ফিরুন","✕ Close / Cancel — back to game"),()->{});
-  registerDialog(d);d.show();
-  if(d.getWindow()!=null)silenceClickSounds(d.getWindow().getDecorView());}
+  addOptionRow(box,holderDialog(holder),t("✕ Close / Cancel — খেলায় ফিরুন","✕ Close / Cancel — back to game"),()->{});
+  holder[0]=premiumDialog("⚙️ "+gameName(game)+" — Options",null,box,null,null,null,true);}
+ /** Dismiss-proxy so option rows built before the popup exists can close it. */
+ Dialog holderDialog(Dialog[] holder){
+  return new Dialog(this){public void dismiss(){if(holder[0]!=null)holder[0].dismiss();}};}
  GradientDrawable grad(int c1,int c2,float radius){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{c1,c2});g.setCornerRadius(dp(radius));return g;}
  int accentIdx(){return Math.max(0,Math.min(ACCENTS.length-1,Prefs.accent(this)));}
  boolean isGold(){return Gold.isGold(this);}
@@ -691,22 +761,20 @@ public class MainActivity extends Activity{
   TextView freeNote=tv(t("Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Username দিয়ে Email-এ Code চাইলেই পাবেন। মেয়াদ যত বেশি, Feature তত বেশি।",
    "The Gold code is completely free — no money, admin makes no profit. Request by email with your username. Longer duration unlocks more features."),13.5f,ACCENT,true);
   freeNote.setSingleLine(false);content.addView(freeNote);
-  showSilent(new AlertDialog.Builder(this,dlgTheme())
-  .setTitle(t("⭐ Gold Member Feature","⭐ Gold Member Feature"))
-  .setView(content)
-  .setPositiveButton(t("⭐ Gold Member পেজ","⭐ Gold Member Page"),(d,w)->showGold())
-  .setNegativeButton(t("পরে","Later"),null));}
+  content.setPadding(0,0,0,0);
+  premiumDialog(t("⭐ Gold Member Feature","⭐ Gold Member Feature"),null,content,
+   new String[]{t("⭐ Gold Member পেজ","⭐ Gold Member Page"),t("পরে","Later")},
+   new int[]{0,2},new Runnable[]{()->showGold(),null},true);}
  void celebrate(String title,String msg,Runnable again){
   celebrate(title,msg,again,t("আবার খেলুন","Play Again"));}
  void celebrate(String title,String msg,Runnable again,String againLabel){playGameSound("win");
-  LinearLayout box=col();box.setPadding(dp(10),0,dp(10),0);
+  LinearLayout box=col();
   box.addView(new Views.Confetti(this));
-  TextView m=tv(msg,15,TEXT);m.setGravity(Gravity.CENTER);box.addView(m);
-  AlertDialog dlg=new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setView(box)
-   .setPositiveButton(againLabel,(d,w)->again.run())
-   .setNegativeButton(t("হোম","Home"),(d,w)->showHome()).setCancelable(false).create();
-  registerDialog(dlg);dlg.show();
-  if(dlg.getWindow()!=null)silenceClickSounds(dlg.getWindow().getDecorView());}
+  TextView m=tv(msg,15,TEXT);m.setGravity(Gravity.CENTER);
+  m.setLineSpacing(dp(2),1.12f);box.addView(m);
+  premiumDialog(title,null,box,
+   new String[]{againLabel,t("🏠 হোম","🏠 Home")},new int[]{0,1},
+   new Runnable[]{again,()->showHome()},false);}
  void animateCount(TextView tvv,int target,String prefix){
   if(!animOn()){tvv.setText(prefix+num(target));return;}
   android.animation.ValueAnimator va=android.animation.ValueAnimator.ofInt(0,target);
@@ -944,11 +1012,12 @@ public class MainActivity extends Activity{
   long externalElapsed=externalLaunchAt>0?System.currentTimeMillis()-externalLaunchAt:0;externalLaunchAt=0;
   if(sp().getBoolean("pending_gold_email",false))pendingGoldEmail=true;
   if(pendingGoldEmail){pendingGoldEmail=false;sp().edit().remove("pending_gold_email").apply();
-   showSilent(new AlertDialog.Builder(this,dlgTheme()).setTitle(t("✉️ Email পাঠিয়েছেন?","✉️ Did you send the email?"))
-    .setMessage(t("Email পাঠিয়ে থাকলে হ্যাঁ চাপুন — তারপর Code বসানোর ধাপ (ধাপ ২) আসবে। না পাঠালে ধাপ ১-এই থাকবেন।",
-     "If you sent it, tap Yes — then step 2 (enter code) appears. If not, you stay on step 1."))
-    .setPositiveButton(t("হ্যাঁ, পাঠিয়েছি","Yes, sent"),(d,w)->{sp().edit().putBoolean("gold_requested",true).apply();showGold();})
-    .setNegativeButton(t("না, পাঠাইনি","No, not yet"),null));}
+   premiumDialog(t("✉️ Email পাঠিয়েছেন?","✉️ Did you send the email?"),
+    t("Email পাঠিয়ে থাকলে হ্যাঁ চাপুন — তারপর Code বসানোর ধাপ (ধাপ ২) আসবে। না পাঠালে ধাপ ১-এই থাকবেন।",
+     "If you sent it, tap Yes — then step 2 (enter code) appears. If not, you stay on step 1."),
+    new String[]{t("✅ হ্যাঁ, পাঠিয়েছি","✅ Yes, sent"),t("না, পাঠাইনি","No, not yet")},
+    new int[]{0,1},
+    new Runnable[]{()->{sp().edit().putBoolean("gold_requested",true).apply();showGold();},null},true);}
   if(unlocked&&hasLock()&&!"lock".equals(screen)){
    int mins=sp().getInt("auto_lock_min",0);
    long threshold=mins<0?Long.MAX_VALUE:mins==0?120000L:mins*60000L;
@@ -1060,16 +1129,31 @@ public class MainActivity extends Activity{
   String name="tictactoe".equals(g)?"Tic Tac Toe":"snake".equals(g)?"Snake"
    :"puzzle".equals(g)?t("Puzzle (স্লাইডিং ধাঁধা)","Sliding Puzzle")
    :t("Fruit Catch (ফল ধরুন)","Fruit Catch");
-  showSilent(new AlertDialog.Builder(this,dlgTheme())
-   .setTitle(icon+" "+name)
-   .setMessage(t("আগের খেলাটা মাঝপথে আছে:\n","Your previous game is in progress:\n")
-    +savedSummary(g)
-    +t("\n\nআগের জায়গা থেকে চালিয়ে যাবেন, নাকি নতুন খেলা শুরু করবেন?",
-       "\n\nContinue where you left off, or start a new game?"))
-   .setPositiveButton(t("▶ Continue Game","▶ Continue Game"),(d,w)->continueSavedGame(g))
-   .setNegativeButton(t("🆕 New Game","🆕 New Game"),(d,w)->{
-     clearSavedGame(g);openGameFresh(g);})
-   .setNeutralButton(t("বাতিল","Cancel"),null));}
+  LinearLayout box=col();box.setGravity(Gravity.CENTER_HORIZONTAL);
+  LinearLayout iconRow=row();iconRow.setGravity(Gravity.CENTER);
+  iconRow.addView(iconTile(icon,64,32,0xFF8A6508));box.addView(iconRow);
+  addGap(box,10);
+  // Saved-state stats as neat gold-bordered chips/rows.
+  for(String part:savedSummary(g).split(" • ")){
+   if(part.trim().isEmpty())continue;
+   TextView chipTv=tv("✦  "+part.trim(),14.5f,TEXT,true);
+   chipTv.setGravity(Gravity.CENTER);chipTv.setSingleLine(false);
+   chipTv.setPadding(dp(12),dp(8),dp(12),dp(8));
+   chipTv.setBackground(bg(lightMode()?0xFFFFFFFF:CARD2,999,1,0xFFFFD700));
+   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
+   cp.setMargins(dp(6),0,dp(6),dp(7));chipTv.setLayoutParams(cp);
+   box.addView(chipTv);}
+  TextView q=tv(t("আগের জায়গা থেকে চালিয়ে যাবেন, নাকি নতুন খেলা শুরু করবেন?",
+   "Continue where you left off, or start a new game?"),14.5f,MUTED);
+  q.setGravity(Gravity.CENTER);q.setPadding(0,dp(4),0,0);box.addView(q);
+  premiumDialog(name,
+   t("⏸ আগের খেলাটা মাঝপথে আছে","⏸ Your previous game is in progress"),box,
+   new String[]{t("▶ Continue Game — আগের জায়গা থেকে","▶ Continue Game"),
+    t("🆕 New Game — নতুন খেলা","🆕 New Game"),
+    t("✕ বাতিল (Cancel)","✕ Cancel")},
+   new int[]{0,1,2},
+   new Runnable[]{()->continueSavedGame(g),
+    ()->{clearSavedGame(g);openGameFresh(g);},null},true);}
  void openGameFresh(String g){
   switch(g){
    case "tictactoe":showTicTacToe();break;
@@ -1573,10 +1657,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   LinearLayout chartCard=card();
   if(playedTotal()==0){chartCard.addView(tv(t("এখনো কোনো গেম খেলা হয়নি। হোম থেকে একটি গেম খেলুন, তারপর এখানে Graph দেখা যাবে।","No games played yet. Play a game from Home and your graph will appear here."),14,MUTED));
    Button p=btn(t("🎮 গেম খেলুন","🎮 Play a Game"),true);p.setOnClickListener(v->showGames());addGap(chartCard,8);chartCard.addView(p);}
-  else{List<String> labels=Arrays.asList("Snake","Puzzle","Tic Tac Toe","Fruit");
+  else{List<String> labels=Arrays.asList("🐍 Snake","🧩 Puzzle","❌⭕ Tic Tac Toe","🍎 Fruit");
    List<Integer> vals=Arrays.asList(sp().getInt("best_snake",0),sp().getInt("best_puzzle",0),sp().getInt("best_tictactoe",0),sp().getInt("best_fruit",0));
    chartCard.addView(new Views.Bars(this,labels,vals,ACCENT,TEXT,MUTED,bn()));
-   chartCard.addView(tv(t("প্রতিটি Bar সেই গেমের সেরা Score অনুযায়ী মাপা (Puzzle-এ Points)।","Each bar is scaled to that game's best score (Puzzle: points)."),11.5f,MUTED));}
+   chartCard.addView(tv(t("বাঁয়ের সংখ্যা হলো Score-এর মাপ; প্রতিটি Bar-এর উপরে সেই গেমের সেরা Score (Puzzle-এ Points)।","Left numbers are the score scale; each bar is topped with that game's best score (Puzzle: points)."),11.5f,MUTED));}
   l.addView(chartCard);
   section(l,t("গেম অনুযায়ী","By Game"));
   String[][] rows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"❌⭕ Tic Tac Toe","tictactoe"},{"🍎 "+t("Fruit Catch (ফল ধরুন)","Fruit Catch"),"fruit"}};
@@ -1939,21 +2023,37 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(sHintDir>=0&&now<sHintUntil&&!snake.isEmpty()){
     Point head=snake.getFirst();
     int[][] dd={{0,-1},{1,0},{0,1},{-1,0}};
-    // dotted path head -> food (L route)
-    p.setColor(0xCCFFD700);
+    // dotted path head -> food (L route), big white-ringed gold dots
     int px=head.x,py=head.y,guard=0;
     while((px!=food.x||py!=food.y)&&guard++<60){
      if(px!=food.x)px+=Integer.signum(food.x-px);
      else py+=Integer.signum(food.y-py);
-     cv.drawCircle((px+0.5f)*cell,(py+0.5f)*cell,cell*0.10f,p);}
-    float ax=(head.x+dd[sHintDir][0]+0.5f)*cell;
-    float ay=(head.y+dd[sHintDir][1]+0.5f)*cell;
-    float pulse2=animOn()?1f+0.18f*(float)Math.sin(now/140.0):1f;
-    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
-    cv.drawCircle(ax,ay,cell*0.46f*pulse2,p);p.setStyle(Paint.Style.FILL);
-    p.setTextAlign(Paint.Align.CENTER);p.setTextSize(cell*0.72f);
-    cv.drawText(sHintDir==0?"⬆️":sHintDir==1?"➡️":sHintDir==2?"⬇️":"⬅️",
-     ax,ay+cell*0.26f,p);
+     p.setColor(0xFFFFFFFF);
+     cv.drawCircle((px+0.5f)*cell,(py+0.5f)*cell,cell*0.17f,p);
+     p.setColor(0xFFFFD700);
+     cv.drawCircle((px+0.5f)*cell,(py+0.5f)*cell,cell*0.12f,p);}
+    // pulsing ring on the food itself
+    float pulse2=animOn()?1f+0.22f*(float)Math.sin(now/130.0):1f;
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(4));p.setColor(0xFFFFFFFF);
+    cv.drawCircle((food.x+0.5f)*cell,(food.y+0.5f)*cell,cell*0.62f*pulse2,p);
+    p.setStrokeWidth(dp(2.5f));p.setColor(0xFFFFD700);
+    cv.drawCircle((food.x+0.5f)*cell,(food.y+0.5f)*cell,cell*0.62f*pulse2,p);
+    // BIG thick arrow from the head, 3 cells long, impossible to miss
+    float hx2=(head.x+0.5f)*cell,hy2=(head.y+0.5f)*cell;
+    float tx2=hx2+dd[sHintDir][0]*cell*3.1f,ty2=hy2+dd[sHintDir][1]*cell*3.1f;
+    float bob=animOn()?cell*0.22f*(float)Math.sin(now/130.0):0;
+    tx2+=dd[sHintDir][0]*bob;ty2+=dd[sHintDir][1]*bob;
+    p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeWidth(dp(11));p.setColor(0xFFFFFFFF);cv.drawLine(hx2,hy2,tx2,ty2,p);
+    p.setStrokeWidth(dp(7));p.setColor(0xFFFFD700);cv.drawLine(hx2,hy2,tx2,ty2,p);
+    float pxn=-dd[sHintDir][1],pyn=dd[sHintDir][0]; // perpendicular
+    Path ah=new Path();
+    ah.moveTo(tx2+dd[sHintDir][0]*cell*0.85f,ty2+dd[sHintDir][1]*cell*0.85f);
+    ah.lineTo(tx2+pxn*cell*0.62f,ty2+pyn*cell*0.62f);
+    ah.lineTo(tx2-pxn*cell*0.62f,ty2-pyn*cell*0.62f);ah.close();
+    p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);cv.drawPath(ah,p);
+    ah.offset(-dd[sHintDir][0]*dp(2),-dd[sHintDir][1]*dp(2));
+    p.setColor(0xFFFFD700);cv.drawPath(ah,p);
     postInvalidateDelayed(80);}
    else if(sHintDir>=0&&now>=sHintUntil)sHintDir=-1;
    if(sPaused&&!sOver){p.setColor(0xB302140C);cv.drawRect(0,0,getWidth(),getHeight(),p);
@@ -2038,24 +2138,40 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void useSnakeHint(){if(sOver||snake.isEmpty()){shakeView(snakeBoard);return;}
   Point head=snake.getFirst();
   int cur=sDirQueue.isEmpty()?sDir:sDirQueue.peekLast();
-  int bestDir=-1,bestScore=-99999;
   int[][] dd={{0,-1},{1,0},{0,1},{-1,0}};
-  for(int d=0;d<4;d++){if(Math.abs(d-cur)==2)continue;
-   int nx=head.x+dd[d][0],ny=head.y+dd[d][1];
-   if(nx<0||ny<0||nx>=GRID||ny>=GRID)continue;
-   boolean eat=nx==food.x&&ny==food.y;
-   List<Point> body=new ArrayList<>(snake);
-   if(!eat&&!body.isEmpty())body.remove(body.size()-1);
-   if(body.contains(new Point(nx,ny)))continue;
-   int dist=Math.abs(food.x-nx)+Math.abs(food.y-ny);
-   int score=-dist*10+(d==cur?3:0)+(eat?100:0);
-   // simple space check: free neighbours of the next cell
-   for(int[] e:dd){int ax=nx+e[0],ay=ny+e[1];
-    if(ax>=0&&ay>=0&&ax<GRID&&ay<GRID&&!body.contains(new Point(ax,ay)))score+=2;}
-   if(score>bestScore){bestScore=score;bestDir=d;}}
+  // Obstacles: body except tail (it moves away) and head.
+  boolean[][] blocked=new boolean[GRID][GRID];
+  int bi=0;for(Point pt:snake){if(bi>0&&bi<snake.size()-1)blocked[pt.x][pt.y]=true;bi++;}
+  // BFS head -> food: first step of a real safe path.
+  int bestDir=-1;
+  int[][] dist=new int[GRID][GRID];int[][] firstStep=new int[GRID][GRID];
+  for(int[] row:dist)Arrays.fill(row,-1);
+  java.util.ArrayDeque<Point> q=new java.util.ArrayDeque<>();
+  dist[head.x][head.y]=0;q.add(head);
+  while(!q.isEmpty()){Point c=q.poll();
+   for(int d=0;d<4;d++){int nx=c.x+dd[d][0],ny=c.y+dd[d][1];
+    if(nx<0||ny<0||nx>=GRID||ny>=GRID||blocked[nx][ny]||dist[nx][ny]>=0)continue;
+    if(c.equals(head)&&Math.abs(d-cur)==2)continue; // no U-turn
+    dist[nx][ny]=dist[c.x][c.y]+1;
+    firstStep[nx][ny]=c.equals(head)?d:firstStep[c.x][c.y];
+    q.add(new Point(nx,ny));}}
+  if(dist[food.x][food.y]>0)bestDir=firstStep[food.x][food.y];
+  if(bestDir<0){ // no path to food: direction with most open space
+   int bestSpace=-1;
+   for(int d=0;d<4;d++){if(Math.abs(d-cur)==2)continue;
+    int nx=head.x+dd[d][0],ny=head.y+dd[d][1];
+    if(nx<0||ny<0||nx>=GRID||ny>=GRID||blocked[nx][ny])continue;
+    boolean[][] seen=new boolean[GRID][GRID];
+    java.util.ArrayDeque<Point> fq=new java.util.ArrayDeque<>();
+    seen[nx][ny]=true;fq.add(new Point(nx,ny));int space=0;
+    while(!fq.isEmpty()&&space<160){Point c=fq.poll();space++;
+     for(int[] e:dd){int ax=c.x+e[0],ay=c.y+e[1];
+      if(ax<0||ay<0||ax>=GRID||ay>=GRID||blocked[ax][ay]||seen[ax][ay])continue;
+      seen[ax][ay]=true;fq.add(new Point(ax,ay));}}
+    if(space>bestSpace){bestSpace=space;bestDir=d;}}}
   if(bestDir<0){shakeView(snakeBoard);return;}
   if(!tryConsumeHint("snake","Snake-এ Premium Unlimited ∞ Hint (Free-তে দিনে ৩টি)","Premium unlimited Snake hints (free: 3/day)"))return;
-  sHintDir=bestDir;sHintUntil=System.currentTimeMillis()+3500;
+  sHintDir=bestDir;sHintUntil=System.currentTimeMillis()+6000;
   feedbackEvent("hint",true);refreshHintButtons();
   if(snakeBoard!=null)snakeBoard.invalidate();}
  void setDir(int d){int last=sDirQueue.isEmpty()?sDir:sDirQueue.peekLast();
@@ -2084,9 +2200,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   String msg=t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
     +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")";
   if(sScore>0&&sScore>=sp().getInt("best_snake",0))celebrate(t("🏆 নতুন সেরা Score!","🏆 New Best Score!"),msg,()->showSnake());
-  else showSilent(new AlertDialog.Builder(this,dlgTheme()).setTitle(t("🐍 Game Over!","🐍 Game Over!")).setMessage(msg)
-   .setPositiveButton(t("আবার খেলুন","Play Again"),(d,w)->showSnake())
-   .setNegativeButton(t("হোম","Home"),(d,w)->showHome()).setCancelable(false));}
+  else premiumDialog(t("🐍 Game Over!","🐍 Game Over!"),msg,
+   new String[]{t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
+   new int[]{0,1},new Runnable[]{()->showSnake(),()->showHome()},false);}
  void refreshSnakeToggle(){
   setBigStart(sOver?t("↻ আবার খেলুন","↻ Play Again")
    :!sRunning?t("▶ গেম শুরু করুন","▶ Start Game")
@@ -2167,19 +2283,86 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      hint never auto-moves. Free hints keep the existing daily limit and
      Gold stays unlimited; a hint is consumed only when a real clue is
      actually shown. */
+ // ---- Puzzle solver: hint is ALWAYS the next move of a real solution
+ // path from the current board (never a greedy guess that can loop).
+ // 3x3: A* (optimal). 4x4: weighted A* (Manhattan + linear conflict),
+ // still a valid complete path. The whole path is cached; following
+ // hints walks it to solved. Deviating clears the cache and re-solves.
+ long encodeTiles(int[] tiles){long code=0;
+  for(int i=tiles.length-1;i>=0;i--)code=(code<<4)|(tiles[i]&15);return code;}
+ int puzzleHeuristic(int[] t,int n){int h=0;
+  for(int i=0;i<t.length;i++){int v=t[i];if(v==0)continue;
+   h+=Math.abs(i%n-(v-1)%n)+Math.abs(i/n-(v-1)/n);}
+  for(int r=0;r<n;r++)for(int a=0;a<n;a++){int va=t[r*n+a];
+   if(va==0||(va-1)/n!=r)continue;
+   for(int b=a+1;b<n;b++){int vb=t[r*n+b];
+    if(vb!=0&&(vb-1)/n==r&&(va-1)%n>(vb-1)%n)h+=2;}}
+  for(int c=0;c<n;c++)for(int a=0;a<n;a++){int va=t[a*n+c];
+   if(va==0||(va-1)%n!=c)continue;
+   for(int b=a+1;b<n;b++){int vb=t[b*n+c];
+    if(vb!=0&&(vb-1)%n==c&&(va-1)/n>(vb-1)/n)h+=2;}}
+  return h;}
+ boolean solvePuzzlePath(){
+  int n=pSize,cells=n*n;
+  long startCode=encodeTiles(pTiles);
+  if(!pSolStates.isEmpty()&&pSolStates.get(0)==startCode)return true;
+  pSolStates.clear();pSolTiles.clear();
+  int[] goalTiles=new int[cells];for(int i=0;i<cells;i++)goalTiles[i]=(i+1)%cells;
+  long goal=encodeTiles(goalTiles);
+  if(startCode==goal)return false;
+  double weight=n==3?1.0:2.0;
+  for(int attempt=0;attempt<2;attempt++){
+   java.util.PriorityQueue<long[]> open=new java.util.PriorityQueue<>(
+    (a,b)->a[0]!=b[0]?Long.compare(a[0],b[0]):Long.compare(a[1],b[1]));
+   Map<Long,Long> came=new HashMap<>();Map<Long,Integer> moveTile=new HashMap<>();
+   Map<Long,Integer> gScore=new HashMap<>();
+   int h0=puzzleHeuristic(pTiles,n);
+   open.add(new long[]{(long)(weight*h0*10),h0,0,startCode});
+   gScore.put(startCode,0);came.put(startCode,-1L);
+   int expansions=0;boolean found=false;
+   int[] t=new int[cells];
+   while(!open.isEmpty()){
+    long[] cur=open.poll();long code=cur[3];int g=(int)cur[2];
+    if(g>gScore.getOrDefault(code,Integer.MAX_VALUE))continue;
+    if(code==goal){found=true;break;}
+    if(++expansions>900000)break;
+    int blank=-1;
+    for(int i=0;i<cells;i++){t[i]=(int)((code>>(4*i))&15);if(t[i]==0)blank=i;}
+    int bx=blank%n,by=blank/n;
+    int[][] dirs={{1,0},{-1,0},{0,1},{0,-1}};
+    for(int[] d:dirs){int x=bx+d[0],y=by+d[1];
+     if(x<0||y<0||x>=n||y>=n)continue;
+     int idx=y*n+x;int tmp=t[blank];t[blank]=t[idx];t[idx]=tmp;
+     long ncode=encodeTiles(t);int ng=g+1;
+     if(ng<gScore.getOrDefault(ncode,Integer.MAX_VALUE)){
+      gScore.put(ncode,ng);came.put(ncode,code);moveTile.put(ncode,idx);
+      int hh=puzzleHeuristic(t,n);
+      open.add(new long[]{(long)((ng+weight*hh)*10),hh,ng,ncode});}
+     tmp=t[blank];t[blank]=t[idx];t[idx]=tmp;}}
+   if(found){
+    java.util.List<Long> states=new ArrayList<>();
+    java.util.List<Integer> tiles=new ArrayList<>();
+    long code=goal;
+    while(code!=startCode){long parent=came.get(code);
+     states.add(parent);tiles.add(moveTile.get(code));code=parent;}
+    Collections.reverse(states);Collections.reverse(tiles);
+    pSolStates=states;pSolTiles=tiles;return true;}
+   weight=4.0; // retry greedier; still a valid complete path
+  }
+  return false;}
  void usePuzzleHint(){if(pWon||pPaused||pAnimating)return;
-  int blank=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)blank=i;
-  int bx=blank%pSize,by=blank/pSize,bestIdx=-1,bestGain=-999;
-  int[][] dirs={{1,0},{-1,0},{0,1},{0,-1}};
-  for(int[] d:dirs){int x=bx+d[0],y=by+d[1];if(x<0||y<0||x>=pSize||y>=pSize)continue;
-   int idx=y*pSize+x,val=pTiles[idx];int tx=(val-1)%pSize,ty=(val-1)/pSize;
-   int before=Math.abs(x-tx)+Math.abs(y-ty),after=Math.abs(bx-tx)+Math.abs(by-ty);
-   int gain=before-after+(after==0?5:0);
-   if(gain>bestGain){bestGain=gain;bestIdx=idx;}}
-  if(bestIdx<0){shakeView(puzzleGrid);return;}
+  if(!solvePuzzlePath()||pSolTiles.isEmpty()){shakeView(puzzleGrid);return;}
   if(!tryConsumeHint("puzzle","Puzzle-এ Premium Unlimited ∞ Hint (Free-তে দিনে ৩টি)","Premium unlimited Puzzle hints (free: 3/day)"))return;
-  // Clue shown visually only — no toast, no dialog, no auto-move.
-  pHintIdx=bestIdx;pHintDest=blank;feedbackEvent("hint",true);renderPuzzle();refreshHintButtons();}
+  showPuzzleHintClue();
+  feedbackEvent("hint",true);refreshHintButtons();}
+ /** Sets the clue to the next move of the cached solution path. */
+ void showPuzzleHintClue(){
+  if(pSolTiles.isEmpty()||pSolStates.isEmpty()
+   ||pSolStates.get(0)!=encodeTiles(pTiles)){
+   if(!solvePuzzlePath()){pHintIdx=-1;pHintDest=-1;renderPuzzle();return;}}
+  pHintIdx=pSolTiles.get(0);
+  pHintDest=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)pHintDest=i;
+  renderPuzzle();}
  String puzzleBestText(){int bt=sp().getInt("best_puzzle_time"+pSize,0),bm=sp().getInt("best_puzzle_moves"+pSize,0);
   return bt>0?t("সেরা (","Best (")+num(pSize)+"×"+num(pSize)+"): "+num(bt)+t(" সেকেন্ড, "," sec, ")+num(bm)+t(" Move"," moves")
    :t("এই Size-এ এখনো জেতা হয়নি — শুভকামনা!","Not won at this size yet — good luck!");}
@@ -2190,7 +2373,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void startPuzzle(){pStarted=true;pSize=puzzleLevelSize(pLevel);
   sp().edit().putInt("puzzle_level",pLevel).apply();
   int n=pSize*pSize;pTiles=new int[n];for(int i=0;i<n;i++)pTiles[i]=(i+1)%n;
-  pMoves=0;pSecs=0;pWon=false;pRecorded=false;pPaused=false;pHintIdx=-1;pHintDest=-1;pAnimating=false;pPartialBase=0;
+  pMoves=0;pSecs=0;pWon=false;pRecorded=false;pPaused=false;pHintIdx=-1;pHintDest=-1;pAnimating=false;pPartialBase=0;pSolStates.clear();pSolTiles.clear();
   Random r=new Random();int blank=n-1,prev=-1;
   int shuffles=puzzleLevelShuffles(pLevel);
   for(int s=0;s<shuffles;s++){List<Integer> opts=new ArrayList<>();
@@ -2221,21 +2404,36 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(hintDest&&pHintIdx>=0){
      // Destination clue: glowing slot + arrow showing move direction.
      int hx=pHintIdx%pSize,hy=pHintIdx/pSize,dx=idx%pSize-hx,dy=idx/pSize-hy;
-     b.setText(dx>0?"➡️":dx<0?"⬅️":dy>0?"⬇️":"⬆️");
-     setTextDp(b,pSize==3?30:24);
-     b.setBackground(grad3(0xFFFFF3C4,0xFFFFD700,0xFFB8860B,18,3,0xFFFFFFFF));
+     // Destination is NOT yellow like the tile: dark slot, thick dashed
+     // gold outline, big target — "tile goes HERE" at a glance.
+     b.setText("◎");b.setTextColor(0xFFFFD700);
+     setTextDp(b,pSize==3?44:34);
+     GradientDrawable destBg=grad3(0xFF2A1E05,0xFF170B33,0xFF0B0521,18,0,0);
+     destBg.setStroke(dp(4),0xFFFFD700,dp(10),dp(6));
+     b.setBackground(destBg);
      b.setContentDescription(t("Hint: এই ফাঁকা জায়গায় টাইল সরান","Hint: move the tile into this slot"));
      if(animOn()){android.animation.ObjectAnimator pa=
-       android.animation.ObjectAnimator.ofFloat(b,"alpha",1f,0.55f,1f);
-      pa.setDuration(520);pa.setRepeatCount(5);pa.start();}
+       android.animation.ObjectAnimator.ofFloat(b,"alpha",1f,0.45f,1f);
+      pa.setDuration(480);pa.setRepeatCount(9);pa.start();
+      android.animation.ObjectAnimator psx=
+       android.animation.ObjectAnimator.ofFloat(b,"scaleX",1f,1.06f,1f);
+      psx.setDuration(480);psx.setRepeatCount(9);psx.start();
+      android.animation.ObjectAnimator psy=
+       android.animation.ObjectAnimator.ofFloat(b,"scaleY",1f,1.06f,1f);
+      psy.setDuration(480);psy.setRepeatCount(9);psy.start();}
     }else{b.setText("");
      b.setBackground(grad3(0xFF170B33,0xFF0B0521,0xFF050210,18,1,0xFF5B348F));
      b.setContentDescription(t("ফাঁকা জায়গা","Empty slot"));}
     b.setEnabled(false);}
-   else{boolean correct=val==idx+1;b.setText(pPaused?"?":num(val));
+   else{boolean correct=val==idx+1;
+    if(hinted&&!pPaused&&pHintDest>=0){
+     int dx2=pHintDest%pSize-idx%pSize,dy2=pHintDest/pSize-idx/pSize;
+     b.setText(num(val)+"\n"+(dx2>0?"➡":dx2<0?"⬅":dy2>0?"⬇":"⬆"));
+     setTextDp(b,pSize==3?30:24);b.setLineSpacing(0,0.82f);}
+    else b.setText(pPaused?"?":num(val));
     b.setTextColor(hinted?0xFF1A1405:0xFFFFFFFF);
     b.setShadowLayer(dp(2),0,dp(1),0x88000000);
-    Drawable tile=hinted?grad3(0xFFFFF3C4,0xFFFFD700,0xFFD97706,16,3,0xFFFFFFFF)
+    Drawable tile=hinted?grad3(0xFFFFF3C4,0xFFFFD700,0xFFD97706,16,5,0xFFFFFFFF)
      :correct?grad3(0xFF6EE7B7,0xFF10B981,0xFF047857,16,2,0xFFA7F3D0)
      :grad3(0xFF8B5CF6,0xFF6D28D9,0xFF3B1470,16,2,0xFFC084FC);
     b.setBackground(ripple(tile,0x66FFFFFF));
@@ -2244,22 +2442,41 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      :t("টাইল ","Tile ")+num(val));
     b.setOnClickListener(v->tapPuzzle(idx));
     if(hinted&&animOn()){android.animation.ObjectAnimator sx=
-      android.animation.ObjectAnimator.ofFloat(b,"scaleX",1f,1.09f,1f);
-     sx.setDuration(520);sx.setRepeatCount(5);sx.start();
+      android.animation.ObjectAnimator.ofFloat(b,"scaleX",1f,1.10f,1f);
+     sx.setDuration(480);sx.setRepeatCount(9);sx.start();
      android.animation.ObjectAnimator sy=
-      android.animation.ObjectAnimator.ofFloat(b,"scaleY",1f,1.09f,1f);
-     sy.setDuration(520);sy.setRepeatCount(5);sy.start();}}
+      android.animation.ObjectAnimator.ofFloat(b,"scaleY",1f,1.10f,1f);
+     sy.setDuration(480);sy.setRepeatCount(9);sy.start();
+     // Nudge the tile toward its destination again and again: the
+     // direction to move is obvious without reading anything.
+     if(pHintDest>=0){int ndx=pHintDest%pSize-idx%pSize,ndy=pHintDest/pSize-idx/pSize;
+      android.animation.ObjectAnimator nudge=android.animation.ObjectAnimator.ofFloat(
+       b,ndx!=0?"translationX":"translationY",0f,(ndx!=0?ndx:ndy)*dp(16),0f);
+      nudge.setDuration(480);nudge.setRepeatCount(9);nudge.start();}}}
    pBtns[i]=b;puzzleGrid.addView(b);}
   LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);gp.gravity=Gravity.CENTER_HORIZONTAL;puzzleGrid.setLayoutParams(gp);}
  void tapPuzzle(int idx){if(pWon||pPaused||pAnimating)return;int blank=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)blank=i;
   int bx=blank%pSize,by=blank/pSize,x=idx%pSize,y=idx/pSize;
   if(Math.abs(bx-x)+Math.abs(by-y)!=1){vibrate(40);shakeView(idx<pBtns.length?pBtns[idx]:null);return;}
   final int fBlank=blank;
-  Runnable applyMove=()->{pAnimating=false;
+  final boolean[] applied={false};
+  final boolean wasHint=pHintIdx>=0;
+  final long beforeCode=encodeTiles(pTiles);
+  Runnable applyMove=()->{if(applied[0])return;applied[0]=true;pAnimating=false;
+   if(pTiles[idx]==0||pTiles[fBlank]!=0)return; // stale tap: never count
    pTiles[fBlank]=pTiles[idx];pTiles[idx]=0;pMoves++;pHintIdx=-1;pHintDest=-1;
+   // Walk the cached solution if this was its next move; any other
+   // move clears it so the next hint re-solves from the new board.
+   if(!pSolStates.isEmpty()&&pSolStates.get(0)==beforeCode
+     &&!pSolTiles.isEmpty()&&pSolTiles.get(0)==idx){
+    pSolStates.remove(0);pSolTiles.remove(0);}
+   else{pSolStates.clear();pSolTiles.clear();}
    playGameSound("slide");vibrate(12);renderPuzzle();updatePuzzleInfo();
    if(fBlank<pBtns.length)popPulse(pBtns[fBlank],1.07f);
-   checkPuzzleWin();};
+   checkPuzzleWin();
+   // Premium unlimited: clue refreshes itself to the next correct
+   // move after every move — never stuck on the old tile/arrow.
+   if(wasHint&&!pWon&&hintUnlimited("puzzle"))showPuzzleHintClue();};
   Button tileBtn=idx<pBtns.length?pBtns[idx]:null;
   if(animOn()&&tileBtn!=null){pAnimating=true;
    float step=tileBtn.getWidth()+dp(6);
@@ -2407,14 +2624,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       :winCell?new int[]{0xFF065F46,0xFF047857,0xFF022C22}
       :new int[]{0xFF123A5E,0xFF0B2A4A,0xFF06182E},null,Shader.TileMode.CLAMP));
     cv.drawRoundRect(x+in,y+in,x+cell-in,y+cell-in,dp(16),dp(16),p);p.setShader(null);
-    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(hinted||winCell?3:1.5f));
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(hinted?6:winCell?3:1.5f));
     p.setColor(hinted?0xFFFFFFFF:winCell?0xFF6EE7B7:0x6638BDF8);
     cv.drawRoundRect(x+in,y+in,x+cell-in,y+cell-in,dp(16),dp(16),p);
     p.setStyle(Paint.Style.FILL);
-    if(hinted){p.setColor(0xFF1A1405);p.setTextAlign(Paint.Align.CENTER);
-     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(26));
-     cv.drawText("💡",x+cell/2f,y+cell/2f+dp(9),p);
-     if(animOn())postInvalidateDelayed(90);}
+    if(hinted){float hcx=x+cell/2f,hcy=y+cell/2f;
+     float hp=animOn()?1f+0.16f*(float)Math.sin(now/130.0):1f;
+     // expanding target rings + ghost of the mark to place here
+     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+     p.setStrokeWidth(dp(5));p.setColor(0xFFFFFFFF);
+     cv.drawCircle(hcx,hcy,cell*0.40f*hp,p);
+     p.setStrokeWidth(dp(3));p.setColor(0xFFB8860B);
+     cv.drawCircle(hcx,hcy,cell*0.40f*hp,p);
+     float gr=cell*0.24f*hp;p.setStrokeWidth(dp(10));p.setColor(0xFF1A1405);
+     if(tttTurn==1){cv.drawLine(hcx-gr,hcy-gr,hcx+gr,hcy+gr,p);
+      cv.drawLine(hcx+gr,hcy-gr,hcx-gr,hcy+gr,p);}
+     else cv.drawCircle(hcx,hcy,gr,p);
+     p.setStyle(Paint.Style.FILL);
+     if(animOn())postInvalidateDelayed(70);}
     float cx=x+cell/2f,cy=y+cell/2f;
     float scale=1f;
     if(animOn()&&tttAnim[i]>0){float age=(now-tttAnim[i])/260f;
@@ -2477,12 +2704,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      ()->{tttRound++;startTttRound(false);showTicTacToeKeep();},
      t("▶ পরের Round","▶ Next Round"));
    else{feedbackEvent(w==0?"hint":"wrong",w==0);
-    showSilent(new AlertDialog.Builder(this,dlgTheme())
-     .setTitle(w==0?t("🤝 ড্র!","🤝 Draw!"):t("Computer জিতেছে","Computer wins"))
-     .setMessage(msg)
-     .setPositiveButton(t("▶ পরের Round","▶ Next Round"),
-      (d,ww)->{tttRound++;startTttRound(false);showTicTacToeKeep();})
-     .setNegativeButton(t("হোম","Home"),(d,ww)->showHome()).setCancelable(false));}}
+    premiumDialog(w==0?t("🤝 ড্র!","🤝 Draw!"):t("🤖 Computer জিতেছে","🤖 Computer wins"),msg,
+     new String[]{t("▶ পরের Round","▶ Next Round"),t("🏠 হোম","🏠 Home")},
+     new int[]{0,1},
+     new Runnable[]{()->{tttRound++;startTttRound(false);showTicTacToeKeep();},
+      ()->showHome()},false);}}
   return true;}
  /** Visual hint: best move glows in the board; player taps it themselves.
      Free ৩/দিন, Premium unlimited for the whole game, every press. */
@@ -2491,7 +2717,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(best.isEmpty()){shakeView(tttBoard);return;}
   if(!tryConsumeHint("tictactoe","Tic Tac Toe-তে Premium Unlimited ∞ Hint (Free-তে দিনে ৩টি)",
      "Premium unlimited Tic Tac Toe hints (free: 3/day)"))return;
-  tttHint=best.get(0);tttHintUntil=System.currentTimeMillis()+4000;
+  tttHint=best.get(0);tttHintUntil=System.currentTimeMillis()+20000;
   feedbackEvent("hint",true);refreshHintButtons();
   if(tttBoard!=null)tttBoard.invalidate();}
  // ---------- Quiz ----------
@@ -2625,12 +2851,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Button pauseBtn=btn(t("⏸ Pause","⏸ Pause"),false);compactBtn(pauseBtn,36,12.5f);
   pauseBtn.setOnClickListener(v->{if(qAnswered||qPaused)return;qPaused=true;
    qPauseLeftMs=Math.max(0,qDeadlineMs-System.currentTimeMillis());handler.removeCallbacks(quizTick);
-   showSilent(new AlertDialog.Builder(this,dlgTheme()).setTitle(t("⏸ Quiz থামানো আছে","⏸ Quiz paused"))
-    .setMessage(t("প্রশ্ন লুকানো আছে। তৈরি হলে চালিয়ে যান — বাকি সময় থেকেই শুরু হবে।","The question is hidden. Resume when ready — the clock continues where it stopped."))
-    .setPositiveButton(t("▶ চালিয়ে যান","▶ Resume"),(d,w)->{qPaused=false;
+   premiumDialog(t("⏸ Quiz থামানো আছে","⏸ Quiz paused"),
+    t("প্রশ্ন লুকানো আছে। তৈরি হলে চালিয়ে যান — বাকি সময় থেকেই শুরু হবে।","The question is hidden. Resume when ready — the clock continues where it stopped."),
+    new String[]{t("▶ চালিয়ে যান","▶ Resume")},new int[]{0},
+    new Runnable[]{()->{qPaused=false;
      qDeadlineMs=System.currentTimeMillis()+qPauseLeftMs;
-     handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);})
-    .setCancelable(false));});
+     handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);}},false);});
   timerRow.addView(pauseBtn);
   quizBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);quizBar.setMax(quizHardActive()?10:20);quizBar.setProgress(qTime);quizBar.setScaleY(2.2f);
   quizBar.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);
@@ -2713,10 +2939,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")"
    +(qCorrect*5>=qRound.size()*4?t("\n🌟 অসাধারণ!"," \n🌟 Excellent!"):qCorrect*2>=qRound.size()?t("\n👍 ভালো করেছেন!","\n👍 Well done!"):t("\n💪 আবার চেষ্টা করুন, পারবেন!","\n💪 Try again, you can do it!"));
   if(celebrateWin)celebrate(t("🧠 Quiz শেষ!","🧠 Quiz Finished!"),msg,()->startQuiz());
-  else showSilent(new AlertDialog.Builder(this,dlgTheme()).setTitle(t("🧠 Quiz শেষ!","🧠 Quiz Finished!")).setMessage(msg)
-   .setPositiveButton(t("আবার খেলুন","Play Again"),(d,w)->startQuiz())
-   .setNeutralButton("Category",(d,w)->showQuizStart())
-   .setNegativeButton(t("হোম","Home"),(d,w)->showHome()).setCancelable(false));}
+  else premiumDialog(t("🧠 Quiz শেষ!","🧠 Quiz Finished!"),msg,
+   new String[]{t("↻ আবার খেলুন","↻ Play Again"),"Category",t("🏠 হোম","🏠 Home")},
+   new int[]{0,1,2},
+   new Runnable[]{()->startQuiz(),()->showQuizStart(),()->showHome()},false);}
  // ---------- Fruit Catch ----------
  String fruitInfoText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(fScore)
   +"  •  "+t("সেরা: ","Best: ")+num(Math.max(fScore,sp().getInt("best_fruit",0)))
@@ -2779,13 +3005,44 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      cv.drawText(it.emoji,it.x*W,it.y*H,p);}
     if(fHintX>=0&&now<fHintUntil){
      float hx=fHintX*W;
-     p.setColor(0x33FFD700);cv.drawRect(hx-dp(26),0,hx+dp(26),H*0.97f,p);
-     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
-     float rp=animOn()?1f+0.15f*(float)Math.sin(now/140.0):1f;
-     cv.drawOval(hx-dp(44*rp),H*0.94f-dp(16*rp),hx+dp(44*rp),H*0.94f+dp(10*rp),p);
+     p.setColor(0x55FFD700);cv.drawRect(hx-dp(30),0,hx+dp(30),H*0.97f,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+     p.setStrokeWidth(dp(4));p.setColor(0xFFFFFFFF);
+     cv.drawLine(hx-dp(30),0,hx-dp(30),H*0.97f,p);
+     cv.drawLine(hx+dp(30),0,hx+dp(30),H*0.97f,p);
+     p.setStrokeWidth(dp(2.5f));p.setColor(0xFFFFD700);
+     cv.drawLine(hx-dp(30),0,hx-dp(30),H*0.97f,p);
+     cv.drawLine(hx+dp(30),0,hx+dp(30),H*0.97f,p);
+     // big chevrons flowing down the beam toward the basket zone
+     float flow=animOn()?((now/6)%120)/120f:0.5f;
+     p.setStrokeWidth(dp(7));p.setColor(0xFFFFFFFF);
+     for(int ci=0;ci<3;ci++){float cy2=H*(0.12f+0.26f*ci+0.20f*flow);
+      cv.drawLine(hx-dp(20),cy2,hx,cy2+dp(18),p);
+      cv.drawLine(hx+dp(20),cy2,hx,cy2+dp(18),p);}
+     p.setStrokeWidth(dp(4));p.setColor(0xFFFFD700);
+     for(int ci=0;ci<3;ci++){float cy2=H*(0.12f+0.26f*ci+0.20f*flow);
+      cv.drawLine(hx-dp(20),cy2,hx,cy2+dp(18),p);
+      cv.drawLine(hx+dp(20),cy2,hx,cy2+dp(18),p);}
+     // target zone + ghost basket exactly where to stand
+     float rp=animOn()?1f+0.15f*(float)Math.sin(now/130.0):1f;
+     p.setStrokeWidth(dp(5));p.setColor(0xFFFFFFFF);
+     cv.drawOval(hx-dp(48*rp),H*0.94f-dp(38*rp),hx+dp(48*rp),H*0.94f+dp(12*rp),p);
+     p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
+     cv.drawOval(hx-dp(48*rp),H*0.94f-dp(38*rp),hx+dp(48*rp),H*0.94f+dp(12*rp),p);
      p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-     p.setTextSize(dp(26));cv.drawText("⬇️",hx,H*0.86f,p);
-     postInvalidateDelayed(80);}
+     p.setAlpha(190);p.setTextSize(dp(58));cv.drawText("🧺",hx,H*0.94f,p);p.setAlpha(255);
+     // horizontal arrow from current basket to the target zone
+     float curX=basketX*W;
+     if(Math.abs(hx-curX)>dp(56)){int dir=hx>curX?1:-1;
+      float ay2=H*0.80f,bob2=animOn()?dp(8)*(float)Math.sin(now/130.0):0;
+      float x1=curX+dir*dp(34),x2=hx-dir*dp(34)+dir*bob2;
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(11));p.setColor(0xFFFFFFFF);
+      cv.drawLine(x1,ay2,x2,ay2,p);
+      p.setStrokeWidth(dp(7));p.setColor(0xFFFFD700);cv.drawLine(x1,ay2,x2,ay2,p);
+      Path ah2=new Path();ah2.moveTo(x2+dir*dp(26),ay2);
+      ah2.lineTo(x2,ay2-dp(18));ah2.lineTo(x2,ay2+dp(18));ah2.close();
+      p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFD700);cv.drawPath(ah2,p);}
+     postInvalidateDelayed(60);}
     else if(fHintX>=0&&now>=fHintUntil)fHintX=-1;
     float bx=basketX*W,by=H*0.94f;
     p.setColor(0x66000000);cv.drawOval(bx-dp(46),by-dp(8),bx+dp(46),by+dp(11),p);
@@ -2899,7 +3156,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(best==null){shakeView(fruitStartBtn);return;}
   if(!tryConsumeHint("fruit","Fruit Catch-এ Premium Unlimited ∞ Hint (Free-তে দিনে ৩টি)",
      "Premium unlimited Fruit Catch hints (free: 3/day)"))return;
-  fHintX=best.x;fHintUntil=System.currentTimeMillis()+3000;
+  fHintX=best.x;fHintUntil=System.currentTimeMillis()+5000;
   feedbackEvent("hint",true);refreshHintButtons();
   if(fruitBoard!=null)fruitBoard.invalidate();}
  void startFruit(){fruitItems.clear();fScore=0;fLives=3;fCombo=0;fBestCombo=0;fCaught=0;fMissed=0;
@@ -2960,9 +3217,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(fruitBoard!=null)fruitBoard.invalidate();
   if(fScore>=150||fScore>=sp().getInt("best_fruit",0)&&fScore>0)
    celebrate(t("🍎 Fruit Catch শেষ!","🍎 Fruit Catch Finished!"),msg,()->startFruit());
-  else showSilent(new AlertDialog.Builder(this,dlgTheme()).setTitle(t("🍎 Fruit Catch শেষ!","🍎 Fruit Catch Finished!")).setMessage(msg)
-   .setPositiveButton(t("আবার খেলুন","Play Again"),(d,w)->startFruit())
-   .setNegativeButton(t("হোম","Home"),(d,w)->showHome()).setCancelable(false));}
+  else premiumDialog(t("🍎 Fruit Catch শেষ!","🍎 Fruit Catch Finished!"),msg,
+   new String[]{t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
+   new int[]{0,1},new Runnable[]{()->startFruit(),()->showHome()},false);}
  // ---------- Gold Member ----------
  Map<String,LinearLayout> goldDurationRows=new LinkedHashMap<>();View goldStepAnchor=null;
  String goldDurationKey(){String k=sp().getString("gold_duration","lifetime");
@@ -3599,7 +3856,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    &&System.currentTimeMillis()<sp().getLong("update_snooze_until",0))return;
   updatePopupShown=true;showUpdatePopup(pending);}
  void showUpdatePopup(String version){
-  LinearLayout box=col();box.setPadding(dp(20),dp(18),dp(20),dp(18));box.setBackground(bg(CARD,22,2,ACCENT));
+  palette();
+  LinearLayout box=col();box.setPadding(dp(20),dp(18),dp(20),dp(18));box.setBackground(premiumCardBg());box.setElevation(dp(18));
   box.addView(tv("⬆️ My Gaming App v"+version,18,TEXT,true));
   box.addView(tv("What Is New In This Version",16,ACCENT,true));addGap(box,8);
   List<String> items=UpdateChecker.changelogItems(this);
@@ -3624,12 +3882,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   registerDialog(d);d.show();if(d.getWindow()!=null)silenceClickSounds(d.getWindow().getDecorView());}
  void downloadUpdate(){
   ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);
-  LinearLayout box=col();box.setPadding(dp(20),dp(16),dp(20),dp(16));
+  LinearLayout box=col();
   TextView status=tv(t("Download হচ্ছে… ০%","Downloading… 0%"),15,TEXT);box.addView(status);addGap(box,10);box.addView(pb);
-  AlertDialog d=new AlertDialog.Builder(this,dlgTheme()).setTitle(t("⬆️ Update Download","⬆️ Downloading Update"))
-   .setView(box).setCancelable(false)
-   .setNegativeButton(t("বাতিল (Cancel)","Cancel"),(dlg,w)->UpdateChecker.cancelDownload()).create();
-  registerDialog(d);d.show();if(d.getWindow()!=null)silenceClickSounds(d.getWindow().getDecorView());
+  Dialog d=premiumDialog(t("⬆️ Update Download","⬆️ Downloading Update"),null,box,
+   new String[]{t("✕ বাতিল (Cancel)","✕ Cancel")},new int[]{2},
+   new Runnable[]{()->UpdateChecker.cancelDownload()},false);
   UpdateChecker.download(this,new UpdateChecker.DownloadCb(){
    public void onProgress(int pct){runOnUiThread(()->{pb.setProgress(pct);status.setText(t("Download হচ্ছে… ","Downloading… ")+num(pct)+"%");});}
    public void onDone(File apk,String error){runOnUiThread(()->{try{d.dismiss();}catch(Exception ignored){}
