@@ -200,3 +200,33 @@ music("music_calm.wav",[[262,330,392],[220,262,330],[175,220,262],[196,247,294]]
 music("music_arcade.wav",[[523,659,784],[587,740,880],[440,554,659],[494,622,740]],132,.78)
 music("music_focus.wav",[[220,262,330],[196,247,294],[175,220,262],[165,208,247]],92,.95)
 print("TOTAL",sum(p.stat().st_size for p in IMG.glob('*'))+sum(p.stat().st_size for p in SND.glob('*')))
+
+
+def engine_loop():
+    """Seamless steady engine loop (v4.9): every partial completes a
+    whole number of cycles in the file, so SoundPool looping has no
+    click or pulse; pitch/volume are driven by speed at runtime."""
+    sr = 44100
+    dur = 1.6
+    n = int(sr * dur)
+    frames = []
+    for i in range(n):
+        t = i / sr
+        f = 75.0
+        v = (0.52 * math.sin(2 * math.pi * f * t)
+             + 0.30 * math.sin(2 * math.pi * 2 * f * t + 0.4)
+             + 0.18 * math.sin(2 * math.pi * 3 * f * t + 1.1)
+             + 0.10 * math.sin(2 * math.pi * 4.5 * f * t + 2.0)
+             + 0.06 * math.sin(2 * math.pi * 6 * f * t + 0.7))
+        ph = (t * 25) % 1.0
+        v += 0.22 * math.exp(-ph * 9) * math.sin(2 * math.pi * 150 * t)
+        v *= 0.72
+        frames.append(struct.pack(
+            '<hh',
+            int(max(-1, min(1, v)) * 30000),
+            int(max(-1, min(1, v * 0.96)) * 30000)))
+    with wave.open(str(SND / 'engine_loop.wav'), 'wb') as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes(b''.join(frames))
+
+engine_loop()

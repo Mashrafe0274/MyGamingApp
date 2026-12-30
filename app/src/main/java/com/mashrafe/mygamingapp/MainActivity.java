@@ -54,6 +54,8 @@ public class MainActivity extends Activity{
  // v4.5 ambient life: the snake hisses now and then, and a living
  // frog/mouse prey calls occasionally (eggs stay silent).
  long sNextHissAtMs=0,sNextPreyCallAtMs=0;Random sSoundRandom=new Random();
+ long sNextTickAtMs=0,sLastEatAtMs=0,sCrashAtMs=0;int sLastGrowSeg=0;String sOverReason="";Point sCrashCell=null;
+ final Paint snakePaint=new Paint(Paint.ANTI_ALIAS_FLAG);final Path snakePath=new Path();
  int sDir=1,sNextDir=1,sScore=0,sSpeed=1;Deque<Integer> sDirQueue=new ArrayDeque<>();Button snakeStartBtn;boolean sRunning=false,sPaused=false,sOver=false,sRecorded=false;int sPartialBase=0,qPartialBase=0,rPartialBase=0,pPartialBase=0;
  TextView snakeScoreTv;Button snakePauseBtn;View snakeBoard,snakePad;
  // Premium FX particles (eat bursts / catch sparkles / floating points).
@@ -63,7 +65,10 @@ public class MainActivity extends Activity{
  List<Fx> snakeFx=new ArrayList<>(),racingFx=new ArrayList<>();
  
  static final int[] SNAKE_MS={300,200,130,80}; // v3.1 difficulty: Easy truly slow, Extreme fastest
- Runnable snakeTick=new Runnable(){public void run(){if(!sRunning||sPaused||sOver)return;stepSnake();if(sRunning&&!sPaused&&!sOver)handler.postDelayed(this,SNAKE_MS[sSpeed]);}};
+ Runnable snakeTick=new Runnable(){public void run(){if(!sRunning||sPaused||sOver)return;stepSnake();
+  if(sRunning&&!sPaused&&!sOver){long now=System.currentTimeMillis();
+   if(sNextTickAtMs<=now)sNextTickAtMs=now+SNAKE_MS[sSpeed];
+   handler.postDelayed(this,Math.max(1,sNextTickAtMs-now));}}};
  // puzzle
  int pSize=3,pMoves=0,pSecs=0,pHintIdx=-1,pHintDest=-1;
  java.util.List<Long> pSolStates=new ArrayList<>();java.util.List<Integer> pSolTiles=new ArrayList<>();boolean pPaused=false,pAnimating=false,pAwaitStart=true;
@@ -97,12 +102,12 @@ public class MainActivity extends Activity{
  float raceCarHpx(){return raceCarWpx()*2.05f;}
  float vehScaleW(TrafficCar v){return v.coin?0:v.type==1?1.02f:v.type==2?0.62f:v.variant==2?1.02f:0.96f;}
  float vehScaleH(TrafficCar v){return v.coin?0:v.type==1?1.40f:v.type==2?0.92f:v.variant==1?0.90f:v.variant==2?1.04f:0.96f;}
- float vehHalfW(TrafficCar v){float W=rBoardW>0?rBoardW:dp(360);
-  return v.coin?dp(11)/W:raceCarWpx()*vehScaleW(v)/2f/W;}
+ float vehHalfW(TrafficCar v){
+  // logical half-width matching the drawn rear-view body (v4.9)
+  return v.coin?0.030f:0.068f*vehScaleW(v)/0.96f;}
  float vehHalfH(TrafficCar v){float H=rBoardH>0?rBoardH:dp(520);
   return v.coin?dp(11)/H:raceCarHpx()*vehScaleH(v)/2f/H;}
- float playerHalfW(){float W=rBoardW>0?rBoardW:dp(360);
-  return raceCarWpx()/2f/W;}
+ float playerHalfW(){return 0.068f;} // matches drawn player body
  float playerHalfH(){float H=rBoardH>0?rBoardH:dp(520);
   return raceCarHpx()/2f/H;}
  float vehGap(TrafficCar a,TrafficCar b){return vehHalfH(a)+vehHalfH(b)+0.05f;}
@@ -126,7 +131,8 @@ public class MainActivity extends Activity{
  float carVelX=0,rSpeedFrac=0; // physics: lateral velocity + longitudinal speed fraction (inertia/braking)
  boolean rRunning=false,rPaused=false,rOver=false,rRecorded=false;
  int rControlMode=0; // 0 arrows, 1 steering wheel, 2 tilt sensor
- float wheelAngle=0,tiltSteer=0;boolean wheelTouching=false,rCamHigh=false;
+ float wheelAngle=0,tiltSteer=0,tiltBase=0,tiltFiltered=0;boolean wheelTouching=false,rCamHigh=false,tiltCalibrated=false;
+ final List<TrafficCar> raceSorted=new ArrayList<>();
  long rElapsedMs=0;View racingWheelView=null;
  SensorEventListener tiltListener=null;
  TextView racingInfoTv;Button racingStartBtn;View racingBoard;
@@ -440,7 +446,8 @@ public class MainActivity extends Activity{
    &&(event.equals("start")||event.equals("win")||event.equals("unlock")
     ||event.equals("correct"))){playEffectFile(customSoundFile());return;}
   if("classic".equals(style)&&playBundledSound(event))return;
-  synchronized(activeTracks){if(activeTracks.size()>=4)return;}
+  boolean ambientSound=event.equals("snakeHiss")||event.equals("frogCroak")||event.equals("mouseSqueak");
+  synchronized(activeTracks){if(activeTracks.size()>=(ambientSound?7:4))return;}
   final int volume=effectVolume();final String atScreen=screen;
   new Thread(()->{
    try{
@@ -462,7 +469,7 @@ public class MainActivity extends Activity{
     // Release only, well after playback ends; never stop() a track
     // from another thread while it may still be rendering.
     handler.postDelayed(()->{activeTracks.remove(track);
-     try{track.release();}catch(Throwable ignored){}},totalMs+700);
+     try{track.release();}catch(Throwable ignored){}},totalMs+140);
    }catch(Throwable ignored){}
   }).start();
  }
@@ -506,7 +513,12 @@ public class MainActivity extends Activity{
   }
   double pitch="chime".equals(style)?1.25:"arcade".equals(style)?0.85
    :"soft".equals(style)?0.92:"alert".equals(style)?1.08:1.0;
-  double gain=("soft".equals(style)?0.5:"alert".equals(style)?1.0:0.82)*(volume/100.0);
+  double gain=("soft".equals(style)?0.62:"alert".equals(style)?1.0:0.88)*(volume/100.0);
+  // Ambient animal sounds must be clearly audible over music on a
+  // phone speaker, not buried 6-12dB below the eat sound.
+  if(event.equals("snakeHiss"))gain*=1.85;
+  else if(event.equals("frogCroak"))gain*=1.75;
+  else if(event.equals("mouseSqueak"))gain*=2.15;
   short[] pcm=new short[rate*durMs/1000];
   Random noise=new Random(11);
   double phase=0,phase2=0,lp=0,lp2=0;
@@ -575,7 +587,7 @@ public class MainActivity extends Activity{
      double air=(white-lp)*0.82+(lp-lp2)*0.55;
      double swell=Math.pow(Math.sin(Math.PI*Math.min(1,u)),0.72);
      double flutter=0.86+0.14*Math.sin(2*Math.PI*13*t+Math.sin(2*Math.PI*2.2*t));
-     v=air*0.78*swell*flutter;break;}
+     v=air*1.18*swell*flutter;break;}
     case "frogCroak":{ // two low throat pulses with a resonant body
      double croak=0;
      for(int k=0;k<2;k++){
@@ -583,9 +595,11 @@ public class MainActivity extends Activity{
       if(lt>=0&&lt<0.30){
        double pulse=Math.pow(Math.sin(Math.PI*lt/0.30),1.35);
        double f=(118-24*(lt/0.30)+7*Math.sin(2*Math.PI*31*lt))*pitch;
-       croak+=pulse*(Math.sin(2*Math.PI*f*lt)*0.62
-        +Math.sin(2*Math.PI*f*2.02*lt)*0.30
-        +Math.sin(2*Math.PI*f*3.08*lt)*0.13)
+       croak+=pulse*(Math.sin(2*Math.PI*f*lt)*0.48
+        +Math.sin(2*Math.PI*f*2.02*lt)*0.34
+        +Math.sin(2*Math.PI*360*lt)*0.34
+        +Math.sin(2*Math.PI*540*lt)*0.20
+        +Math.sin(2*Math.PI*f*3.08*lt)*0.16)
         *(0.72+0.28*Math.sin(2*Math.PI*46*lt));}}
      lp+=0.08*(white-lp);
      v=croak+lp*0.10*Math.sin(Math.PI*u);break;}
@@ -597,9 +611,9 @@ public class MainActivity extends Activity{
        double uu=lt/0.13;
        double f=(2450+950*Math.sin(Math.PI*uu)-420*uu)*pitch;
        squeak+=Math.sin(2*Math.PI*f*lt)
-        *Math.pow(Math.sin(Math.PI*uu),1.25)*0.34
+        *Math.pow(Math.sin(Math.PI*uu),1.25)*0.72
         +Math.sin(2*Math.PI*f*1.5*lt)
-        *Math.pow(Math.sin(Math.PI*uu),2)*0.07;}}
+        *Math.pow(Math.sin(Math.PI*uu),2)*0.16;}}
      v=squeak;break;}
     case "gameover":case "lose":{ // descending sad tones
      double[] seq={392,330,262,196};int k=Math.min(3,(int)(u*4));
@@ -650,7 +664,7 @@ public class MainActivity extends Activity{
      }break;}
    }
    double fade=Math.min(1,Math.min(i,pcm.length-1-i)/110.0);
-   pcm[i]=(short)Math.max(-32767,Math.min(32767,v*gain*fade*25000));
+   double out=Math.tanh(v*gain)*fade;pcm[i]=(short)Math.max(-32767,Math.min(32767,out*30000));
   }
   return pcm;
  }
@@ -665,16 +679,18 @@ public class MainActivity extends Activity{
    ||effectVolume()==0){if(engineStreamId!=0)stopEngineSound();return;}
   long now=System.currentTimeMillis();
   try{
-   double spd=Math.min(1,Math.max(0,rSpeedFrac*RACE_MAX_KMH[raceMode()]/240.0));
-   float vol=(float)((0.45+0.55*spd)*(effectVolume()/100.0));
-   float rate=(float)(0.72+0.88*spd+(rThrottle>0?0.10:0));
+   double kmh=raceKmh();
+   double spd=Math.min(1,Math.max(0,kmh/240.0));
+   float vol=(float)((0.38+0.62*spd)*(effectVolume()/100.0));
+   // pitch follows actual road speed; throttle adds a small lift
+   float rate=(float)(0.58+1.05*spd+(rThrottle>0?0.07:rThrottle<0?-0.04:0));
    if(engineStreamId!=0){
-    if(now-engineLastAdjustMs>=240){engineLastAdjustMs=now;
+    if(now-engineLastAdjustMs>=90){engineLastAdjustMs=now;
      premiumPool.setVolume(engineStreamId,vol,vol);
      premiumPool.setRate(engineStreamId,Math.max(0.5f,Math.min(2f,rate)));}
     return;}
    if(now-engineLastTryMs<450)return;engineLastTryMs=now;
-   int id=premiumSoundId("engine_rev.wav");
+   int id=premiumSoundId("engine_loop.wav");
    if(id==0||!premiumLoaded.contains(id))return; // retry next frames
    engineStreamId=premiumPool.play(id,vol,vol,2,-1,
     Math.max(0.5f,Math.min(2f,rate)));
@@ -3106,13 +3122,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;}
    if(e.getAction()==MotionEvent.ACTION_MOVE){
     float dx=e.getX()-downX,dy=e.getY()-downY;
-    if(Math.max(Math.abs(dx),Math.abs(dy))>dp(14)){
+    if(Math.max(Math.abs(dx),Math.abs(dy))>dp(8)){
      if(Math.abs(dx)>Math.abs(dy))setDir(dx>0?1:3);else setDir(dy>0?2:0);
      downX=e.getX();downY=e.getY();}return true;}
    if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){
     if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;}
    return true;}
-  protected void onDraw(Canvas cv){super.onDraw(cv);float cell=(float)getWidth()/GRID;Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  protected void onDraw(Canvas cv){super.onDraw(cv);float cell=(float)getWidth()/GRID;Paint p=snakePaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);cv.drawColor(0xFF02140C);
    // Dark premium arena in EVERY mode: top rows, food and snake stay
    // clearly visible; no pale background can wash them out.
    p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),
@@ -3140,12 +3156,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setColor(sFoodSpecial?Color.argb((int)(220*(1-ring)),0xFF,0xD7,0x00)
      :Color.argb((int)(140*(1-ring)),0xFB,0x71,0x85));
     cv.drawCircle(fx,fy+bob,cell*(0.42f+0.42f*ring),p);p.setStyle(Paint.Style.FILL);}
+   // Food is drawn 1.45 cells wide with a bright halo so frog /
+   // mouse / egg are unmistakable at phone size (v4.9).
+   p.setColor(sFoodSpecial?0x66FFD700:0x44FEF9C3);
+   cv.drawCircle(fx,fy+bob,cell*0.82f,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.6f,cell*0.07f));
+   p.setColor(sFoodSpecial?0xFFFFD700:0xAAFEF9C3);
+   cv.drawCircle(fx,fy+bob,cell*0.82f,p);p.setStyle(Paint.Style.FILL);
    if(sFoodSpecial){
-    // golden glow behind the special egg
-    p.setShader(new RadialGradient(fx,fy+bob,cell*0.72f,
-     new int[]{0x99FFD700,0x33FFD700,0x00FFD700},null,Shader.TileMode.CLAMP));
-    cv.drawCircle(fx,fy+bob,cell*0.72f,p);p.setShader(null);
-    drawEgg(cv,p,fx,fy+bob,cell*1.18f,true,now);
+    p.setShader(new RadialGradient(fx,fy+bob,cell*0.95f,
+     new int[]{0xAAFFD700,0x44FFD700,0x00FFD700},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(fx,fy+bob,cell*0.95f,p);p.setShader(null);
+    drawEgg(cv,p,fx,fy+bob,cell*1.55f,true,now);
     // twinkling sparkles around it
     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
     for(int i=0;i<4;i++){double a=i*Math.PI/2+now/700.0;
@@ -3154,9 +3176,22 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.setColor(0xFFFFE082);p.setStrokeWidth(Math.max(1.4f,cell*0.05f));
      cv.drawLine(sxp-r,syp,sxp+r,syp,p);cv.drawLine(sxp,syp-r,sxp,syp+r,p);}
     p.setStyle(Paint.Style.FILL);
-   }else if(sFoodKind==0)drawFrog(cv,p,fx,fy+bob,cell,now);
-   else if(sFoodKind==1)drawMouse(cv,p,fx,fy+bob,cell,now);
-   else drawEgg(cv,p,fx,fy+bob,cell,false,now);
+   }else if(sFoodKind==0)drawFrog(cv,p,fx,fy+bob,cell*1.45f,now);
+   else if(sFoodKind==1)drawMouse(cv,p,fx,fy+bob,cell*1.45f,now);
+   else drawEgg(cv,p,fx,fy+bob,cell*1.45f,false,now);
+   // clear growth label above food
+   {String fl=sFoodSpecial?"⭐ +২":sFoodKind==0?"🐸 +১":sFoodKind==1?"🐭 +১":"🥚 +১";
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
+    p.setTextSize(Math.max(dp(11),cell*0.62f));
+    float fw=p.measureText(fl)+dp(12),fh=dp(20);
+    float lx=Math.max(fw/2+dp(3),Math.min(getWidth()-fw/2-dp(3),fx));
+    float ly=Math.max(fh/2+dp(3),fy-cell*1.05f+bob);
+    p.setColor(sFoodSpecial?0xFFFFD700:0xFF04120B);
+    cv.drawRoundRect(lx-fw/2,ly-fh/2,lx+fw/2,ly+fh/2,dp(10),dp(10),p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
+    p.setColor(0xFFFFD700);cv.drawRoundRect(lx-fw/2,ly-fh/2,lx+fw/2,ly+fh/2,dp(10),dp(10),p);
+    p.setStyle(Paint.Style.FILL);p.setColor(sFoodSpecial?0xFF1A1405:0xFFFFF8E7);
+    cv.drawText(fl,lx,ly+dp(4.5f),p);p.setTypeface(Typeface.DEFAULT);}
    // ---- realistic snake: smooth tapered body along interpolated spine,
    // scale arcs + dorsal stripe, oriented head, eyes, flicking forked tongue
    float sFrac=(!animOn()||sPaused||sOver||!sRunning||prevSnake.isEmpty())?1f
@@ -3183,13 +3218,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setStyle(Paint.Style.STROKE);
     for(int i=nSeg-1;i>0;i--){float t=(float)i/Math.max(1,nSeg-1);
      float wdt=cell*(0.88f-0.54f*t);
-     p.setShader(new LinearGradient(sx[i],sy[i]-wdt/2,sx[i],sy[i]+wdt/2,
-      new int[]{blend(0xFFFEF9C3,0xFFD9F99D,t*0.5f),
-       blend(0xFFA3E635,0xFF65A30D,t*0.6f),
-       blend(0xFF3F6212,0xFF1A2E05,t*0.5f)},
-      new float[]{0f,0.5f,1f},Shader.TileMode.CLAMP));
+     p.setColor(blend(0xFFBEF264,0xFF65A30D,t*0.75f));
      p.setStrokeWidth(wdt);
-     cv.drawLine(sx[i],sy[i],sx[i-1],sy[i-1],p);p.setShader(null);}
+     cv.drawLine(sx[i],sy[i],sx[i-1],sy[i-1],p);
+     // bright top highlight gives the rounded body without a
+     // fresh gradient allocation for every segment/frame
+     p.setColor(0x55FEF9C3);p.setStrokeWidth(wdt*0.34f);
+     cv.drawLine(sx[i],sy[i]-wdt*0.20f,sx[i-1],sy[i-1]-wdt*0.20f,p);}
+    if(now-sLastEatAtMs<750&&sLastGrowSeg>0){
+     float ga=1f-(now-sLastEatAtMs)/750f;
+     p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb((int)(210*ga),255,215,0));
+     for(int i=Math.max(1,nSeg-sLastGrowSeg);i<nSeg;i++){
+      float t=(float)i/Math.max(1,nSeg-1);
+      p.setStrokeWidth(cell*(1.02f-0.56f*t));
+      cv.drawLine(sx[i],sy[i],sx[i-1],sy[i-1],p);}}
     // scale arcs + dorsal stripe dots along the spine
     p.setStyle(Paint.Style.STROKE);
     for(int i=nSeg-1;i>=1;i--){float t=(float)i/Math.max(1,nSeg-1);
@@ -3214,15 +3256,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(Math.hypot(hdx,hdy)<1){hdx=sDir==1?1:sDir==3?-1:0;hdy=sDir==2?1:sDir==0?-1:0;}
     float ang=(float)Math.toDegrees(Math.atan2(hdy,hdx));
     cv.save();cv.translate(hx,hy);cv.rotate(ang);
-    // forked tongue flicking in/out (real snake behaviour)
-    if(animOn()&&!sOver){long ph=now%1700;
-     float ext=ph<520?(float)Math.sin(ph/520.0*Math.PI):0f;
-     if(ext>0.05f){float tl=cell*(0.28f+0.42f*ext);
-      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.6f,cell*0.055f));
-      p.setColor(0xFFE11D48);p.setStrokeCap(Paint.Cap.ROUND);
-      cv.drawLine(cell*0.34f,0,cell*0.34f+tl,0,p);
-      cv.drawLine(cell*0.34f+tl,0,cell*0.34f+tl+cell*0.20f,-cell*0.13f,p);
-      cv.drawLine(cell*0.34f+tl,0,cell*0.34f+tl+cell*0.20f,cell*0.13f,p);}}
     // head shape: rounded, wider at jaw, tapered snout
     Path head=new Path();
     head.moveTo(cell*0.52f,0);
@@ -3257,17 +3290,65 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      cv.drawOval(ex-cell*0.035f,ey-cell*0.11f,ex+cell*0.035f,ey+cell*0.11f,p);
      p.setColor(0xE6FFFFFF);
      cv.drawCircle(ex-cell*0.05f,ey-side*cell*0.05f,cell*0.04f,p);}
+    // Forked tongue AFTER the head, visible most of the cycle and
+    // thick enough to see; still shown half-out when paused / with
+    // animation off, so it never seems missing.
+    {long ph=now%1400;
+     float ext=(!animOn()||sPaused||sOver)?0.55f
+      :ph<900?0.30f+0.70f*(float)Math.sin(ph/900.0*Math.PI):0.18f;
+     float tl=cell*(0.34f+0.52f*ext);
+     p.setStyle(Paint.Style.STROKE);
+     p.setStrokeWidth(Math.max(dp(1.7f),cell*0.095f));
+     p.setColor(0xFFE11D48);p.setStrokeCap(Paint.Cap.ROUND);
+     cv.drawLine(cell*0.42f,0,cell*0.42f+tl,0,p);
+     cv.drawLine(cell*0.42f+tl,0,cell*0.42f+tl+cell*0.24f,-cell*0.16f,p);
+     cv.drawLine(cell*0.42f+tl,0,cell*0.42f+tl+cell*0.24f,cell*0.16f,p);
+     p.setStyle(Paint.Style.FILL);}
     cv.restore();
     p.setStyle(Paint.Style.FILL);}
-   // eat burst particles
+   // queued-turn preview arrow at the head
+   if(!sDirQueue.isEmpty()&&nSeg>0&&!sOver){
+    int qd=sDirQueue.peekFirst();
+    float qx=sx[0]+(qd==1?cell*0.85f:qd==3?-cell*0.85f:0);
+    float qy=sy[0]+(qd==2?cell*0.85f:qd==0?-cell*0.85f:0);
+    p.setColor(0xE6FFD700);cv.drawCircle(qx,qy,cell*0.34f,p);
+    p.setColor(0xFF1A1405);p.setTextAlign(Paint.Align.CENTER);
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(cell*0.52f);
+    cv.drawText(qd==0?"▲":qd==1?"▶":qd==2?"▼":"◀",qx,qy+cell*0.18f,p);
+    p.setTypeface(Typeface.DEFAULT);}
+   if(sOver&&sCrashCell!=null&&!sOverReason.startsWith("🏆")){
+    float cxp=(sCrashCell.x+0.5f)*cell,cyp=(sCrashCell.y+0.5f)*cell;
+    float pulse=0.75f+0.25f*(float)Math.sin(now/90.0);
+    p.setColor(0x66DC2626);cv.drawCircle(cxp,cyp,cell*0.72f*pulse,p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeWidth(Math.max(dp(2.5f),cell*0.13f));p.setColor(0xFFEF4444);
+    cv.drawLine(cxp-cell*0.34f,cyp-cell*0.34f,cxp+cell*0.34f,cyp+cell*0.34f,p);
+    cv.drawLine(cxp+cell*0.34f,cyp-cell*0.34f,cxp-cell*0.34f,cyp+cell*0.34f,p);
+    p.setStyle(Paint.Style.FILL);}
+   // eat burst particles + floating growth text
    Iterator<Fx> fit=snakeFx.iterator();
-   while(fit.hasNext()){Fx f=fit.next();float age=(now-f.start)/450f;
+   while(fit.hasNext()){Fx f=fit.next();float age=(now-f.start)/900f;
     if(age>=1){fit.remove();continue;}
     for(int i=0;i<10;i++){double a=i*Math.PI/5;
      float d=cell*(0.3f+1.1f*age);
      p.setColor(Color.argb((int)(230*(1-age)),0xFF,0xD7,0x00));
      cv.drawCircle(f.x*getWidth()+(float)Math.cos(a)*d,
-      f.y*getHeight()+(float)Math.sin(a)*d,dp(3.5f)*(1-age*0.5f),p);}}
+      f.y*getHeight()+(float)Math.sin(a)*d,dp(3.5f)*(1-age*0.5f),p);}
+    if(f.text!=null&&!f.text.isEmpty()){
+     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
+     p.setTextSize(dp(17));
+     float tw=p.measureText(f.text)+dp(18),th=dp(30);
+     float lx=Math.max(tw/2+dp(4),Math.min(getWidth()-tw/2-dp(4),f.x*getWidth()));
+     float ly=Math.max(th/2+dp(4),f.y*getHeight()-dp(34+34*age));
+     p.setColor(Color.argb((int)(235*(1-age*0.55f)),4,18,11));
+     cv.drawRoundRect(lx-tw/2,ly-th/2,lx+tw/2,ly+th/2,dp(14),dp(14),p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));
+     p.setColor(Color.argb((int)(255*(1-age*0.55f)),
+      Color.red(f.color),Color.green(f.color),Color.blue(f.color)));
+     cv.drawRoundRect(lx-tw/2,ly-th/2,lx+tw/2,ly+th/2,dp(14),dp(14),p);
+     p.setStyle(Paint.Style.FILL);
+     p.setColor(Color.argb((int)(255*(1-age*0.55f)),255,248,231));
+     cv.drawText(f.text,lx,ly+dp(6),p);p.setTypeface(Typeface.DEFAULT);}}
    p.setShader(new RadialGradient(getWidth()/2f,getHeight()/2f,
     getWidth()*0.72f,new int[]{0x00000000,0x00000000,0x4D000000},
     new float[]{0f,0.65f,1f},Shader.TileMode.CLAMP));
@@ -3275,7 +3356,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(sPaused&&!sOver){p.setColor(0xB302140C);cv.drawRect(0,0,getWidth(),getHeight(),p);
     p.setColor(0xFFFFFFFF);p.setTextSize(dp(26));p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
     cv.drawText(t("⏸ Paused","⏸ Paused"),getWidth()/2f,getHeight()/2f,p);}
-   if(animOn()&&"snake".equals(screen)&&!sOver&&(!sPaused||!snakeFx.isEmpty()))
+   if(sOver&&!sOverReason.isEmpty()){
+    p.setColor(0xE604120B);
+    float bw=Math.min(getWidth()-dp(24),dp(330)),bh=dp(42);
+    float bx=(getWidth()-bw)/2f,by=dp(12);
+    cv.drawRoundRect(bx,by,bx+bw,by+bh,dp(16),dp(16),p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
+    cv.drawRoundRect(bx,by,bx+bw,by+bh,dp(16),dp(16),p);p.setStyle(Paint.Style.FILL);
+    p.setColor(0xFFFFF8E7);p.setTextAlign(Paint.Align.CENTER);
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(15));
+    cv.drawText(sOverReason,getWidth()/2f,by+dp(27),p);p.setTypeface(Typeface.DEFAULT);}
+   if("snake".equals(screen)&&(!sOver||now-sCrashAtMs<1000||!snakeFx.isEmpty())
+    &&(!sPaused||!snakeFx.isEmpty()))
     postInvalidateDelayed(16); // ~60fps smooth glide between steps
   }}
 
@@ -3509,54 +3601,71 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void scheduleSnakeAmbientSounds(boolean freshStart){
   long now=System.currentTimeMillis();
   // First calls come soon enough to notice, then only occasionally.
-  sNextHissAtMs=now+(freshStart?2600+sSoundRandom.nextInt(2400)
-   :7000+sSoundRandom.nextInt(6000));
-  sNextPreyCallAtMs=now+(freshStart?4600+sSoundRandom.nextInt(3400)
-   :9000+sSoundRandom.nextInt(8000));}
+  sNextHissAtMs=now+(freshStart?1200+sSoundRandom.nextInt(900)
+   :3200+sSoundRandom.nextInt(2600));
+  sNextPreyCallAtMs=now+(freshStart?2100+sSoundRandom.nextInt(1400)
+   :4200+sSoundRandom.nextInt(3200));}
  void maybePlaySnakeAmbientSounds(){
   if(!"snake".equals(screen)||!sRunning||sPaused||sOver||!activityResumed||!unlocked)return;
   long now=System.currentTimeMillis();
   if(sNextHissAtMs==0||sNextPreyCallAtMs==0){scheduleSnakeAmbientSounds(true);return;}
   if(now>=sNextHissAtMs){
    playGameSound("snakeHiss");
-   sNextHissAtMs=now+8000+sSoundRandom.nextInt(7000);
+   sNextHissAtMs=now+6000+sSoundRandom.nextInt(4500);
    // Keep animal calls separate so each one is recognisable.
-   if(sNextPreyCallAtMs<now+2600)sNextPreyCallAtMs=now+2600+sSoundRandom.nextInt(1800);
+   if(sNextPreyCallAtMs<now+1800)sNextPreyCallAtMs=now+1800+sSoundRandom.nextInt(1200);
    return;}
   if(now>=sNextPreyCallAtMs){
-   if(sFoodKind==0)playGameSound("frogCroak");
-   else if(sFoodKind==1)playGameSound("mouseSqueak");
-   // Egg/special egg: no call; check again later for living prey.
-   sNextPreyCallAtMs=now+9500+sSoundRandom.nextInt(8500);}}
+   if(sFoodKind==0||sFoodKind==1){
+    playGameSound(sFoodKind==0?"frogCroak":"mouseSqueak");
+    sNextPreyCallAtMs=now+7000+sSoundRandom.nextInt(4500);}
+   else sNextPreyCallAtMs=now+2200; // egg: retry soon, do not lose a whole cycle
+  }}
  void toggleSnakeStartPause(){
   if(sOver){showSnake();return;}
   if(!sRunning){playGameSound("start");sRunning=true;sPaused=false;
-   scheduleSnakeAmbientSounds(true);
-   handler.removeCallbacks(snakeTick);handler.post(snakeTick);}
+   scheduleSnakeAmbientSounds(true);sLastStepMs=System.currentTimeMillis();
+   sNextTickAtMs=sLastStepMs+SNAKE_MS[sSpeed];
+   handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}
   else{sPaused=!sPaused;
    handler.removeCallbacks(snakeTick);
    if(!sPaused){scheduleSnakeAmbientSounds(false);
+    sLastStepMs=System.currentTimeMillis();sNextTickAtMs=sLastStepMs+SNAKE_MS[sSpeed];
     handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}}
   refreshSnakeToggle();
   if(snakeBoard!=null)snakeBoard.invalidate();
   if(snakePad!=null)snakePad.invalidate();}
  void setDir(int d){int last=sDirQueue.isEmpty()?sDir:sDirQueue.peekLast();
   if(d==last||Math.abs(d-last)==2)return; // no U-turn, even with rapid double turns
-  if(sDirQueue.size()<2){sDirQueue.addLast(d);
-   if(sRunning&&!sPaused&&!sOver)playGameSound("turn");}sNextDir=d;
-  if(snakeBoard!=null)snakeBoard.invalidate();}
+  if(sDirQueue.size()>=3){vibrate(25);return;}
+  sDirQueue.addLast(d);sNextDir=d;
+  if(sRunning&&!sPaused&&!sOver){
+   playGameSound("turn");
+   // Responsive input: if most of this step has already elapsed,
+   // take the queued turn now instead of waiting a whole interval.
+   long now=System.currentTimeMillis();
+   if(sDirQueue.size()==1&&now-sLastStepMs>=SNAKE_MS[sSpeed]*0.55f){
+    handler.removeCallbacks(snakeTick);stepSnake();
+    if(sRunning&&!sPaused&&!sOver){
+     sNextTickAtMs=System.currentTimeMillis()+SNAKE_MS[sSpeed];
+     handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}}}
+  if(snakeBoard!=null)snakeBoard.invalidate();
+  if(snakePad!=null)snakePad.invalidate();}
  void resetSnake(){snake.clear();snake.add(new Point(10,10));snake.add(new Point(9,10));snake.add(new Point(8,10));
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();snakeFx.clear();
   sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;
   sFoodEaten=0;sSinceSpecial=0;sGrowPending=0;
-  sNextHissAtMs=0;sNextPreyCallAtMs=0;
+  sNextHissAtMs=0;sNextPreyCallAtMs=0;sOverReason="";sCrashCell=null;sLastGrowSeg=0;
   sNextSpecialIn=3+new Random().nextInt(2); // special after 3 or 4 normal foods
   placeFood();}
  void placeFood(){if(snake.size()>=GRID*GRID)return;Random r=new Random();
   // after 3-4 normal foods the next food is the SPECIAL golden egg
   sFoodSpecial=sSinceSpecial>=sNextSpecialIn;
   sFoodKind=sFoodSpecial?2:r.nextInt(3); // frog / mouse / egg
-  do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
+  do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));
+  if(sRunning&&!sPaused&&!sOver&&(sFoodKind==0||sFoodKind==1))
+   sNextPreyCallAtMs=Math.min(sNextPreyCallAtMs==0?Long.MAX_VALUE:sNextPreyCallAtMs,
+    System.currentTimeMillis()+1500+sSoundRandom.nextInt(1500));}
  void stepSnake(){maybePlaySnakeAmbientSounds();
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
@@ -3566,7 +3675,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // collision: walls, or body (tail cell frees up unless growing)
   boolean willGrow=eat||sGrowPending>0;
   List<Point> body=new ArrayList<>(snake);if(!willGrow&&!body.isEmpty())body.remove(body.size()-1);
-  if(nx<0||ny<0||nx>=GRID||ny>=GRID||body.contains(nh)){gameOverSnake();return;}
+  if(nx<0||ny<0||nx>=GRID||ny>=GRID){
+   gameOverSnake(t("🧱 দেয়ালে ধাক্কা লেগেছে","🧱 You hit the wall"),
+    new Point(Math.max(0,Math.min(GRID-1,nx)),Math.max(0,Math.min(GRID-1,ny))));return;}
+  if(body.contains(nh)){
+   gameOverSnake(t("🌀 নিজের শরীরে ধাক্কা লেগেছে","🌀 You hit your own body"),nh);return;}
   snake.addFirst(nh);
   if(eat){boolean special=sFoodSpecial;
    sScore+=special?20:10;sFoodEaten++;
@@ -3574,28 +3687,49 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    sGrowPending+=special?2:1;
    if(special){sSinceSpecial=0;sNextSpecialIn=3+new Random().nextInt(2);}
    else sSinceSpecial++;
-   feedbackEvent("eat",true);
-   if(animOn())snakeFx.add(new Fx((nh.x+0.5f)/GRID,(nh.y+0.5f)/GRID,"",0xFFFFD700,0));
+   feedbackEvent("eat",true);sLastEatAtMs=System.currentTimeMillis();
+   sLastGrowSeg=special?2:1;
+   snakeFx.add(new Fx((nh.x+0.5f)/GRID,(nh.y+0.5f)/GRID,
+    special?t("⭐ +২ ভাগ","⭐ +2 segments"):t("+১ ভাগ","+1 segment"),
+    special?0xFFFFD700:0xFF6EE7B7,0));
    if(special)toast(t("⭐ Special সোনালি ডিম! সাপ ২ ভাগ বড় হলো","⭐ Special golden egg! Snake grew 2 segments"));
-   popPulse(snakeScoreTv,special?1.35f:1.18f);placeFood();}
+   popPulse(snakeScoreTv,special?1.35f:1.18f);placeFood();
+   if(sFoodSpecial){playGameSound("sparkle");
+    toast(t("⭐ Special সোনালি ডিম এসেছে — +২ ভাগ!","⭐ Special golden egg appeared — +2 segments!"));}}
   if(sGrowPending>0)sGrowPending--;else snake.removeLast();
   if(snake.size()>=GRID*GRID){ // board completely filled: a win!
    if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
-   toast(t("🏆 পুরো Board ভরে গেছে — আপনি জিতেছেন!","🏆 Board completely filled — you win!"));
-   gameOverSnake();return;}
+   gameOverSnake(t("🏆 পুরো Board ভরে গেছে — আপনি জিতেছেন!","🏆 Board completely filled — you win!"),nh);return;}
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();}
- String snakeScoreText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(sScore)+"  •  "+t("সেরা: ","Best: ")+num(Math.max(sScore,sp().getInt("best_snake",0)))+"  •  "+t("লম্বা: ","Length: ")+num(snake.size())
-  +(sFoodSpecial?t("  •  ⭐ Special ডিম!","  •  ⭐ Special egg!"):"");}
- void gameOverSnake(){clearSavedGame("snake");sOver=true;sRunning=false;feedbackEvent("gameover",false);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();
+ String snakeScoreText(){String foodLabel=sFoodSpecial?t("⭐ Special ডিম (+২ ভাগ)","⭐ Special egg (+2)")
+   :sFoodKind==0?t("🐸 ব্যাঙ (+১ ভাগ)","🐸 Frog (+1)")
+   :sFoodKind==1?t("🐭 ইঁদুর (+১ ভাগ)","🐭 Mouse (+1)")
+   :t("🥚 ডিম (+১ ভাগ)","🥚 Egg (+1)");
+  int left=Math.max(0,sNextSpecialIn-sSinceSpecial);
+  return t("🏆 স্কোর: ","🏆 Score: ")+num(sScore)+"  •  "+t("সেরা: ","Best: ")
+   +num(Math.max(sScore,sp().getInt("best_snake",0)))+"  •  "+t("লম্বা: ","Length: ")+num(snake.size())
+   +"\n"+foodLabel+(sFoodSpecial?"":t("  •  আর ","  •  ")+num(left)
+    +t("টি খাবার পর ⭐ Special"," foods to ⭐ Special"));}
+ void gameOverSnake(String reason,Point crashCell){clearSavedGame("snake");sOver=true;sRunning=false;
+  sOverReason=reason;sCrashCell=crashCell;sCrashAtMs=System.currentTimeMillis();
+  handler.removeCallbacks(snakeTick);
+  feedbackEvent(reason.startsWith("🏆")?"win":"gameover",reason.startsWith("🏆"));
+  refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();
   int earned=0;
   if(!sRecorded){sRecorded=true;sp().edit().putInt("best_snake_length",Math.max(sp().getInt("best_snake_length",0),snake.size())).putInt("stat_snake_food",sp().getInt("stat_snake_food",0)+sFoodEaten).apply();earned=recordGame("snake",sScore,Math.max(0,sScore/5+(sScore>0?5:0)-sPartialBase));}
-  String msg=t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
+  String msg=sOverReason+"\n"+t("লম্বা: ","Length: ")+num(snake.size())
+    +"  •  "+t("খাবার: ","Food eaten: ")+num(sFoodEaten)
+    +"\n"+t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
     +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")";
-  if(sScore>0&&sScore>=sp().getInt("best_snake",0))celebrate(t("🏆 নতুন সেরা Score!","🏆 New Best Score!"),msg,()->showGameSetup("snake"));
-  else premiumDialog(t("🐍 Game Over!","🐍 Game Over!"),msg,
-   new String[]{t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
-   new int[]{0,1},new Runnable[]{()->showGameSetup("snake"),()->showHome()},false);}
+  Runnable showResult=()->{
+   if(!"snake".equals(screen)||!activityResumed||isFinishing()||isDestroyed())return;
+   if(sOverReason.startsWith("🏆"))celebrate(t("🏆 আপনি জিতেছেন!","🏆 You Win!"),msg,()->showGameSetup("snake"));
+   else if(sScore>0&&sScore>=sp().getInt("best_snake",0))celebrate(t("🏆 নতুন সেরা Score!","🏆 New Best Score!"),msg,()->showGameSetup("snake"));
+   else premiumDialog(t("🐍 Game Over!","🐍 Game Over!"),msg,
+    new String[]{t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
+    new int[]{0,1},new Runnable[]{()->showGameSetup("snake"),()->showHome()},false);};
+  handler.postDelayed(showResult,750);}
  void refreshSnakeToggle(){
   setBigStart(sOver?t("↻ আবার খেলুন","↻ Play Again")
    :!sRunning?t("▶ গেম শুরু করুন","▶ Start Game")
@@ -4777,13 +4911,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   float horizon=H*(rCamHigh?0.27f:0.335f);
   return horizon+(H*0.675f-horizon)*signedPow(t,1.75);}
  float roadWAt(float y,float W){float t=Math.max(0f,Math.min(1.25f,perspT(y)));
-  return W*(0.17f+1.13f*(float)Math.pow(t,1.45));}
+  // Capped so edge-lane centres + vehicle half-width stay on the
+  // road and on screen (motorcycle/player half-off-road fix, v4.9)
+  return W*(0.16f+0.86f*(float)Math.pow(t,1.45));}
  float perspX(float x,float y,float W){
   return W/2f+(x-0.5f)*roadWAt(y,W);}
  float perspScale(float y){float t=Math.min(1.3f,perspT(y));
   // continuous through the horizon: far cars shrink smoothly
   // instead of clamping to one size and popping in (v4.8)
-  return Math.max(0.05f,0.16f+0.84f*signedPow(t,1.6));}
+  return Math.max(0.012f,0.02f+0.98f*signedPow(t,1.6));} // ~0 at horizon: no pop-in
  // v4.4 roadside scenery: varied, non-repetitive, easy on the eyes.
  // Each road segment gets a stable pseudo-random identity (hash of
  // its segment number + side), so what passes is a changing mix —
@@ -4910,7 +5046,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   t("📱 Tilt (ফোন কাত করুন)","📱 Tilt phone")};}
  void setRaceControl(int idx){rControlMode=Math.max(0,Math.min(2,idx));
   sp().edit().putInt("racing_control",rControlMode).apply();
-  clearRaceControls();wheelAngle=0;tiltSteer=0;updateTiltSensor();}
+  clearRaceControls();wheelAngle=0;tiltSteer=0;tiltCalibrated=false;updateTiltSensor();}
  void updateTiltSensor(){
   try{SensorManager sm=(SensorManager)getSystemService(SENSOR_SERVICE);
    if(sm==null)return;
@@ -4923,13 +5059,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        if(!"racing".equals(screen)||rControlMode!=2||!rRunning||rPaused||rOver){
         tiltSteer=0;return;}
        float ax=e.values[0]; // + = phone tilted right (clockwise)
-       float dz=0.7f;
-       tiltSteer=Math.abs(ax)<dz?0f:
-        Math.max(-1f,Math.min(1f,(ax-Math.signum(ax)*dz)/3.6f));}
+       // Calibrate to how the phone is naturally held, then low-pass
+       // filter: no constant pull to one side, no jitter (v4.9).
+       if(!tiltCalibrated){tiltCalibrated=true;tiltBase=ax;tiltFiltered=ax;}
+       tiltFiltered+=0.20f*(ax-tiltFiltered);
+       float rel=-(tiltFiltered-tiltBase); // portrait: right tilt = negative ax
+       float dz=0.45f;
+       tiltSteer=Math.abs(rel)<dz?0f:
+        Math.max(-1f,Math.min(1f,(rel-Math.signum(rel)*dz)/2.8f));}
       public void onAccuracyChanged(Sensor s,int a){}};
      sm.registerListener(tiltListener,acc,SensorManager.SENSOR_DELAY_GAME);}}
   }catch(Exception ignored){}}
- void stopTiltSensor(){tiltSteer=0;
+ void stopTiltSensor(){tiltSteer=0;tiltCalibrated=false;
   try{SensorManager sm=(SensorManager)getSystemService(SENSOR_SERVICE);
    if(sm!=null&&tiltListener!=null)sm.unregisterListener(tiltListener);
   }catch(Exception ignored){}}
@@ -5103,52 +5244,68 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   cv.drawCircle(ix-w*0.015f,cy+h*0.125f,w*0.018f,p);}
  String raceTimeText(){
   long ms=Math.max(0,rElapsedMs);
-  long m=ms/60000,s=(ms/1000)%60,cs=(ms%1000)/10;
+  long m=ms/60000,s=(ms/1000)%60,ds=(ms%1000)/100;
   return num(String.format(Locale.US,"%02d",m))+":"
    +num(String.format(Locale.US,"%02d",s))+"."
-   +num(String.format(Locale.US,"%02d",cs));}
+   +num(String.valueOf(ds));} // tenths: no per-frame digit blur
  void hudPanelPath(Canvas cv,Paint p,float x,float y,float w,float h,float cut){
   Path path=new Path();
   path.moveTo(x+cut,y);path.lineTo(x+w-cut,y);path.lineTo(x+w,y+cut);
   path.lineTo(x+w,y+h-cut);path.lineTo(x+w-cut,y+h);path.lineTo(x+cut,y+h);
   path.lineTo(x,y+h-cut);path.lineTo(x,y+cut);path.close();
   p.setShader(new LinearGradient(x,y,x,y+h,
-   new int[]{0xE6053B2A,0xE6021F16},null,Shader.TileMode.CLAMP));
+   new int[]{0xFF053B2A,0xFF021F16},null,Shader.TileMode.CLAMP)); // opaque: no moving road showing through text
   cv.drawPath(path,p);p.setShader(null);
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
   cv.drawPath(path,p);p.setStyle(Paint.Style.FILL);}
  void drawRacingHud(Canvas cv,float W,float H){
   Paint p=hudPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
+  p.setShadowLayer(0,0,0,0); // crisp single TIME / speed numbers
   p.setTextAlign(Paint.Align.CENTER);
-  // top-left minimap + score (below back button)
+  // top-left minimap + score (below back button). Straight 5-lane
+  // map: player arrow sits in the player's real lane near the
+  // bottom, traffic/coins ahead above it, behind below it (v4.9).
   float mx=dp(8),my=dp(58),mw=dp(92),mh=dp(118);
   hudPanelPath(cv,p,mx,my,mw,mh,dp(12));
-  p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-  p.setStrokeWidth(dp(3));p.setColor(0xFFD1FAE5);
-  Path track=new Path();
-  track.moveTo(mx+mw*0.38f,my+mh*0.72f);
-  track.cubicTo(mx+mw*0.15f,my+mh*0.55f,mx+mw*0.30f,my+mh*0.38f,
-   mx+mw*0.52f,my+mh*0.34f);
-  track.cubicTo(mx+mw*0.78f,my+mh*0.30f,mx+mw*0.72f,my+mh*0.10f,
-   mx+mw*0.55f,my+mh*0.08f);
-  cv.drawPath(track,p);
+  float mapX=mx+dp(10),mapW=mw-dp(20),mapY=my+dp(8),mapH=mh-dp(48);
+  p.setColor(0xFF1F2937);
+  cv.drawRoundRect(mapX,mapY,mapX+mapW,mapY+mapH,dp(6),dp(6),p);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+  p.setColor(0x66F8FAFC);
+  for(int ln=1;ln<5;ln++){float lx=mapX+mapW*ln/5f;
+   cv.drawLine(lx,mapY+dp(3),lx,mapY+mapH-dp(3),p);}
   p.setStyle(Paint.Style.FILL);
-  p.setColor(0xFF22C55E);
+  float playerMapY=mapY+mapH*0.80f;
+  for(TrafficCar it:traffic){
+   float relY=(it.y-0.84f)/1.15f; // ahead negative, behind positive
+   if(relY<-1f||relY>0.32f)continue;
+   float tx=mapX+mapW*Math.max(0.04f,Math.min(0.96f,it.x));
+   float ty=playerMapY+relY*mapH*0.72f;
+   if(it.coin){p.setColor(0xFFFFD700);cv.drawCircle(tx,ty,dp(2.6f),p);}
+   else{p.setColor(it.color);
+    cv.drawRoundRect(tx-dp(3.5f),ty-dp(5),tx+dp(3.5f),ty+dp(5),dp(2),dp(2),p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+    p.setColor(0xCCFFFFFF);
+    cv.drawRoundRect(tx-dp(3.5f),ty-dp(5),tx+dp(3.5f),ty+dp(5),dp(2),dp(2),p);
+    p.setStyle(Paint.Style.FILL);}}
+  // player marker: bright emerald arrow + gold ring, real lane
+  float pax=mapX+mapW*Math.max(0.04f,Math.min(0.96f,carX));
+  p.setColor(0xFFFFD700);cv.drawCircle(pax,playerMapY,dp(9),p);
+  p.setColor(0xFF047857);cv.drawCircle(pax,playerMapY,dp(7.5f),p);
+  p.setColor(0xFFFFFFFF);
   Path arrow=new Path();
-  float ax=mx+mw*0.38f,ay=my+mh*0.72f;
-  arrow.moveTo(ax,ay-dp(9));arrow.lineTo(ax-dp(6),ay+dp(5));
-  arrow.lineTo(ax+dp(6),ay+dp(5));arrow.close();cv.drawPath(arrow,p);
-  for(TrafficCar it:traffic){if(it.coin)continue;
-   float tx=mx+mw*(0.25f+0.5f*it.x);
-   float ty=my+mh*(0.68f-0.55f*Math.max(0f,Math.min(1f,(it.y+0.2f)/1.1f)));
-   p.setColor(it.color);cv.drawCircle(tx,ty,dp(3),p);}
+  arrow.moveTo(pax,playerMapY-dp(5.5f));
+  arrow.lineTo(pax-dp(4),playerMapY+dp(4));
+  arrow.lineTo(pax+dp(4),playerMapY+dp(4));arrow.close();cv.drawPath(arrow,p);
+  p.setTextSize(dp(8.5f));p.setColor(0xFFD1FAE5);
+  cv.drawText(t("আপনি","YOU"),pax,mapY+mapH+dp(1),p);
   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(17));
   p.setColor(0xFFFFFFFF);
   cv.drawText(num(rScore),mx+mw/2,my+mh-dp(22),p);
   p.setTextSize(dp(10));p.setColor(0xFFFFD700);
   cv.drawText(t("স্কোর","SCORE"),mx+mw/2,my+mh-dp(8),p);
   // top-centre TIME panel
-  float tw=Math.min(dp(190),W*0.46f),tx=W/2-tw/2,ty=dp(6),th=dp(76);
+  float tw=Math.min(dp(170),W*0.40f),tx=W/2-tw/2,ty=dp(6),th=dp(76);
   hudPanelPath(cv,p,tx,ty,tw,th,dp(18));
   p.setTextSize(dp(11));p.setColor(0xFFFFD700);
   cv.drawText("TIME",W/2,ty+dp(18),p);
@@ -5162,7 +5319,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // road stays free — the horn button lives down there now.
   float sr=dp(52),scx=W-dp(8)-sr,scy=dp(72)+sr;
   p.setShader(new RadialGradient(scx,scy,sr,
-   new int[]{0xF2053B2A,0xF2021F16},null,Shader.TileMode.CLAMP));
+   new int[]{0xFF053B2A,0xFF021F16},null,Shader.TileMode.CLAMP));
   cv.drawCircle(scx,scy,sr,p);p.setShader(null);
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
   cv.drawCircle(scx,scy,sr,p);
@@ -5212,7 +5369,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void showRacing(){stopTimers();screen="racing";backTo=()->showGames();palette();
   bestRacingCached=sp().getInt("best_racing",0);
   // Preload racing sounds on entry so no asset load happens mid-run.
-  try{premiumSoundId("engine_rev.wav");premiumSoundId("coin.wav");
+  try{premiumSoundId("engine_loop.wav");premiumSoundId("engine_rev.wav");premiumSoundId("coin.wav");
    premiumSoundId("overtake.wav");premiumSoundId("horn.wav");
    premiumSoundId("crash.wav");}catch(Throwable ignored){}
   rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
@@ -5232,6 +5389,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    void drawRacingBoard(Canvas cv){
     float W=getWidth(),H=getHeight();if(W<10||H<10)return;rBoardW=W;rBoardH=H;
     Paint p=racePaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
+    cv.drawColor(0xFF052E16); // opaque base: never a half-transparent frame
     long now=System.currentTimeMillis();
     float horizon=H*(rCamHigh?0.27f:0.335f);
     // ---- sky, sun, clouds ----
@@ -5279,9 +5437,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     cv.drawRect(0,horizon,W,H,p);p.setShader(null);
     // ---- road trapezoid ----
     float topHalf=roadWAt(-0.20f,W)/2f,botHalf=roadWAt(1.10f,W)/2f;
+    // Road polygon follows the same nonlinear projection as the
+    // vehicles, so edge lanes/motorcycles sit ON the drawn road.
     Path road=new Path();
-    road.moveTo(W/2-topHalf,horizon);road.lineTo(W/2+topHalf,horizon);
-    road.lineTo(W/2+botHalf,H);road.lineTo(W/2-botHalf,H);road.close();
+    for(int i=0;i<=24;i++){float yy=-0.20f+i*(1.30f/24f);
+     float ex=perspX(RACE_ROAD_L,yy,W),ey=perspY(yy,H);
+     if(i==0)road.moveTo(ex,ey);else road.lineTo(ex,ey);}
+    for(int i=24;i>=0;i--){float yy=-0.20f+i*(1.30f/24f);
+     road.lineTo(perspX(RACE_ROAD_R,yy,W),perspY(yy,H));}
+    road.close();
     p.setShader(new LinearGradient(0,horizon,0,H,
      new int[]{0xFF4B5563,0xFF2B3442,0xFF111827},null,Shader.TileMode.CLAMP));
     cv.drawPath(road,p);p.setShader(null);
@@ -5312,7 +5476,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      for(int i=0;i<11;i++){
       float d=((i/11f)+roadOffset*0.55f)%1f;
       float y0=-0.20f+d*1.34f,y1=y0+0.070f;
-      float fade=Math.max(0f,Math.min(1f,(perspScale(y0)-0.16f)/0.30f));
+      float fade=Math.max(0f,Math.min(1f,(perspScale(y0)-0.02f)/0.34f));
       int alpha=(int)(255f*fade);
       if(alpha<12)continue;
       float x0=perspX(lx,y0,W),x1=perspX(lx,y1,W);
@@ -5338,7 +5502,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      cv.drawLine(W/2+sd*topHalf,horizon,W/2+sd*botHalf,H,p);
      p.setStyle(Paint.Style.FILL);}
     cv.restore();
-    // guardrails + posts + trees/lamps scrolling toward viewer
+    // guardrails + posts + trees/lamps scrolling toward viewer.
+    // Isolated: a scenery error must never blank traffic/player/HUD.
+    try{
     for(int sd=-1;sd<=1;sd+=2){
      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
      p.setColor(0x99A8B4C0);
@@ -5358,12 +5524,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       // varied scenery with a stable identity per road segment
       long seg=(long)Math.floor(cyc+i/12f)*12L+i;
       drawRoadsideItem(cv,p,gx,sy,sc,sd,seg);}}
+    }catch(Throwable ignored){p.setShader(null);p.setStyle(Paint.Style.FILL);}
     // v4.4: speed white streak lines beside the car REMOVED
     // (user request) — cleaner view, less eye strain.
     // ---- traffic + coins, far to near ----
-    List<TrafficCar> sorted=new ArrayList<>(traffic);
-    Collections.sort(sorted,(a,b)->Float.compare(a.y,b.y));
+    raceSorted.clear();raceSorted.addAll(traffic);
+    Collections.sort(raceSorted,(a,b)->Float.compare(a.y,b.y));
+    List<TrafficCar> sorted=raceSorted;
     for(TrafficCar it:sorted){try{
+     if(it.y<-0.20f)continue; // beyond horizon: not drawn, no pop-in cluster
      float sx=perspX(it.x,it.y,W),sy=perspY(it.y,H);
      float sc=perspScale(it.y);
      if(it.coin){
@@ -5380,78 +5549,75 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setColor(0xFF92400E);cv.drawText("★",sx,sy+r*0.36f,p);
       p.setTypeface(Typeface.DEFAULT);
      }else{
-      float vw=W*0.185f*sc*vehScaleW(it)/0.96f;
+      float vw=W*0.148f*sc*vehScaleW(it)/0.96f;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
        it.hornUntil>now?it.hornDir:0,blink);}
      }catch(Throwable ignored){}} // one vehicle must not blank the rest
-    // Overhead sign gantries PERMANENTLY fixed to the road (v4.6,
-    // user: the billboard must stay, car passes under it). Three
-    // gantries spaced 1.45 road-cycles apart in a 4.35 cycle, so at
-    // every moment one is approaching from the horizon, the next is
-    // overhead/behind the car leaving at the bottom, and another is
-    // already on its way — a gantry is ALWAYS on the road, it never
-    // rises up, never vanishes on the car and never disappears for
-    // a long stretch. Posts stand on the road edges, the beam hangs
-    // high overhead (sign bottom well above the player car's roof
-    // when it reaches the car), the car passes UNDER it, and it
-    // continues behind the car out of the bottom of the screen.
-    float signBase=(roadOffset*0.55f)%1.45f;
-    long signSerial=(long)Math.floor(roadOffset*0.55f/1.45f);
+    // Overhead sign gantries (v4.9): two, spaced far apart so they
+    // do not cover the screen every few seconds. The sign stays
+    // HIGH overhead — its bottom is capped well above the player
+    // car's roof — the car passes UNDER it, then it fades out
+    // overhead instead of descending over the car/screen.
+    try{
+    float signBase=(roadOffset*0.55f)%3.20f;
+    long signSerial=(long)Math.floor(roadOffset*0.55f/3.20f);
     String[][] signPairs={{"Coastal Hwy ↓","✈ Airport ↓"},
      {"City Centre ↓","Sea Beach ↓"},{"Dhaka ↓","Chattogram ↓"}};
-    for(int gk=0;gk<3;gk++){
-     float signD=signBase+(gk-1)*1.45f; // -1.45..2.9: approaching, overhead, leaving
+    for(int gk=0;gk<2;gk++){
+     float signD=signBase+(gk-1)*3.20f;
      float sy0=-0.20f+signD*1.34f;
+     if(sy0<-0.34f||sy0>0.88f)continue;
      float baseY=perspY(sy0,H),gs=perspScale(sy0);
      float gw=roadWAt(sy0,W);
-     float beamY=baseY-dp(170)*gs;
-     float signH=Math.min(dp(54),Math.max(dp(20),dp(48)*gs));
-     float signTop=beamY+dp(8)*gs;
-     if(signTop+signH>0&&signTop<H){
-      int alpha=Math.max(0,Math.min(255,(int)(255*Math.min(1f,Math.max(0f,signD)/0.05f))));
-      float postL=W/2-gw/2-dp(6)*gs;
-      float postR=W/2+gw/2+dp(6)*gs;
-      p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-      p.setStrokeWidth(Math.max(2f,dp(6)*gs));
-      p.setColor(Color.argb(alpha,71,85,105));
-      cv.drawLine(postL,baseY,postL,beamY,p);
-      cv.drawLine(postR,baseY,postR,beamY,p);
-      p.setStyle(Paint.Style.FILL);
-      p.setColor(Color.argb(alpha,51,65,85));
-      cv.drawRect(postL,beamY-Math.max(2f,dp(5)*gs),postR,beamY+dp(3)*gs,p);
-      float sw=Math.min(gw*0.44f,dp(196));
-      for(int sd=-1;sd<=1;sd+=2){
-       float sx=W/2+sd*gw*0.26f;
-       sx=sd<0?Math.max(sw/2+dp(4),Math.min(W/2-sw/2-dp(4),sx))
-              :Math.min(W-sw/2-dp(4),Math.max(W/2+sw/2+dp(4),sx));
-       p.setColor(Color.argb((int)(alpha*0.45f),0,0,0));
-       cv.drawRoundRect(sx-sw/2,signTop+dp(4)*gs,sx+sw/2,
-        signTop+signH+dp(4)*gs,dp(5)*gs,dp(5)*gs,p);
-       p.setColor(Color.argb(alpha,6,95,70));
-       cv.drawRoundRect(sx-sw/2,signTop,sx+sw/2,signTop+signH,
-        dp(5)*gs,dp(5)*gs,p);
-       p.setStyle(Paint.Style.STROKE);
-       p.setStrokeWidth(Math.max(1f,dp(2)*gs));
-       p.setColor(Color.argb(alpha,255,255,255));
-       cv.drawRoundRect(sx-sw/2,signTop,sx+sw/2,signTop+signH,
-        dp(5)*gs,dp(5)*gs,p);
-       p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-       p.setTypeface(Typeface.DEFAULT_BOLD);
-       String[] pair=signPairs[(int)Math.floorMod(signSerial+gk-1,3)];
-       String label=sd<0?pair[0]:pair[1];
-       float ts2=Math.min(dp(17),Math.max(dp(8),dp(15)*gs));
-       p.setTextSize(ts2);
-       while(ts2>dp(7)&&p.measureText(label)>sw-dp(12)){
-        ts2-=dp(1);p.setTextSize(ts2);}
-       p.setColor(Color.argb(alpha,255,255,255));
-       cv.drawText(label,sx,signTop+signH*0.64f,p);
-       p.setTypeface(Typeface.DEFAULT);}}}
+     float signH=Math.min(dp(42),Math.max(dp(16),dp(38)*gs));
+     float beamY=Math.min(baseY-dp(150)*gs,H*0.50f-signH);
+     float signTop=beamY+dp(6)*gs;
+     if(signTop+signH<=0||signTop>=H*0.54f)continue;
+     float fadeIn=Math.max(0f,Math.min(1f,(sy0+0.30f)/0.18f));
+     float fadeOut=sy0>0.62f?Math.max(0f,1f-(sy0-0.62f)/0.24f):1f;
+     int alpha=(int)(255*Math.min(fadeIn,fadeOut));
+     if(alpha<10)continue;
+     float postL=W/2-gw/2-dp(6)*gs;
+     float postR=W/2+gw/2+dp(6)*gs;
+     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+     p.setStrokeWidth(Math.max(2f,dp(5)*gs));
+     p.setColor(Color.argb(alpha,71,85,105));
+     cv.drawLine(postL,baseY,postL,beamY,p);
+     cv.drawLine(postR,baseY,postR,beamY,p);
+     p.setStyle(Paint.Style.FILL);
+     p.setColor(Color.argb(alpha,51,65,85));
+     cv.drawRect(postL,beamY-Math.max(2f,dp(4)*gs),postR,beamY+dp(3)*gs,p);
+     float sw=Math.min(gw*0.40f,dp(168));
+     for(int sd=-1;sd<=1;sd+=2){
+      float sx=W/2+sd*gw*0.24f;
+      sx=sd<0?Math.max(sw/2+dp(4),Math.min(W/2-sw/2-dp(4),sx))
+             :Math.min(W-sw/2-dp(4),Math.max(W/2+sw/2+dp(4),sx));
+      p.setColor(Color.argb(alpha,6,95,70));
+      cv.drawRoundRect(sx-sw/2,signTop,sx+sw/2,signTop+signH,
+       dp(5)*gs,dp(5)*gs,p);
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeWidth(Math.max(1f,dp(2)*gs));
+      p.setColor(Color.argb(alpha,255,255,255));
+      cv.drawRoundRect(sx-sw/2,signTop,sx+sw/2,signTop+signH,
+       dp(5)*gs,dp(5)*gs,p);
+      p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+      p.setTypeface(Typeface.DEFAULT_BOLD);
+      String[] pair=signPairs[(int)Math.floorMod(signSerial+gk-1,3)];
+      String label=sd<0?pair[0]:pair[1];
+      float ts2=Math.min(dp(15),Math.max(dp(8),dp(13)*gs));
+      p.setTextSize(ts2);
+      while(ts2>dp(7)&&p.measureText(label)>sw-dp(12)){
+       ts2-=dp(1);p.setTextSize(ts2);}
+      p.setColor(Color.argb(alpha,255,255,255));
+      cv.drawText(label,sx,signTop+signH*0.64f,p);
+      p.setTypeface(Typeface.DEFAULT);}}
+    }catch(Throwable ignored){p.setShader(null);p.setStyle(Paint.Style.FILL);}
     // ---- player car: emerald rear view, SMALLER than traffic at
     // the same depth (traffic ~0.185W there) so the road ahead and
     // the passable gap stay clearly visible ----
     float px=perspX(carX,0.84f,W),py=perspY(0.84f,H);
-    float pw=W*0.175f;
+    float pw=W*0.142f;
     float tilt=Math.max(-dp(8),Math.min(dp(8),carVelX*dp(9)));
     if(rRunning&&!rPaused&&rSpeedFrac>0.25f){
      for(int i=0;i<5;i++){float age=((now/90+i*37)%100)/100f;
@@ -5468,7 +5634,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      new int[]{0x00000000,0x00000000,0x44000000},
      new float[]{0f,0.65f,1f},Shader.TileMode.CLAMP));
     cv.drawRect(0,0,W,H,p);p.setShader(null);
-    // FX floating points / crash flash
+    // FX floating points / crash flash (isolated from HUD)
+    try{
     Iterator<Fx> fit=racingFx.iterator();
     while(fit.hasNext()){Fx f=fit.next();
      float age=(now-f.start)/(f.text.length()>3?1200f:700f);
@@ -5494,7 +5661,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setStyle(Paint.Style.FILL);
       p.setColor(Color.argb((int)(255*(1-age*0.7f)),255,248,231));
       cv.drawText(f.text,tx2,ty,p);p.setTypeface(Typeface.DEFAULT);}}
-    drawRacingHud(cv,W,H);
+    }catch(Throwable ignored){p.setShader(null);p.setStyle(Paint.Style.FILL);}
+    try{drawRacingHud(cv,W,H);}catch(Throwable ignored){}
     if(animOn()&&"racing".equals(screen)&&!racingFx.isEmpty())
      postInvalidateDelayed(40);}
    public boolean onTouchEvent(MotionEvent e){
@@ -5698,40 +5866,47 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   TrafficCar front=null;
   for(TrafficCar car:traffic){
    if(car.coin||car.y>=0.84f||car.y<0.30f)continue;
-   if(Math.abs(car.x-carX)>0.20f)continue;
+   if(Math.abs(car.x-carX)>0.09f)continue; // immediate front car only
    if(front==null||car.y>front.y)front=car;}
   if(front==null)return;
   front.hornUntil=System.currentTimeMillis()+1600;
-  // choose a free adjacent lane (prefer side farther from player)
-  int curLane=0;float bestD=9f;
-  for(int i=0;i<RACE_LANES.length;i++){
-   float d=Math.abs(RACE_LANES[i]-front.x);
-   if(d<bestD){bestD=d;curLane=i;}}
-  int[] order=carX<=front.x?new int[]{1,-1}:new int[]{-1,1};
-  for(int dir:order){
+  // Move AWAY from the player into the freest adjacent lane.
+  // Lanes are scored by distance from the player's position, so
+  // the car never slides toward the player (v4.9 horn fix), and
+  // occupancy uses the real vehicle sizes so a genuinely free
+  // lane is not rejected.
+  int curLane=raceLaneOf(front.x);
+  int bestLane=-1;float bestScore=-9f;
+  for(int dir=-1;dir<=1;dir+=2){
    int lane=curLane+dir;
    if(lane<0||lane>=RACE_LANES.length)continue;
    float lx=RACE_LANES[lane];boolean free=true;
    for(TrafficCar o:traffic){
     if(o==front||o.coin)continue;
-    if(Math.abs(o.x-lx)<0.11f&&Math.abs(o.y-front.y)<vehGap(front,o)+0.10f)
+    if(Math.abs(o.x-lx)<vehHalfW(o)+vehHalfW(front)+0.015f
+     &&Math.abs(o.y-front.y)<vehHalfH(o)+vehHalfH(front)+0.03f)
      {free=false;break;}}
-   if(free){front.targetX=lx;
-    front.hornDir=lx<front.x?-1:lx>front.x?1:dir;
-    if(animOn())racingFx.add(new Fx(front.x,front.y-0.07f,"📯",0xFFFFD700,0));
-    if(racingBoard!=null)racingBoard.invalidate();
-    return;}}
-  // no fully free lane: nudge toward the roomier side
-  float roomL=front.x-RACE_ROAD_L,roomR=RACE_ROAD_R-front.x;
-  front.targetX=Math.max(RACE_LANES[0],Math.min(RACE_LANES[4],
-   front.x+(roomR>roomL?0.10f:-0.10f)));
-  front.hornDir=front.targetX<front.x?-1:1;
-  if(animOn())racingFx.add(new Fx(front.x,front.y-0.07f,"📯",0xFFFFD700,0));}
+   if(!free)continue;
+   float score=Math.abs(lx-carX); // farther from player = better
+   if(score>bestScore){bestScore=score;bestLane=lane;}}
+  if(bestLane>=0){
+   front.targetX=RACE_LANES[bestLane];
+   front.hornDir=front.targetX<front.x?-1:1;
+  }else{
+   // No fully free lane: nudge away from the player only,
+   // never toward the player / roomier-edge side.
+   float away=front.x>=carX?1f:-1f;
+   float tx=front.x+away*0.10f;
+   tx=Math.max(RACE_LANES[0],Math.min(RACE_LANES[4],tx));
+   if(Math.abs(tx-front.x)<0.01f){front.hornDir=0;return;}
+   front.targetX=tx;front.hornDir=away>0?1:-1;}
+  if(animOn())racingFx.add(new Fx(front.x,front.y-0.07f,"📯",0xFFFFD700,0));
+  if(racingBoard!=null)racingBoard.invalidate();}
  void steerCarTo(float x){
   // Sets the target only; stepRacing moves the car toward it at a
   // capped speed with swept collision, so a fast drag can never
   // teleport through a traffic car.
-  float m=playerHalfW()+0.012f;carTargetX=Math.max(RACE_ROAD_L+m,Math.min(RACE_ROAD_R-m,x));}
+  float m=0.085f;carTargetX=Math.max(RACE_ROAD_L+m,Math.min(RACE_ROAD_R-m,x));}
  // Multi-touch hold: each button tracks its own pointer id, so
  // steering (left thumb) and Brake/Speed (right thumb) work at the
  // same time, and lifting one finger never cancels the other.
@@ -5782,7 +5957,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   handler.removeCallbacks(racingTick);handler.postDelayed(racingTick,16);startEngineSound();
   setBigStart("",false);if(racingBoard!=null)racingBoard.invalidate();}
  void startRacing(){rRunMode=rMode;traffic.clear();racingFx.clear();
-  rScore=0;rCoins=0;rOvertaken=0;rDistance=0;rElapsedMs=0;wheelAngle=0;tiltSteer=0;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
+  rScore=0;rCoins=0;rOvertaken=0;rDistance=0;rElapsedMs=0;wheelAngle=0;tiltSteer=0;tiltCalibrated=false;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
   rMode=raceMode();rRunMode=rMode;
   rSpawnMs=350;rCoinMs=1400;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
@@ -5828,7 +6003,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    int roll=racingRandom.nextInt(100);
    int type=roll<62?0:roll<80?1:2;
    TrafficCar probe=new TrafficCar(0,0,0,0,false);probe.type=type;
-   float spawnY=-vehHalfH(probe)-(type==1?0.10f:0.03f)-stagger; // staggered; trucks enter gradually, never cut in
+   float spawnY=-0.34f-vehHalfH(probe)-stagger; // far beyond horizon: grows in, no pop-in // staggered; trucks enter gradually, never cut in
    stagger+=0.20f+racingRandom.nextFloat()*0.08f;
    float rel=type==1?0.46f+racingRandom.nextFloat()*0.10f
     :type==2?0.72f+racingRandom.nextFloat()*0.10f
@@ -5842,13 +6017,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   java.util.List<Integer> clear=new ArrayList<>();
   for(int ln=0;ln<5;ln++){boolean ok=true;
    for(TrafficCar it:traffic)
-    if(Math.abs(it.x-RACE_LANES[ln])<0.07f
-     &&it.y<vehHalfH(it)+0.10f){ok=false;break;}
+    if(!it.coin&&Math.abs(it.x-RACE_LANES[ln])<0.10f
+     &&it.y<0.78f){ok=false;break;} // whole visible lane must be clear
    if(ok)clear.add(ln);}
   if(clear.isEmpty())return;
   int lane=clear.get(racingRandom.nextInt(clear.size()));
   TrafficCar coin=new TrafficCar(RACE_LANES[lane],0,1f,0xFFFFD700,true);
-  coin.y=-0.30f;traffic.add(coin);} // beyond horizon, grows in smoothly
+  coin.y=-0.36f;traffic.add(coin);} // beyond horizon, grows in smoothly
  // Swept AABB: does segment (x0,y0)->(x1,y1) in relative space enter
  // the box [-hx,hx]x[-hy,hy]? Catches fast pass-through between ticks.
  boolean sweptHit(float x0,float y0,float x1,float y1,float hx,float hy){
@@ -5881,9 +6056,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   float targetFrac=cruiseFrac*(0.72f+0.28f*rRamp);
   float scrub=Math.min(0.30f,Math.abs(carVelX)*0.22f);
   targetFrac*=1f-scrub;
-  float accel=targetFrac>rSpeedFrac?0.16f:0.55f; // settle faster than build
-  if(rThrottle>0){targetFrac=1f-scrub*0.25f;accel=0.30f;} // -> mode max km/h
-  else if(rThrottle<0){targetFrac=25f/RACE_MAX_KMH[rMode];accel=1.15f;
+  float accel=targetFrac>rSpeedFrac?0.15f:0.34f; // smooth settle, no abrupt drop
+  if(rThrottle>0){targetFrac=1f-scrub*0.25f;accel=0.26f;} // -> mode max km/h, builds smoothly
+  else if(rThrottle<0){targetFrac=25f/RACE_MAX_KMH[rMode];accel=90f/RACE_MAX_KMH[rMode]; // ~90 km/h per second, firm but smooth
    if(rSpeedFrac>0.45f)playGameSound("steer");} // tyre squeal under braking
   if(rSpeedFrac<targetFrac)rSpeedFrac=Math.min(targetFrac,rSpeedFrac+accel*dt);
   else rSpeedFrac=Math.max(targetFrac,rSpeedFrac-accel*dt);
@@ -5893,16 +6068,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   roadOffset+=rel*dt;
   rDistance+=raceKmh()/3.6f*dt;
   rElapsedMs+=dtMs;
-  if(rSteerDir!=0)steerCarTo(carTargetX+rSteerDir*0.95f*dt);
+  if(rSteerDir!=0)steerCarTo(carTargetX+rSteerDir*1.08f*dt);
   if(rControlMode==1){
    if(!wheelTouching&&wheelAngle!=0){
-    float back=Math.signum(wheelAngle)*Math.min(Math.abs(wheelAngle),260f*dt);
+    float back=Math.signum(wheelAngle)*Math.min(Math.abs(wheelAngle),420f*dt);
     wheelAngle-=back;
     if(racingWheelView!=null)racingWheelView.invalidate();}
-   if(Math.abs(wheelAngle)>4f)
-    steerCarTo(carTargetX+(wheelAngle/125f)*0.95f*dt);}
+   if(Math.abs(wheelAngle)>2f)
+    steerCarTo(carTargetX+(wheelAngle/92f)*1.10f*dt);} // direct wheel response
   else if(rControlMode==2&&tiltSteer!=0)
-   steerCarTo(carTargetX+tiltSteer*0.95f*dt);
+   steerCarTo(carTargetX+tiltSteer*1.08f*dt);
   rSpawnMs-=dtMs;
   int spawnEvery=new int[]{1250,950,720,520}[rMode]; // Easy sparse traffic
   if(rSpawnMs<=0){int before=traffic.size();spawnTraffic();
@@ -5921,14 +6096,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    // friction damps it (inertia — no instant direction change),
    // counter-steering brakes lateral motion harder.
    float err=carTargetX-carX;
-   float desiredVel=Math.max(-1.35f,Math.min(1.35f,err*7f));
+   float desiredVel=Math.max(-1.55f,Math.min(1.55f,err*8.5f));
    boolean counterSteer=carVelX*desiredVel<0;
-   float latAccel=counterSteer?11f:6.5f;
+   float latAccel=counterSteer?13f:8.5f;
    if(carVelX<desiredVel)carVelX=Math.min(desiredVel,carVelX+latAccel*sdt);
    else carVelX=Math.max(desiredVel,carVelX-latAccel*sdt);
-   carVelX*=Math.max(0f,1f-1.6f*sdt); // rolling friction
+   carVelX*=Math.max(0f,1f-1.1f*sdt); // rolling friction
    carX+=carVelX*sdt;
-   float edgeM=playerHalfW()+0.012f;
+   float edgeM=0.085f; // edge-lane centre reachable, whole car still on road + screen
    if(carX<RACE_ROAD_L+edgeM){carX=RACE_ROAD_L+edgeM;carVelX=Math.max(0,carVelX);}
    if(carX>RACE_ROAD_R-edgeM){carX=RACE_ROAD_R-edgeM;carVelX=Math.min(0,carVelX);}
    // same-lane spacing is handled by braking + floor below;
@@ -5937,6 +6112,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    // horned front car slides toward its free lane
    for(TrafficCar car:traffic){
     if(car.coin||car.targetX<0)continue;
+    if(System.currentTimeMillis()>car.hornUntil){car.targetX=-1;continue;} // horn move expires
     float dx=car.targetX-car.x;
     float hornStep=Math.signum(dx)*Math.min(Math.abs(dx),0.38f*sdt);
     boolean blocked=false;
@@ -5970,18 +6146,35 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      float tAccel=want>car.curRel?0.35f:1.6f; // braking stronger than accelerating
      if(car.curRel<want)car.curRel=Math.min(want,car.curRel+tAccel*sdt);
      else car.curRel=Math.max(want,car.curRel-tAccel*sdt);
-     car.y+=rel*(1f-car.curRel)*sdt;
-     if(car.y<floorY)car.y=floorY;} // never pass through front vehicle
+     float newY=car.y+rel*(1f-car.curRel)*sdt;
+     // Never teleport toward the player (floor snap caused cars to
+     // vanish/reappear into accidents): only cap the advance if the
+     // car was behind the floor; if already overlapping, braking
+     // above reopens the gap gradually.
+     if(car.y>=floorY&&newY<floorY)newY=floorY;
+     car.y=newY;}
     if(car.coin){
-     // Coin touching ANY traffic vehicle: removed, NO points.
-     // Only the player car collecting it earns the coin.
+     // Coin must never visually enter a traffic vehicle (v4.9):
+     // separation uses the DRAWN sizes (larger than hitboxes), and
+     // the coin is moved to a clear lane early or removed before
+     // any visual overlap. No points either way; only the player
+     // collecting it earns the coin.
      boolean touchesTraffic=false;
      for(TrafficCar o:traffic){
       if(o.coin)continue;
-      if(Math.abs(o.x-car.x)<vehHalfW(o)+vehHalfW(car)
-       &&Math.abs(o.y-car.y)<vehHalfH(o)+vehHalfH(car))
+      if(Math.abs(o.x-car.x)<0.145f&&Math.abs(o.y-car.y)<0.175f)
        {touchesTraffic=true;break;}}
-     if(touchesTraffic){it.remove();continue;}
+     if(touchesTraffic){
+      boolean moved=false;
+      if(car.y<0.45f){
+       for(int ln=0;ln<5&&!moved;ln++){
+        boolean clear=true;
+        for(TrafficCar o:traffic){
+         if(o.coin)continue;
+         if(Math.abs(o.x-RACE_LANES[ln])<0.145f
+          &&Math.abs(o.y-car.y)<0.30f){clear=false;break;}}
+        if(clear){car.x=RACE_LANES[ln];moved=true;}}}
+      if(!moved){it.remove();continue;}}
      float hx=(playerHalfW()+vehHalfW(car))*0.98f;
      float hy=(playerHalfH()+vehHalfH(car))*0.98f;
      if(sweptHit(car.x-prevCarX,prevY-playerY,
