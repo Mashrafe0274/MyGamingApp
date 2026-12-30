@@ -384,3 +384,5 @@ Streak ৭৩০ দিন, Level ৭৫, মোট ৩,০০০ গেম, স
 
 
 **v7.2:** 🛠️ Garage-এর উপরে আলাদা **🏎️ Car / 🐍 Snake / ❌⭕ Tic Tac Toe** ট্যাব — প্রতিটি ট্যাবের ভেতরে শুধু সেই গেমের Skin/Design/Theme/গাড়ির জিনিস থাকবে। কোনো গেমের Setup থেকে Garage খুললে সেই গেমের ট্যাবই প্রথমে খুলবে।
+
+**v7.3:** 📯 সব Horn-এর শব্দ নতুন করে আসল Horn-এর মতো করা হয়েছে — আগের sine-ভিত্তিক শব্দ Organ/Beeper-এর মতো শোনাত। এখন প্রতিটি Horn আসল গাড়ির Dual-Tone (Classic ৪১০+৫০০ Hz), Diaphragm-এর Buzzy Reed Waveform, ১.৮–৩.৫ kHz Tone-Disc Overtone, Pitch Spin-Up, Beating/Roughness ও Air Noiseসহ তৈরি (`scripts/generate_horns.py`)। Truck/Train-এ গভীর Air Horn, Sports-এ Sharp Pair, Musical/Royal-এও একই আসল Horn Timbre।
