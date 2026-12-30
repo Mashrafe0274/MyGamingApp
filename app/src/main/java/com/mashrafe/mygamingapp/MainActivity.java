@@ -144,7 +144,7 @@ public class MainActivity extends Activity{
    {"🧠",t("Extra Quiz Category ও প্রশ্ন","Extra quiz categories & questions"),
     t("১ মাস থেকেই: প্রযুক্তি, কঠিন বিজ্ঞান, বিশ্ব ভূগোল, সাহিত্য — আরও ","From 1 month: technology, hard science, geography, literature — ")+num(GoldQuizData.ALL.size())+t("টি প্রশ্ন"," extra questions"),
     t("সাধারণ Quiz","Normal quiz"),
-    t("মোট ","")+num(QuizData.ALL.size())+t("টি বাংলা সাধারণ জ্ঞান প্রশ্ন, Category, Timer, Result"," Bangla GK questions, categories, timer, results")},
+    t("মোট ","")+num(QuizData.ALL.size())+t("টি বাংলা সাধারণ জ্ঞান প্রশ্ন, রাউন্ডে ৫–৩০টি প্রশ্ন বাছাই, Category, Timer, Result"," Bangla GK questions, choose 5–30 questions per round, categories, timer, results")},
    {"🔥",t("Hard Level","Hard levels"),
     t("৩ মাস থেকে Snake Extreme Speed ও গণিত Hard; ৬ মাস থেকে Quiz Hard Mode (প্রশ্নে ১০ সেকেন্ড, দ্বিগুণ Points)","From 3 months: Snake Extreme speed & Math Hard; from 6 months: Quiz Hard Mode (10 sec/question, double points)"),
     t("সাধারণ Level","Normal levels"),
@@ -164,7 +164,7 @@ public class MainActivity extends Activity{
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছু + Quiz Hard-এ দ্বিগুণ Points (৬ মাস থেকে)","Everything in Normal + double points in Quiz Hard (from 6 months)"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
-    t("মোট Points, Player Level ও Title, Progress Bar, প্রতিদিনের Streak, সেরা Score-এর Graph, গেম অনুযায়ী হিসাব, সাম্প্রতিক খেলা","Total points, player level & titles, progress bar, daily streak, best-score graph, per-game stats, recent games")},
+    t("মোট Points-এর পাশাপাশি প্রতিটি গেমের আলাদা Points, Player Level ও Title, Progress Bar, প্রতিদিনের Streak, সেরা Score-এর Graph, গেম অনুযায়ী হিসাব, সাম্প্রতিক খেলা","Total points plus separate points for every game, player level & titles, progress bar, daily streak, best-score graph, per-game stats, recent games")},
    {"🏆",t("Exclusive Gold Badge","Exclusive Gold badges"),
     t("Gold Member ও Gold Quiz Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member & Gold Quiz badges (from 1 month) + Lifetime badge (Lifetime only)"),
     t("সাধারণ Badges","Normal badges"),
@@ -263,6 +263,27 @@ public class MainActivity extends Activity{
   else if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL)view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();return false;});}
  // ---------- scores / level / streak ----------
  int totalPoints(){return sp().getInt("total_points",0);}
+ static final String[] POINT_GAMES={"snake","puzzle","quiz","number","math"};
+ /** One-time split of the old combined total into per-game points.
+     Points always equalled the recorded score, so recent history
+     (kept for the last 50 games) gives the exact split for normal
+     use; anything older than that stays as clearly-labelled legacy
+     points instead of being guessed into a game. */
+ void ensurePerGamePoints(){
+  if(sp().getBoolean("points_split_v1",false))return;
+  SharedPreferences.Editor e=sp().edit();
+  Map<String,Integer> sums=new HashMap<>();int histSum=0;
+  String hist=sp().getString("history","");
+  if(!hist.isEmpty())for(String part:hist.split(";")){String[] f=part.split(":");
+   if(f.length<2)continue;int sc;try{sc=Integer.parseInt(f[1]);}catch(Exception ex){continue;}
+   if(sc<0)continue;boolean known=false;for(String g:POINT_GAMES)if(g.equals(f[0]))known=true;
+   if(!known)continue;sums.put(f[0],sums.getOrDefault(f[0],0)+sc);histSum+=sc;}
+  for(String g:POINT_GAMES)if(!sp().contains("points_"+g))e.putInt("points_"+g,sums.getOrDefault(g,0));
+  int allocated=0;for(String g:POINT_GAMES)allocated+=sp().contains("points_"+g)?sp().getInt("points_"+g,0):sums.getOrDefault(g,0);
+  if(!sp().contains("points_legacy"))e.putInt("points_legacy",Math.max(0,totalPoints()-allocated));
+  e.putBoolean("points_split_v1",true);e.apply();}
+ int gamePoints(String game){ensurePerGamePoints();return sp().getInt("points_"+game,0);}
+ int legacyPoints(){ensurePerGamePoints();return sp().getInt("points_legacy",0);}
  int level(){return 1+totalPoints()/500;}
  int levelProgressPct(){return (totalPoints()%500)*100/500;}
  String levelTitle(){int l=level();if(l>=10)return t("কিংবদন্তি","Legend");if(l>=7)return t("মাস্টার","Master");if(l>=5)return t("চ্যাম্পিয়ন","Champion");if(l>=3)return t("প্রো খেলোয়াড়","Pro Player");if(l>=2)return t("উদীয়মান তারকা","Rising Star");return t("নতুন খেলোয়াড়","New Player");}
@@ -275,8 +296,10 @@ public class MainActivity extends Activity{
    .putInt("best_streak",Math.max(streak,sp().getInt("best_streak",0))).apply();}
  /** Record a finished game: points added to total, best score kept, history appended. */
  void recordGame(String game,int score,int points){
+  ensurePerGamePoints();
   SharedPreferences.Editor e=sp().edit();
   e.putInt("total_points",totalPoints()+Math.max(0,points));
+  e.putInt("points_"+game,sp().getInt("points_"+game,0)+Math.max(0,points));
   e.putInt("played_"+game,sp().getInt("played_"+game,0)+1);
   if(score>sp().getInt("best_"+game,0))e.putInt("best_"+game,score);
   String hist=sp().getString("history","");String entry=game+":"+score+":"+System.currentTimeMillis();
@@ -377,13 +400,13 @@ public class MainActivity extends Activity{
   c.setOnClickListener(v->{feedback(true);play.run();});pressAnim(c);parent.addView(c);return c;}
  void addGameCards(LinearLayout l){
   gameCard(l,"🐍","Snake",t("খাবার খেয়ে লম্বা হোন, দেয়ালে ধাক্কা খাবেন না! Swipe বা বোতাম দিয়ে চালান।","Eat, grow, don't crash! Swipe or use buttons."),
-   t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0)),()->showSnake());
+   "⭐ "+t("Snake Points: ","Snake points: ")+num(gamePoints("snake"))+"  •  "+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0)),()->showSnake());
   gameCard(l,"🧩",t("Puzzle (স্লাইডিং ধাঁধা)","Sliding Puzzle"),t("টাইল সাজিয়ে ১, ২, ৩… ক্রম মেলান। 3×3 ও 4×4 দুটোই আছে।","Slide tiles into 1, 2, 3… order. 3×3 and 4×4."),
-   sp().getInt("best_puzzle_time3",0)>0?t("সেরা সময় (3×3): ","Best time (3×3): ")+num(sp().getInt("best_puzzle_time3",0))+t(" সেকেন্ড"," sec"):t("এখনো খেলা হয়নি — প্রথম জয়টা আপনার হোক!","Not played yet — be the first to win!"),()->showPuzzle());
+   "⭐ "+t("Puzzle Points: ","Puzzle points: ")+num(gamePoints("puzzle"))+(sp().getInt("best_puzzle_time3",0)>0?"  •  "+t("সেরা সময় (3×3): ","Best time (3×3): ")+num(sp().getInt("best_puzzle_time3",0))+t(" সেকেন্ড"," sec"):t("  •  এখনো খেলা হয়নি","  •  Not played yet")),()->showPuzzle());
   gameCard(l,"🧠","Quiz",t("বাংলা সাধারণ জ্ঞান — ","Bangla general knowledge — ")+num(QuizData.ALL.size())+t("টি প্রশ্ন, প্রতি প্রশ্নে Timer ও 50/50 Lifeline।"," questions, timer + 50/50 lifeline."),
-   t("সেরা Score: ","Best score: ")+num(sp().getInt("best_quiz",0)),()->showQuizStart());
+   "⭐ "+t("Quiz Points: ","Quiz points: ")+num(gamePoints("quiz"))+"  •  "+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_quiz",0)),()->showQuizStart());
   gameCard(l,"🔢",t("Number (সংখ্যা ও গণিত)","Number & Math"),t("১–১০০ সংখ্যা অনুমান আর দ্রুত যোগ-বিয়োগ-গুণের চ্যালেঞ্জ।","Guess 1–100 plus quick + − × math challenge."),
-   t("সেরা Score: ","Best score: ")+num(Math.max(sp().getInt("best_number",0),sp().getInt("best_math",0))),()->showNumber(0));
+   "⭐ "+t("সংখ্যা Points: ","Number points: ")+num(gamePoints("number"))+"  •  "+t("গণিত Points: ","Math points: ")+num(gamePoints("math")),()->showNumber(0));
  }
  void showHome(){stopTimers();screen="home";tab="home";backTo=null;palette();LinearLayout l=col();
   String name=sp().getString("profile_name","");
@@ -403,6 +426,17 @@ public class MainActivity extends Activity{
   ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setProgress(levelProgressPct());
   pb.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);hero.addView(pb);
   hero.addView(tv(t("পরের Level-এর জন্য আর ","")+num(500-(totalPoints()%500))+t(" Points লাগবে"," points to next level"),12,MUTED));
+  addGap(hero,12);
+  hero.addView(tv(t("🎮 গেম অনুযায়ী আলাদা Points","🎮 Points by game"),15,TEXT,true));addGap(hero,6);
+  String[][] pointRows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"🧠 Quiz","quiz"},
+   {"🔢 "+t("সংখ্যা অনুমান","Number Guess"),"number"},{"➗ "+t("গণিত","Math"),"math"}};
+  for(String[] pr:pointRows){LinearLayout prow=row();prow.setPadding(dp(10),dp(7),dp(10),dp(7));
+   prow.setBackground(bg(CARD,12,1,LINE));
+   TextView pn=tv(pr[0],14,TEXT,true);pn.setLayoutParams(weight());prow.addView(pn);
+   prow.addView(tv("⭐ "+num(gamePoints(pr[1]))+t(" Points"," points"),14,ACCENT,true));
+   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.setMargins(0,0,0,dp(6));
+   prow.setLayoutParams(pp);hero.addView(prow);}
+  if(legacyPoints()>0)hero.addView(tv(t("🕰 আগের জমানো Points (কোন গেমের তা পুরোনো হিসাব থেকে জানা যায়নি): ","🕰 Earlier points (game not recorded in old data): ")+num(legacyPoints()),12,MUTED));
   l.addView(hero);
   section(l,t("🎮 গেমস","🎮 Games"));addGameCards(l);
   LinearLayout goldCard=card();goldCard.setBackground(grad(0xFF8A6508,0xFFD4AF37,18));
@@ -443,7 +477,7 @@ public class MainActivity extends Activity{
   section(l,t("কীভাবে খেলবেন","How to play"));
   String[][] how={{t("🐍 Snake","🐍 Snake"),t("Swipe করুন বা নিচের বোতাম চাপুন। খাবার খেলে Score ও লম্বা বাড়বে। নিজের শরীরে বা দেয়ালে লাগলেই Game Over।","Swipe or tap buttons. Eating grows you and your score. Hitting wall/body ends the game.")},
    {t("🧩 Puzzle","🧩 Puzzle"),t("ফাঁকা জায়গার পাশের টাইলে চাপ দিন, টাইল সরে যাবে। সব সংখ্যা ক্রমে সাজালেই জয়।","Tap a tile next to the blank to slide it. Arrange all numbers in order to win.")},
-   {t("🧠 Quiz","🧠 Quiz"),t("প্রতি রাউন্ডে ১০ প্রশ্ন, প্রতি প্রশ্নে ২০ সেকেন্ড। দ্রুত সঠিক উত্তরে বোনাস Points। Normal-এ একবার 50/50 Lifeline, Gold-এ Unlimited ⭐।","10 questions per round, 20 seconds each. Fast correct answers earn bonus. Normal: one 50/50 lifeline; Gold: unlimited ⭐.")},
+   {t("🧠 Quiz","🧠 Quiz"),t("রাউন্ডে ৫, ১০, ১৫, ২০ বা ৩০টি প্রশ্ন বাছতে পারবেন, প্রতি প্রশ্নে ২০ সেকেন্ড। দ্রুত সঠিক উত্তরে বোনাস Points। Normal-এ একবার 50/50 Lifeline, Gold-এ Unlimited ⭐।","Choose 5, 10, 15, 20 or 30 questions per round, 20 seconds each. Fast correct answers earn bonus. Normal: one 50/50 lifeline; Gold: unlimited ⭐.")},
    {t("🔢 Number","🔢 Number"),t("সংখ্যা অনুমানে কম চেষ্টায় জিতলে বেশি Points। গণিতে Timer শেষ হওয়ার আগে ১০টি অঙ্ক করুন।","Fewer guesses = more points. In Math, solve 10 sums before time runs out.")}};
   for(String[] h:how){LinearLayout c=card();c.addView(tv(h[0],16,TEXT,true));c.addView(tv(h[1],14,MUTED));l.addView(c);}
   scaffold(l,"games");}
@@ -507,7 +541,10 @@ public class MainActivity extends Activity{
    String extra="";
    if(r[1].equals("puzzle")&&sp().getInt("best_puzzle_time3",0)>0)extra=t(" • সেরা সময় 3×3: "," • Best 3×3: ")+num(sp().getInt("best_puzzle_time3",0))+t(" সেকেন্ড","s");
    texts.addView(tv(t("খেলা হয়েছে ","Played ")+num(sp().getInt("played_"+r[1],0))+t(" বার"," times")+extra,13,MUTED));rr.addView(texts);
-   rr.addView(tv(t("সেরা ","Best ")+num(sp().getInt("best_"+r[1],0)),16,ACCENT,true));c.addView(rr);l.addView(c);}
+   LinearLayout vals=col();vals.setGravity(Gravity.END);
+   TextView pv=tv("⭐ "+num(gamePoints(r[1]))+t(" Points"," points"),16,ACCENT,true);pv.setGravity(Gravity.END);vals.addView(pv);
+   TextView bv=tv(t("সেরা Score ","Best score ")+num(sp().getInt("best_"+r[1],0)),13,MUTED,true);bv.setGravity(Gravity.END);vals.addView(bv);
+   rr.addView(vals);c.addView(rr);l.addView(c);}
   section(l,t("সাম্প্রতিক খেলা","Recent Games"));
   String hist=sp().getString("history","");
   if(hist.isEmpty()){LinearLayout c=card();c.addView(tv(t("এখনো কোনো খেলার রেকর্ড নেই। প্রথম গেমটা শেষ করলেই এখানে দেখা যাবে।","No game records yet. Finish your first game and it will show here."),14,MUTED));l.addView(c);}
@@ -839,9 +876,14 @@ public class MainActivity extends Activity{
     ()->{startPuzzle();showPuzzle();});}}
  // ---------- Quiz ----------
  String qCategory="all";boolean qHard=false;
- Map<String,LinearLayout> qCatRows=new LinkedHashMap<>(),qModeRows=new LinkedHashMap<>();
- Map<String,String> qCatBaseSub=new LinkedHashMap<>(),qModeBaseSub=new LinkedHashMap<>();
+ Map<String,LinearLayout> qCatRows=new LinkedHashMap<>(),qModeRows=new LinkedHashMap<>(),qCountRows=new LinkedHashMap<>();
+ Map<String,String> qCatBaseSub=new LinkedHashMap<>(),qModeBaseSub=new LinkedHashMap<>(),qCountBaseSub=new LinkedHashMap<>();
+ List<Button> qStartBtns=new ArrayList<>();
  TextView qSelectionInfo;
+ static final int[] QUIZ_COUNTS={5,10,15,20,30};
+ int quizQuestionCount(){int n=sp().getInt("quiz_question_count",10);
+  for(int c:QUIZ_COUNTS)if(c==n)return n;return 10;}
+ int quizRoundSize(){return Math.min(quizQuestionCount(),Math.max(1,quizCountFor(qCategory)));}
  int quizCountFor(String key){
   if(key.startsWith("gold:")){String want=key.substring(5);int n=0;for(QuizData.Q q:GoldQuizData.ALL)if(want.equals("all")||want.equals(q.catEn))n++;return n;}
   if(key.equals("all"))return QuizData.ALL.size();
@@ -855,22 +897,40 @@ public class MainActivity extends Activity{
    boolean sel=("hard".equals(e.getKey())==qHard);LinearLayout r=e.getValue();TextView sub=(TextView)r.getTag();
    if(sub!=null)sub.setText((sel?t("✅ চালু আছে • ","✅ On • "):"")+qModeBaseSub.getOrDefault(e.getKey(),""));
    r.setBackground(ripple(modernGrad(sel?blend(CARD2,ACCENT,0.30f):blend(CARD,0xFFFFFFFF,0.04f),sel?blend(CARD,ACCENT,0.16f):CARD,20,sel?2:1,sel?ACCENT:LINE),blend(ACCENT,0x00000000,0.5f)));}
-  if(qSelectionInfo!=null)qSelectionInfo.setText(t("বাছাই করা Category থেকে ","")+num(quizCountFor(qCategory))+t("টি প্রশ্নের মধ্যে ১০টি আসবে"," questions available • 10 per round")
-   +(quizHardActive()?t(" • 🔥 Hard Mode"," • 🔥 Hard Mode"):""));}
+  for(Map.Entry<String,LinearLayout> e:qCountRows.entrySet()){
+   boolean sel=Integer.parseInt(e.getKey())==quizQuestionCount();LinearLayout r=e.getValue();TextView sub=(TextView)r.getTag();
+   if(sub!=null)sub.setText((sel?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")+qCountBaseSub.getOrDefault(e.getKey(),""));
+   r.setBackground(ripple(modernGrad(sel?blend(CARD2,ACCENT,0.30f):blend(CARD,0xFFFFFFFF,0.04f),sel?blend(CARD,ACCENT,0.16f):CARD,20,sel?2:1,sel?ACCENT:LINE),blend(ACCENT,0x00000000,0.5f)));}
+  int available=quizCountFor(qCategory),round=quizRoundSize();
+  if(qSelectionInfo!=null)qSelectionInfo.setText(t("বাছাই করা Category-তে ","")+num(available)
+   +t("টি প্রশ্ন আছে • এই রাউন্ডে আসবে "," questions in this category • This round: ")+num(round)+t("টি প্রশ্ন"," questions")
+   +(round<quizQuestionCount()?t(" (Category-তে এর বেশি প্রশ্ন নেই)"," (category has no more)"): "")
+   +(quizHardActive()?t(" • 🔥 Hard Mode"," • 🔥 Hard Mode"):""));
+  for(Button b:qStartBtns)b.setText(t("▶ ","▶ ")+num(round)+t("টি প্রশ্নের Quiz শুরু করুন","-question Quiz — Start"));}
  void showQuizStart(){stopTimers();screen="quizstart";backTo=()->showGames();palette();LinearLayout l=col();
-  qCatRows.clear();qModeRows.clear();qCatBaseSub.clear();qModeBaseSub.clear();
+  qCatRows.clear();qModeRows.clear();qCountRows.clear();qCatBaseSub.clear();qModeBaseSub.clear();qCountBaseSub.clear();qStartBtns.clear();
   pageTitle(l,"🧠 Quiz",()->showGames());
   LinearLayout c=card();c.setBackground(modernGrad(0xFF075985,0xFF0B4229,28,1,0xFF38BDF8));c.setElevation(dp(8));
   c.addView(chip(t("🇧🇩 বাংলাদেশ + 🌍 বিশ্ব • সাম্প্রতিক তথ্যসহ","🇧🇩 Bangladesh + 🌍 World • Recent facts"),0xFF7DD3FC));
   addGap(c,10);
   c.addView(tv(t("বাংলা সাধারণ জ্ঞান","Bangla General Knowledge"),23,0xFFFFFFFF,true));
   c.addView(tv(t("মোট ","")+num(QuizData.ALL.size())+t("টি প্রশ্ন"," questions")+(hasTier(Gold.TIER_QUIZ_EXTRA)?" + "+num(GoldQuizData.ALL.size())+t("টি Gold প্রশ্ন ⭐"," Gold questions ⭐"):"")
-   +t("\nপ্রতি রাউন্ডে ১০ প্রশ্ন • প্রতি প্রশ্নে ২০ সেকেন্ড • দ্রুত সঠিক উত্তরে বোনাস\nসেরা Score: ","\n10 questions/round • 20 sec each • fast answers = bonus\nBest score: ")+num(sp().getInt("best_quiz",0)),14,0xFFE0F2FE));
+   +t("\nরাউন্ডে কয়টি প্রশ্ন খেলবেন নিচে বাছুন • প্রতি প্রশ্নে ২০ সেকেন্ড • দ্রুত সঠিক উত্তরে বোনাস\nসেরা Score: ","\nChoose how many questions per round below • 20 sec each • fast answers = bonus\nBest score: ")+num(sp().getInt("best_quiz",0))
+   +t("  •  Quiz Points: ","  •  Quiz points: ")+num(gamePoints("quiz")),14,0xFFE0F2FE));
   l.addView(c);
   // Start is visible immediately; category/mode taps update in place below.
   Button startTop=btn(t("▶ এখনই Quiz শুরু করুন","▶ Start Quiz Now"),true);startTop.setTextSize(ts(17));
-  startTop.setOnClickListener(v->{feedback(true);startQuiz();});l.addView(startTop);addGap(l,8);
+  startTop.setOnClickListener(v->{feedback(true);startQuiz();});l.addView(startTop);qStartBtns.add(startTop);addGap(l,8);
   qSelectionInfo=tv("",13,ACCENT,true);qSelectionInfo.setGravity(Gravity.CENTER);l.addView(qSelectionInfo);
+  section(l,t("❓ কয়টি প্রশ্ন খেলবেন?","❓ How many questions?"));
+  for(int qc:QUIZ_COUNTS){final int count=qc;
+   String base=t("প্রতি প্রশ্নে ২০ সেকেন্ড","20 seconds per question")
+    +(count==5?t(" • ছোট্ট রাউন্ড"," • Quick round"):count==10?t(" • সাধারণ রাউন্ড"," • Standard round")
+     :count==30?t(" • লম্বা রাউন্ড, বেশি Points-এর সুযোগ"," • Long round, more points to earn"):"");
+   qCountBaseSub.put(String.valueOf(count),base);
+   LinearLayout r=menuRow(l,"❓",num(count)+t("টি প্রশ্ন"," questions"),base,
+    ()->{sp().edit().putInt("quiz_question_count",count).apply();refreshQuizSelection();});
+   qCountRows.put(String.valueOf(count),r);}
   section(l,t("Category বাছুন","Choose Category"));
   LinkedHashMap<String,String> cats=new LinkedHashMap<>();
   cats.put("all",t("🌐 সব Category","🌐 All Categories"));
@@ -903,7 +963,7 @@ public class MainActivity extends Activity{
    ()->{if(!hasTier(Gold.TIER_QUIZ_HARD)){goldGate("Quiz Hard Mode","Quiz Hard Mode",Gold.TIER_QUIZ_HARD);return;}qHard=true;refreshQuizSelection();}));
   addGap(l,8);
   Button start=btn(t("▶ Quiz শুরু করুন","▶ Start Quiz"),true);start.setTextSize(ts(17));
-  start.setOnClickListener(v->{feedback(true);startQuiz();});l.addView(start);
+  start.setOnClickListener(v->{feedback(true);startQuiz();});l.addView(start);qStartBtns.add(start);
   scaffold(l,"games");refreshQuizSelection();}
  void startQuiz(){List<QuizData.Q> pool=new ArrayList<>();
   if(qCategory.startsWith("gold:")){if(!hasTier(Gold.TIER_QUIZ_EXTRA)){goldGate("Gold Quiz","Gold Quiz",Gold.TIER_QUIZ_EXTRA);return;}
@@ -912,7 +972,7 @@ public class MainActivity extends Activity{
    sp().edit().putBoolean("badge_goldquiz",true).apply();}
   else for(QuizData.Q q:QuizData.ALL)if(qCategory.equals("all")||qCategory.equals(q.catEn))pool.add(q);
   if(pool.isEmpty())pool.addAll(QuizData.ALL);
-  Collections.shuffle(pool);qRound=new ArrayList<>(pool.subList(0,Math.min(10,pool.size())));
+  Collections.shuffle(pool);qRound=new ArrayList<>(pool.subList(0,Math.min(quizQuestionCount(),pool.size())));
   qIdx=0;qScore=0;qCorrect=0;qLife=false;qRecorded=false;showQuizQuestion();}
  List<Integer> qOrder=new ArrayList<>();List<Button> qBtns=new ArrayList<>();Button qLifeBtn;TextView quizHeadTv;
  void showQuizQuestion(){stopTimers();screen="quiz";backTo=()->showQuizStart();palette();qAnswered=false;
@@ -967,8 +1027,8 @@ public class MainActivity extends Activity{
   String msg=t("সঠিক উত্তর: ","Correct: ")+num(qCorrect)+"/"+num(qRound.size())
    +"\nScore: "+num(qScore)+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_quiz",0))
    +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")"
-   +(qCorrect>=8?t("\n🌟 অসাধারণ!"," \n🌟 Excellent!"):qCorrect>=5?t("\n👍 ভালো করেছেন!","\n👍 Well done!"):t("\n💪 আবার চেষ্টা করুন, পারবেন!","\n💪 Try again, you can do it!"));
-  if(qCorrect>=8||qScore>=sp().getInt("best_quiz",0))celebrate(t("🧠 Quiz শেষ!","🧠 Quiz Finished!"),msg,()->startQuiz());
+   +(qCorrect*5>=qRound.size()*4?t("\n🌟 অসাধারণ!"," \n🌟 Excellent!"):qCorrect*2>=qRound.size()?t("\n👍 ভালো করেছেন!","\n👍 Well done!"):t("\n💪 আবার চেষ্টা করুন, পারবেন!","\n💪 Try again, you can do it!"));
+  if(qCorrect*5>=qRound.size()*4||qScore>=sp().getInt("best_quiz",0))celebrate(t("🧠 Quiz শেষ!","🧠 Quiz Finished!"),msg,()->startQuiz());
   else new AlertDialog.Builder(this,dlgTheme()).setTitle(t("🧠 Quiz শেষ!","🧠 Quiz Finished!")).setMessage(msg)
    .setPositiveButton(t("আবার খেলুন","Play Again"),(d,w)->startQuiz())
    .setNeutralButton("Category",(d,w)->showQuizStart())
