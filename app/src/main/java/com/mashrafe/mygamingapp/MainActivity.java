@@ -95,7 +95,7 @@ public class MainActivity extends Activity{
   // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast),
   // 3 = BANK truck: rear door opens, drops a 500-coin bag
   int coinValue=1;boolean bag=false,droppedBag=false,announced=false;
-  long doorStartMs=0;
+  long doorStartMs=0,bankDueMs=0; // bank: scheduled bag-drop time (driving elapsed ms)
   TrafficCar(float x,float y,float rel,int color,boolean coin){
    this.x=x;this.y=y;this.rel=rel;this.curRel=rel;this.color=color;this.coin=coin;}}
  // Real drawn sizes (board fractions). Player car is drawn carW x carH
@@ -133,44 +133,81 @@ public class MainActivity extends Activity{
  static final int[] RACE_MAX_KMH={180,200,220,240};
  static final int[] RACE_KMH={65,95,130,160}; // cruising km/h per mode
  static final float RACE_MAX_REL=0.98f; // v3.9 board speed at 180 km/h (240 -> 1.31 heights/s, speed feel matches km/h)
- static final int BANK_TRUCK_INTERVAL_MS=60000; // fixed: first after 1 minute of driving, then every 1 minute
+ static final int BANK_TRUCK_INTERVAL_MS=60000; // fixed: bag drops at 1 minute of driving, then every 1 minute
+ static final int BANK_TRUCK_APPROACH_MS=20000; // distance HUD + approach starts 20 s before the drop (at 40 s, 1:40, ...)
+ static final float BANK_TRUCK_DROP_Y=0.12f; // truck position when the bag drops
  // Board speed is RACE_MAX_REL board-heights/s at 180 km/h
  // (50 m/s), so one board-height represents about 51 metres.
  // This keeps the bank-truck distance HUD in the same metres as
  // the player's travelled-distance counter.
  static final float RACE_METRES_PER_BOARD_UNIT=(180f/3.6f)/RACE_MAX_REL;
- static final float BANK_TRUCK_DISTANCE_MAX_ETA_SEC=20f;
- int rMode=0,rRunMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rBankTruckMs=BANK_TRUCK_INTERVAL_MS,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
+ int rMode=0,rRunMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rBankTruckMs=BANK_TRUCK_INTERVAL_MS,rSteerDir=0,rThrottle=0;
+ long rNextBankTruckAtMs=BANK_TRUCK_INTERVAL_MS; // driving-elapsed time of next scheduled bag drop // -1 brake, +1 accelerate (hold buttons)
  int bankTruckDelayFromElapsed(long elapsedMs){
   long rem=Math.max(0,elapsedMs)%BANK_TRUCK_INTERVAL_MS;
   return rem==0?BANK_TRUCK_INTERVAL_MS:(int)(BANK_TRUCK_INTERVAL_MS-rem);}
  int clampBankTruckDelay(int delayMs){
   return Math.max(-BANK_TRUCK_INTERVAL_MS,
    Math.min(BANK_TRUCK_INTERVAL_MS,delayMs));}
- // Distance to the CURRENT bank truck only, measured from the
- // player's front bumper to the truck's rear bumper. Returns -1
- // when there is no bank truck ahead, and also while that truck
- // is still more than about 20 seconds away at the present
- // closing speed, so the indicator never appears far too early
- // and never counts down to the next truck/spawn. Once the bag
- // has dropped, the truck is already in the encounter and is
- // pulling away, so its growing distance stays visible until it
- // is no longer ahead.
+ TrafficCar currentBankTruck(){
+  for(TrafficCar truck:traffic)if(truck.type==3)return truck;
+  return null;}
+ // Distance to the CURRENT bank truck only, from the player's front
+ // bumper to the truck's rear bumper. The truck is spawned on its
+ // approach exactly 20 s before its scheduled drop (40 s into the
+ // run for the first one), far beyond the horizon, so this returns
+ // a real, decreasing distance from that moment -- never a
+ // countdown to a truck that does not exist yet. After the bag
+ // drops, the growing distance stays visible until the truck is
+ // no longer ahead.
  int bankTruckDistanceAheadM(){
-  for(TrafficCar truck:traffic){
-   if(truck.type!=3)continue;
-   float gapUnits=(0.84f-playerHalfH())
-    -(truck.y+vehHalfH(truck));
-   if(gapUnits<=0f)return -1; // alongside/behind: not ahead
-   float gapM=gapUnits*RACE_METRES_PER_BOARD_UNIT;
-   if(!truck.droppedBag){
-    float playerMps=raceKmh()/3.6f;
-    float closingMps=playerMps*(1f-truck.curRel);
-    if(closingMps<=0.05f
-     ||gapM/closingMps>BANK_TRUCK_DISTANCE_MAX_ETA_SEC)
-     return -1;}
-   return Math.max(0,Math.round(gapM));}
-  return -1;}
+  TrafficCar truck=currentBankTruck();
+  if(truck==null)return -1;
+  float gapUnits=(0.84f-playerHalfH())
+   -(truck.y+vehHalfH(truck));
+  if(gapUnits<=0f)return -1; // alongside/behind: not ahead
+  if(!truck.droppedBag&&truck.bankDueMs>0
+   &&rElapsedMs<truck.bankDueMs-BANK_TRUCK_APPROACH_MS)
+   return -1; // approach has not started yet
+  return Math.max(0,Math.round(
+   gapUnits*RACE_METRES_PER_BOARD_UNIT));}
+ // Normalise the bank-truck schedule after Continue / instance
+ // restore, including saves written by v5.3 and earlier (where the
+ // saved value was a countdown to a spawn attempt that traffic
+ // could block indefinitely). legacyDelayMs<0 means "no legacy
+ // field"; savedNextDueMs<=0 means "no v5.4 schedule field".
+ void normalizeBankTruckSchedule(int legacyDelayMs,
+   long savedNextDueMs){
+  TrafficCar truck=currentBankTruck();
+  if(truck!=null){
+   if(truck.bankDueMs<=0){
+    if(truck.droppedBag)truck.bankDueMs=rElapsedMs;
+    else{
+     float relPlayer=Math.max(0.08f,
+      RACE_MAX_REL*raceKmh()/180f);
+     float closing=Math.max(0.05f,
+      relPlayer*(1f-truck.curRel));
+     long remainMs=Math.round(Math.max(1.0,
+      Math.min(BANK_TRUCK_APPROACH_MS/1000.0,
+       (BANK_TRUCK_DROP_Y-truck.y)/closing))*1000.0);
+     truck.bankDueMs=rElapsedMs+remainMs;}}
+   rNextBankTruckAtMs=truck.droppedBag
+    ?truck.bankDueMs+BANK_TRUCK_INTERVAL_MS
+    :truck.bankDueMs;}
+  else if(savedNextDueMs>0)rNextBankTruckAtMs=savedNextDueMs;
+  else if(legacyDelayMs>=0){
+   // v5.3 countdown to the (blockable) spawn attempt: treat it as
+   // time until the drop, but always leave at least a short
+   // visible approach so a rescued schedule never pops in.
+   rNextBankTruckAtMs=rElapsedMs
+    +Math.max(5000,legacyDelayMs);}
+  else rNextBankTruckAtMs=rElapsedMs
+   +bankTruckDelayFromElapsed(rElapsedMs);
+  while(rNextBankTruckAtMs+BANK_TRUCK_APPROACH_MS<=rElapsedMs)
+   rNextBankTruckAtMs+=BANK_TRUCK_INTERVAL_MS;
+  rBankTruckMs=clampBankTruckDelay(
+   (int)Math.max(-BANK_TRUCK_INTERVAL_MS,Math.min(
+    BANK_TRUCK_INTERVAL_MS,rNextBankTruckAtMs-rElapsedMs)));}
  boolean rLeftHeld=false,rRightHeld=false,rBrakeHeld=false,rSpeedHeld=false; // multi-touch state
  void syncRaceControls(){rSteerDir=rLeftHeld&&!rRightHeld?-1:rRightHeld&&!rLeftHeld?1:0;
   rThrottle=rBrakeHeld?-1:rSpeedHeld?1:0;} // brake wins if both pedals held
@@ -1448,7 +1485,7 @@ public class MainActivity extends Activity{
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
     "Car Racing",
-    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, প্রতি ১ মিনিট পরপর আসা অন্য সব গাড়ির চেয়ে বড় ও আলাদা 🏦 Bangladesh Bank Truck (Minimap-এ বড় সোনালি Bank Icon, সামনে থাকলে Screen-এ 🏦 দূরত্ব মিটারে) থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the 500-coin bag from the oversized, unmistakable 🏦 Bangladesh Bank Truck (big gold bank icon on the minimap, with its distance in metres on screen while it is ahead) that comes every 1 minute — Easy/Normal/Hard modes, distance and score")},
+    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, প্রতি ১ মিনিট পরপর আসা অন্য সব গাড়ির চেয়ে বড় ও আলাদা 🏦 Bangladesh Bank Truck (Minimap-এ বড় সোনালি Bank Icon, আসার ২০ সেকেন্ড আগে থেকে Screen-এ 🏦 দূরত্ব মিটারে দেখা যাবে) থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the 500-coin bag from the oversized, unmistakable 🏦 Bangladesh Bank Truck (big gold bank icon on the minimap, with its distance in metres on screen from 20 seconds before it arrives) that drops its bag every 1 minute — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
@@ -1859,6 +1896,7 @@ public class MainActivity extends Activity{
   out.putFloat("racing_distance",rDistance);out.putFloat("racing_carx",carX);
   out.putLong("racing_elapsed_ms",rElapsedMs);
   out.putInt("racing_bank_truck_ms",rBankTruckMs);
+  out.putLong("racing_next_bank_truck_at_ms",rNextBankTruckAtMs);
   out.putFloat("racing_offset",roadOffset);out.putFloat("racing_ramp",rRamp);
   out.putBoolean("racing_running",rRunning&&!rOver);
   out.putBoolean("racing_over",rOver);out.putBoolean("racing_recorded",rRecorded);
@@ -1867,7 +1905,8 @@ public class MainActivity extends Activity{
    .append(it.rel).append(",").append(it.color).append(",")
    .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type)
      .append(",").append(it.bag?1:0).append(",").append(it.coinValue)
-     .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0).append(";");
+     .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0)
+     .append(",").append(it.bankDueMs).append(";");
   out.putString("racing_traffic",fb.toString());}
  boolean restoreInstanceState(Bundle b){
   memberCardFlipped=b.getBoolean("member_flipped",false);
@@ -1921,8 +1960,10 @@ public class MainActivity extends Activity{
     rOvertaken=b.getInt("racing_overtaken",0);rDistance=b.getFloat("racing_distance",0);
     carX=b.getFloat("racing_carx",0.5f);roadOffset=b.getFloat("racing_offset",0);
     rElapsedMs=Math.max(0,b.getLong("racing_elapsed_ms",0));
-    rBankTruckMs=clampBankTruckDelay(b.getInt("racing_bank_truck_ms",
-     bankTruckDelayFromElapsed(rElapsedMs)));
+    int legacyBankDelay=b.containsKey("racing_bank_truck_ms")
+     ?clampBankTruckDelay(b.getInt("racing_bank_truck_ms",0)):-1;
+    long savedNextBankDue=b.getLong(
+     "racing_next_bank_truck_at_ms",0);
     rRamp=b.getFloat("racing_ramp",0);rOver=b.getBoolean("racing_over",false);
     rRecorded=b.getBoolean("racing_recorded",false);traffic.clear();
     for(String part:b.getString("racing_traffic","").split(";")){if(part.isEmpty())continue;
@@ -1934,8 +1975,10 @@ public class MainActivity extends Activity{
      if(f.length>10){it.bag="1".equals(f[7]);
       it.coinValue=Math.max(1,Integer.parseInt(f[8]));
       it.droppedBag="1".equals(f[9]);it.announced="1".equals(f[10]);
-      if(it.droppedBag)it.doorStartMs=1;}
+      if(it.droppedBag)it.doorStartMs=1;
+      if(f.length>11)it.bankDueMs=Math.max(0,Long.parseLong(f[11]));}
      traffic.add(it);}
+    normalizeBankTruckSchedule(legacyBankDelay,savedNextBankDue);
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
     int keepRMode=rMode;showRacing();rMode=keepRMode;rRunMode=keepRMode;
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
@@ -2101,10 +2144,12 @@ public class MainActivity extends Activity{
      .append(it.rel).append(",").append(it.color).append(",")
      .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type)
      .append(",").append(it.bag?1:0).append(",").append(it.coinValue)
-     .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0).append(";");
+     .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0)
+     .append(",").append(it.bankDueMs).append(";");
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
      +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb+"|"+rElapsedMs+"|"
-     +roadOffset+"|"+rSpeedFrac+"|"+rBankTruckMs);}
+     +roadOffset+"|"+rSpeedFrac+"|"+rBankTruckMs
+     +"|"+rNextBankTruckAtMs);}
    else if("snake".equals(screen))e.remove("save_snake");
    else if("puzzle".equals(screen))e.remove("save_puzzle");
    else if("tictactoe".equals(screen))e.remove("save_tictactoe");
@@ -2215,7 +2260,8 @@ public class MainActivity extends Activity{
     if(it.length>10){tc.bag="1".equals(it[7]);
      tc.coinValue=Math.max(1,Integer.parseInt(it[8]));
      tc.droppedBag="1".equals(it[9]);tc.announced="1".equals(it[10]);
-     if(tc.droppedBag)tc.doorStartMs=1;}
+     if(tc.droppedBag)tc.doorStartMs=1;
+     if(it.length>11)tc.bankDueMs=Math.max(0,Long.parseLong(it[11]));}
     tc.variant=tc.type==0?Math.abs(tc.color)%4:0;traffic.add(tc);}
    // v4.6: restore clock/road/speed too (old saves: cruising speed,
    // fresh road) so Continue never starts frozen at 0 km/h.
@@ -2226,8 +2272,9 @@ public class MainActivity extends Activity{
    // Keep the fixed 1-minute bank-truck schedule across Continue.
    // Old saves have no timer field, so derive the next minute mark
    // from the saved driving time instead of spawning immediately.
-   rBankTruckMs=f.length>11?clampBankTruckDelay(Integer.parseInt(f[11]))
-    :bankTruckDelayFromElapsed(rElapsedMs);
+   normalizeBankTruckSchedule(
+    f.length>11?clampBankTruckDelay(Integer.parseInt(f[11])):-1,
+    f.length>12?Math.max(0,Long.parseLong(f[12])):0);
    rSpawnMs=600;rCoinMs=1400;clearRaceControls();carVelX=0;
    int keepMode=rMode;rRunning=true;rPaused=true;showRacing();
    rMode=keepMode;rRunMode=keepMode;rRunning=true;rPaused=true;
@@ -2415,8 +2462,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ঠিক ১ মিনিট পর প্রথমবার, তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Bangladesh Bank Truck আসবে — দূর থেকেই চেনা যাবে, Minimap-এও বড় সোনালি 🏦 Bank Icon দেখা যাবে। Truck সামনে থাকলে Screen-এর উপরে 🏦 কত মিটার সামনে আছে তাও দেখা যাবে। পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে, ব্যাগটা তুলে নিলেই ৫০০ Coin!\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 A beautiful Bangladesh Bank Truck appears exactly 1 minute after you start driving, then at a fixed interval of every 1 minute. It is bigger than every other vehicle, emerald-and-gold and unmistakable from far away, with a big gold 🏦 bank icon on the minimap; while it is ahead, the top of the screen also shows 🏦 and how many metres ahead it is — its rear door opens and drops a 500-coin bag; collect the bag for 500 coins!\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা এসে পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে — ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — opens its rear door and drops a 500-coin bag; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n")+hintFree;}
@@ -5574,7 +5621,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   for(TrafficCar it:traffic){
    if(it.type!=3&&!it.bag)continue;
    float relY=(it.y-0.84f)/1.15f;
-   if(relY<-1f||relY>0.32f)continue;
+   if(relY>0.32f)continue;
+   if(it.bag&&relY<-1f)continue;
+   // Approaching bank truck: icon pinned at the top of the map
+   // from 40 s, moving down as it nears -- never hidden.
    float tx=mapX+mapW*Math.max(0.08f,Math.min(0.92f,it.x));
    float ty=Math.max(mapY+dp(11),Math.min(mapY+mapH-dp(11),
     playerMapY+relY*mapH*0.72f));
@@ -5632,8 +5682,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   cv.drawText(t("সেরা ","BEST ")+num(Math.max(rScore,bestRacingCached))
    +"  •  "+num((int)rDistance)+" m",W/2,ty+dp(67),p);
   // Current bank truck distance, directly below TIME where it is
-  // impossible to miss. Shown only for the truck actually ahead
-  // (within about 20 seconds); never a next-truck countdown.
+  // impossible to miss. Shown from 20 s before the scheduled drop
+  // (40 s into the run) for the truck actually approaching.
   int bankDistanceM=bankTruckDistanceAheadM();
   if(bankDistanceM>=0){
    float bw=Math.min(dp(132),Math.max(dp(96),W-dp(228)));
@@ -6248,7 +6298,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // driving exactly as before; far cars never react to the horn.
   TrafficCar front=null;
   for(TrafficCar car:traffic){
-   if(car.coin||car.y>=0.84f||car.y<0.30f)continue;
+   // The bank truck never reacts to the horn: it holds its lane
+   // and schedule so the bag drops where the distance HUD says.
+   if(car.coin||car.type==3||car.y>=0.84f||car.y<0.30f)continue;
    if(Math.abs(car.x-carX)>0.09f)continue; // immediate front car only
    if(front==null||car.y>front.y)front=car;}
   if(front==null)return;
@@ -6343,10 +6395,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rScore=0;rCoins=0;rOvertaken=0;rDistance=0;rElapsedMs=0;wheelAngle=0;tiltSteer=0;tiltCalibrated=false;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
   rMode=raceMode();rRunMode=rMode;
   rSpawnMs=350;rCoinMs=1400;
-  // BANK truck on a fixed schedule (v5.1): first after exactly
-  // 1 minute of driving, then every fixed 1 minute — the interval
-  // never grows. stepRacing only runs while actually driving, so
-  // pausing does not count toward the minute.
+  // BANK truck on a fixed schedule: approach + distance HUD from
+  // 40 s, bag drops at exactly 1 minute of driving, then every
+  // fixed 1 minute (approach 1:40, drop 2:00, ...). stepRacing
+  // only runs while actually driving, so pausing does not count.
+  rNextBankTruckAtMs=BANK_TRUCK_INTERVAL_MS;
   rBankTruckMs=BANK_TRUCK_INTERVAL_MS;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
@@ -6373,7 +6426,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void spawnTraffic(){
   // previous wave must be clear of the spawn zone (stagger in time)
   for(TrafficCar it:traffic)
-   if(!it.coin&&it.y<0.34f)return; // retry next tick (trucks fully in before next wave)
+   // The approaching bank truck sits far beyond the horizon for
+   // 20 s; it must never block ordinary traffic waves.
+   if(!it.coin&&it.type!=3&&it.y<0.34f)return; // retry next tick (trucks fully in before next wave)
   // v3.3 five lanes: an adjacent pair of lanes is always kept free
   // in every wave, so there is always a wide passable gap.
   int gap=racingRandom.nextInt(4); // free lanes gap and gap+1
@@ -6382,6 +6437,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // Easy 1, Normal 1-2, Hard 2, Extreme 2-3 vehicles per wave
   int countRoll=racingRandom.nextInt(100);
   int count=rMode==0?1:rMode==1?(countRoll<55?1:2):rMode==2?2:(countRoll<45?2:3);
+  // Reserve the approaching bank truck's lane: no new ordinary
+  // vehicle may spawn in it, so nothing can sit between the truck
+  // and its drop point or be caught from behind by it.
+  TrafficCar bankTruck=currentBankTruck();
+  if(bankTruck!=null&&!bankTruck.droppedBag)
+   lanes.remove(Integer.valueOf(raceLaneOf(bankTruck.x)));
+  if(lanes.isEmpty())return;
+  count=Math.min(count,lanes.size());
   while(lanes.size()>count)lanes.remove(racingRandom.nextInt(lanes.size()));
   // Emerald/teal/gold are reserved for the Bangladesh Bank truck,
   // so no ordinary car, cargo stripe or motorcycle can resemble it.
@@ -6401,39 +6464,94 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    TrafficCar nv=new TrafficCar(RACE_LANES[lane],spawnY,rel,
     colors[racingRandom.nextInt(colors.length)],false);
    nv.type=type;nv.variant=type==0?racingRandom.nextInt(4):0;traffic.add(nv);}}
- boolean spawnBankTruck(){
-  for(TrafficCar it:traffic){
-   if(it.type==3)return false; // only one bank truck at a time
-   if(!it.coin&&it.y<0.34f)return false;} // wait for a clear spawn zone
-  int lane=1+racingRandom.nextInt(3); // middle lanes: clearly visible
-  TrafficCar bank=new TrafficCar(RACE_LANES[lane],-0.44f,0.44f,0xFF065F46,false);
-  bank.type=3;traffic.add(bank);return true;}
+ // Spawn the bank truck on its approach. This is NEVER blocked by
+ // ordinary traffic (v5.3 bug: a busy spawn zone plus a fixed
+ // 1.5 s retry could phase-lock and the truck never came). It
+ // starts far beyond the horizon, exactly far enough that at the
+ // current closing speed it reaches the drop point at dueMs; the
+ // approach controller in stepRacing then holds that schedule if
+ // the player speeds up or slows down.
+ boolean spawnBankTruck(long dueMs){
+  if(currentBankTruck()!=null)return false; // one at a time
+  // Middle lane with the least ordinary traffic near the road
+  // ahead, so the reserved lane is as clear as possible.
+  int startLane=1+racingRandom.nextInt(3),lane=startLane,bestScore=Integer.MAX_VALUE;
+  for(int k=0;k<3;k++){
+   int ln=1+(startLane-1+k)%3,score=0;
+   for(TrafficCar it:traffic){
+    if(it.coin||raceLaneOf(it.x)!=ln)continue;
+    if(it.y>-0.20f&&it.y<0.55f)score+=3;
+    else if(it.y>=-0.55f&&it.y<=0.85f)score++;}
+   if(score<bestScore){bestScore=score;lane=ln;}}
+  float remainSec=Math.max(0.5f,(dueMs-rElapsedMs)/1000f);
+  float relPlayer=Math.max(0.08f,RACE_MAX_REL*raceKmh()/180f);
+  // Approach distance is capped (about 148 m on the HUD): spawning
+  // hundreds of metres out at high speed would make the schedule
+  // impossible to hold if the player then brakes hard, because the
+  // truck would have to reverse. Capped, the truck simply drives
+  // ahead slower than the player and slows to the drop point, so
+  // the drop lands on the minute at cruise, full speed or braking
+  // (verified by simulation in all four modes).
+  float dy=Math.min(relPlayer*(1f-0.44f)*remainSec,
+   0.116f*remainSec);
+  float y=BANK_TRUCK_DROP_Y-dy;
+  float startRel=Math.max(0.02f,Math.min(1.30f,
+   1f-(dy/remainSec)/relPlayer));
+  TrafficCar bank=new TrafficCar(RACE_LANES[lane],y,startRel,0xFF065F46,false);
+  bank.type=3;bank.bankDueMs=dueMs;bank.announced=true;
+  traffic.add(bank);
+  toast(t("🏦 Bangladesh Bank Truck আসছে! উপরে দূরত্ব দেখুন — ৫০০ Coin-এর ব্যাগ ফেলবে",
+   "🏦 Bangladesh Bank Truck is coming! Watch the distance above — it will drop a 500-coin bag"));
+  playGameSound("star");
+  return true;}
+ void ensureBankTruckSchedule(){
+  TrafficCar bank=currentBankTruck();
+  if(bank!=null){
+   if(!bank.droppedBag&&bank.bankDueMs>0)
+    rNextBankTruckAtMs=bank.bankDueMs;
+   else if(bank.droppedBag&&bank.bankDueMs>0
+    &&rNextBankTruckAtMs<=bank.bankDueMs)
+    rNextBankTruckAtMs=bank.bankDueMs+BANK_TRUCK_INTERVAL_MS;
+  }else{
+   while(rNextBankTruckAtMs+BANK_TRUCK_APPROACH_MS<=rElapsedMs)
+    rNextBankTruckAtMs+=BANK_TRUCK_INTERVAL_MS; // whole cycle missed
+   if(rElapsedMs>=rNextBankTruckAtMs-BANK_TRUCK_APPROACH_MS)
+    spawnBankTruck(rNextBankTruckAtMs);}
+  rBankTruckMs=clampBankTruckDelay((int)Math.max(
+   -BANK_TRUCK_INTERVAL_MS,Math.min(BANK_TRUCK_INTERVAL_MS,
+    rNextBankTruckAtMs-rElapsedMs)));}
  void updateBankTruck(){
   // Announce clearly, open the rear door as it gets close, then drop
   // the 500-coin bag behind it for the player to collect.
   List<TrafficCar> drops=new ArrayList<>();
   for(TrafficCar car:traffic){
    if(car.type!=3)continue;
-   if(!car.announced&&car.y>-0.02f){car.announced=true;
+   if(!car.announced&&car.y>-0.02f){car.announced=true; // legacy/restored truck
     toast(t("🏦 Bangladesh Bank Truck এসেছে! পেছনের দরজা খুললে ৫০০ Coin-এর ব্যাগ পড়বে",
      "🏦 Bangladesh Bank Truck! A 500-coin bag will drop from its rear door"));
     if(animOn())racingFx.add(new Fx(car.x,Math.max(0.08f,car.y-0.10f),
      "🏦 BANGLADESH BANK",0xFFFFD700,0));
     playGameSound("star");}
    if(car.doorStartMs==0){
-    // Speed-aware: at high player speed the door must open much
-    // earlier so the bag always drops well before the player
-    // reaches the truck (verified by simulation at 65-240 km/h).
-    float relNow=RACE_MAX_REL*raceKmh()/180f;
-    float closing=Math.max(0.05f,relNow*(1f-car.curRel));
-    if((car.y>-0.12f&&(0.84f-car.y)/closing<=2.0f)||car.y>=0.30f)
-     car.doorStartMs=rElapsedMs;}
+    if(car.bankDueMs>0){
+     // Scheduled drop: doors open 560 ms before dueMs so the bag
+     // falls at the minute mark. If sustained braking has kept
+     // the truck beyond the horizon, wait until it is visible.
+     if(rElapsedMs>=car.bankDueMs-560&&car.y>=-0.10f)
+      car.doorStartMs=rElapsedMs;}
+    else{
+     float relNow=RACE_MAX_REL*raceKmh()/180f;
+     float closing=Math.max(0.05f,relNow*(1f-car.curRel));
+     if((car.y>-0.12f&&(0.84f-car.y)/closing<=2.0f)||car.y>=0.30f)
+      car.doorStartMs=rElapsedMs;}}
    if(car.doorStartMs>0&&!car.droppedBag
     &&rElapsedMs-car.doorStartMs>=560){
     car.droppedBag=true;
     TrafficCar bag=new TrafficCar(car.x,car.y+vehHalfH(car)+0.060f,
      1f,0xFFFFD700,true);
     bag.bag=true;bag.coinValue=500;drops.add(bag);
+    if(car.bankDueMs>0)
+     rNextBankTruckAtMs=car.bankDueMs+BANK_TRUCK_INTERVAL_MS;
     toast(t("💰 ৫০০ Coin-এর ব্যাগ পড়েছে — তুলে নিন!",
      "💰 A 500-coin bag dropped — collect it!"));}}
   traffic.addAll(drops);}
@@ -6510,12 +6628,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    rSpawnMs=traffic.size()>before?spawnEvery:140;} // blocked: retry soon
   rCoinMs-=dtMs;
   if(rCoinMs<=0){spawnCoin();rCoinMs=1500+racingRandom.nextInt(900);}
-  rBankTruckMs-=dtMs;
-  if(rBankTruckMs<=0)
-   // Successful spawn restarts the same fixed 1-minute interval.
-   // If the spawn zone/another bank truck blocks it, retry shortly
-   // without changing the interval to a longer/random one.
-   rBankTruckMs=spawnBankTruck()?BANK_TRUCK_INTERVAL_MS:1500;
+  ensureBankTruckSchedule(); // approach spawns at due-20 s, unblockable
   updateBankTruck();
   float playerY=0.84f;
   // Sub-step physics (max 8ms per step) + swept collision with
@@ -6568,12 +6681,26 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      // vehicle behind brakes down to the front vehicle's speed.
      float want=car.rel;float floorY=-9f;
      if(car.type==3){
-      // Bank truck behaviour: slows gradually as the player closes
-      // in, drops the bag well before the player reaches it, then
-      // accelerates hard away (curRel>1 = pulls forward, away from
-      // the player) so it cannot be caught or rammed from behind.
-      want=car.droppedBag?1.55f:car.y>=-0.10f?0.26f:0.44f;}
+      // Bank truck behaviour: on approach it holds its schedule --
+      // its speed ratio is solved each step so it reaches the
+      // drop point at bankDueMs whether the player cruises,
+      // accelerates or brakes (clamped to a near-stop at the
+      // slowest, so only sustained hard braking can delay it, and
+      // then only until the player closes the remaining gap).
+      // After the drop it accelerates hard away (curRel>1 pulls
+      // forward) so it cannot be caught or rammed from behind.
+      if(car.droppedBag)want=1.55f;
+      else if(car.bankDueMs>0){
+       float remainSec=Math.max(0.35f,
+        (car.bankDueMs-rElapsedMs)/1000f);
+       float neededDyDt=(BANK_TRUCK_DROP_Y-car.y)/remainSec;
+       want=1f-neededDyDt/Math.max(0.05f,rel);
+       want=Math.max(0.02f,Math.min(1.30f,want));}
+      else want=car.y>=-0.10f?0.26f:0.44f;}
      for(TrafficCar front:traffic){
+      // The approaching bank truck keeps its schedule and its lane
+      // is reserved; ordinary front-braking must not stall it.
+      if(car.type==3&&!car.droppedBag)break;
       if(front==car||front.coin||front.y>=car.y)continue;
       float gap=vehGap(car,front);
       boolean sameLane=Math.abs(front.x-car.x)<0.07f;
@@ -6583,7 +6710,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        if(!(car.type==3&&car.droppedBag&&!sameLane))
         want=Math.min(want,front.curRel); // brake to front speed
        floorY=Math.max(floorY,front.y+gap);}}
-     float tAccel=car.type==3?(car.droppedBag?1.9f:0.45f)
+     float tAccel=car.type==3?(car.droppedBag?1.9f:0.90f)
       :want>car.curRel?0.35f:1.6f; // braking stronger than accelerating
      if(car.curRel<want)car.curRel=Math.min(want,car.curRel+tAccel*sdt);
      else car.curRel=Math.max(want,car.curRel-tAccel*sdt);
@@ -6642,6 +6769,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       car.counted=true;rOvertaken++;feedbackEvent("overtake",true);
       if(animOn())racingFx.add(new Fx(car.x,playerY,
        "+"+num(10)+" Overtake",0xFF6EE7B7,0));}
+     if(car.type==3&&car.droppedBag&&car.y<-0.65f){
+      it.remove();continue;} // escaped beyond horizon: free the next cycle
+     if(car.type==3&&!car.droppedBag&&car.y>1.20f){
+      if(car.bankDueMs>0)
+       rNextBankTruckAtMs=car.bankDueMs+BANK_TRUCK_INTERVAL_MS;
+      it.remove();continue;} // somehow passed without dropping
      if(car.y>1.45f){it.remove();continue;}}}} // fully below board, never mid-screen
   rScore=racingScoreNow();
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
