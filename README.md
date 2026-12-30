@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Fruit Catch, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 2.0 (versionCode 11)
+- **Version:** 2.1 (versionCode 12)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -85,8 +85,10 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 - Profile শুরুতে ফাঁকা (কোনো Personal Example নেই, শুধু generic user123);
   ছোট Edit বোতাম → এক পেজে নাম/Bio/Gallery ছবি (Photo Picker), এক Save
 - Settings: ভাষা বাংলা/English, Theme, Accent, Text Size,
-  Sound (৫টি Built-in Style + Gallery/File থেকে নিজের Custom Sound),
-  Background Song (৩টি Built-in Loop বা নিজের গান, Loop), Effect/Song-এর
+  Sound (৫টি Built-in Style + Gallery/File থেকে নিজের Custom Sound) ও
+  Background Song (৩টি Built-in Loop বা নিজের গান, Loop) — দুটোই শুধু
+  গেমের ভেতরে বাজে; App-এর অন্য কোথাও কোনো Option-এ Click করলে কোনো
+  শব্দ হয় না (Android-এর নিজের Click Sound-ও বন্ধ), Effect/Song-এর
   আলাদা Volume, Vibration,
   Notification (অনুমতির অবস্থা + Test Notification),
   Backup Export/Import JSON (নষ্ট ফাইলে বর্তমান Data অপরিবর্তিত) +
@@ -101,6 +103,14 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   যাচাই করে Install, Manual Check + Auto Toggle, Offline-এ নীরব,
   একই Version আবার নতুন বলে দেখায় না
 - `allowBackup=false`; Internet শুধু Update-এর জন্য
+
+## v2.1 Changelog (বাংলা)
+
+১. Sound এখন শুধু গেমের ভেতরেই — Home, Games, Stats, Profile, Settings,
+   Menu/Card/Dialog-সহ App-এর অন্য কোথাও Click করলে কোনো শব্দ হবে না
+২. Background Song-ও শুধু গেমের Screen-এ বাজবে; গেম থেকে বের হলেই থামবে
+৩. Sound Settings-এ Style বাছাই বা Custom Sound বসানোর সময়ও Preview
+   শব্দ বাজবে না — শব্দ শোনা যাবে শুধু গেম খেলার সময়
 
 ## v1.8 Changelog (বাংলা)
 
