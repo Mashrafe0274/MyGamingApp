@@ -694,7 +694,7 @@ public class MainActivity extends Activity{
    {"🐍",t("Snake ও Puzzle — সব সুবিধা","Snake & Puzzle — everything"),
     t("Normal-এর সবকিছু + সব গেমে Unlimited ∞ Hint ও Snake Extreme Speed (৩ মাস থেকে)","Everything in Normal + unlimited ∞ hints in all games & Snake Extreme speed (from 3 months)"),
     t("Snake ও Puzzle","Snake & Puzzle"),
-    t("Snake: এক হাতের Pad-এ আঙুল স্লাইড + Board Swipe, Pause/Resume, High Score, Game Over। Puzzle: 3×3 ও 4×4, Move Count, Timer, সেরা সময়","Snake: one-hand slide pad + board swipe, pause/resume, high score, game over. Puzzle: 3×3 & 4×4, move count, timer, best time")},
+    t("Snake: বামে ◀ ▶ ও ডানে ▲ ▼ বোতাম + Board Swipe, Pause/Resume, High Score, Game Over। Puzzle: 3×3 ও 4×4, Move Count, Timer, সেরা সময়","Snake: ◀ ▶ left and ▲ ▼ right buttons + board swipe, pause/resume, high score, game over. Puzzle: 3×3 & 4×4, move count, timer, best time")},
    {"🍎",t("Fruit Catch — সব Speed","Fruit Catch — all speeds"),
     t("Normal-এর সবকিছু + Turbo Speed (৩ মাস থেকে), বেশি ফল ও বেশি Points-এর সুযোগ","Everything in Normal + Turbo speed (from 3 months), more fruit and more points to earn"),
     t("Fruit Catch (ফল ধরুন)","Fruit Catch"),
@@ -1397,8 +1397,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "/day, Premium/Gold unlimited ∞ (no limit). The clue shows inside the game; you make the move.");
   switch(game){
    case "snake":title=t("🐍 Snake — কীভাবে খেলবেন","🐍 Snake — How to play");
-    msg=t("🎯 খাবার খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ এক হাতের Pad-এ আঙুল চেপে বা স্লাইড করে দিক বদলান — আঙুল তোলা লাগবে না। Board-এ Swipe করেও চালানো যায়। Pad-এর মাঝখানে চাপ দিলে শুরু/থামবে।\n\n⭐ খাবার খেলে Score +১০, খেলা শেষে তার চেয়ে বেশি Points পাবেন। Speed যত বেশি, ঝুঁকি তত বেশি।\n\n",
-      "🎯 Eat food to grow; don't hit the walls or yourself.\n\n🕹️ Press or slide your thumb on the one-hand pad to steer — no need to lift your finger. Board swipe works too. Centre tap starts/pauses.\n\n⭐ Food = +10 score, and even more points at the end. Higher speed, higher risk.\n\n")+hintFree;break;
+    msg=t("🎯 খাবার খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ খাবার খেলে Score +১০, খেলা শেষে তার চেয়ে বেশি Points পাবেন। Speed যত বেশি, ঝুঁকি তত বেশি।\n\n",
+      "🎯 Eat food to grow; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Food = +10 score, and even more points at the end. Higher speed, higher risk.\n\n")+hintFree;break;
    case "puzzle":title=t("🧩 Puzzle — কীভাবে খেলবেন","🧩 Puzzle — How to play");
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
@@ -1455,7 +1455,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void addGameCards(LinearLayout l){
   gameCard(l,"❌⭕","Tic Tac Toe","",
    "⭐ "+t("Tic Tac Toe Points: ","Tic Tac Toe points: ")+num(gamePoints("tictactoe"))+"  •  "+t("জয়: ","Wins: ")+num(sp().getInt("ttt_wins",0)),()->enterGame("tictactoe"));
-  gameCard(l,"🐍","Snake",t("খাবার খেয়ে লম্বা হোন, দেয়ালে ধাক্কা খাবেন না! এক হাতের Pad-এ আঙুল স্লাইড করে চালান।","Eat, grow, don't crash! Slide your thumb on the one-hand pad."),
+  gameCard(l,"🐍","Snake",t("খাবার খেয়ে লম্বা হোন, দেয়ালে ধাক্কা খাবেন না! বামে ◀ ▶, ডানে ▲ ▼ বোতামে চালান।","Eat, grow, don't crash! ◀ ▶ on the left, ▲ ▼ on the right."),
    "⭐ "+t("Snake Points: ","Snake points: ")+num(gamePoints("snake"))+"  •  "+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0)),()->enterGame("snake"));
   gameCard(l,"🧩",t("Puzzle (স্লাইডিং ধাঁধা)","Sliding Puzzle"),t("টাইল সাজিয়ে ১, ২, ৩… ক্রম মেলান। 3×3 ও 4×4 দুটোই আছে।","Slide tiles into 1, 2, 3… order. 3×3 and 4×4."),
    "⭐ "+t("Puzzle Points: ","Puzzle points: ")+num(gamePoints("puzzle"))+(sp().getInt("best_puzzle_time3",0)>0?"  •  "+t("সেরা সময় (3×3): ","Best time (3×3): ")+num(sp().getInt("best_puzzle_time3",0))+t(" সেকেন্ড"," sec"):t("  •  এখনো খেলা হয়নি","  •  Not played yet")),()->enterGame("puzzle"));
@@ -2098,15 +2098,28 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    else if(animOn()&&"snake".equals(screen)&&sRunning&&!sPaused)postInvalidateDelayed(120);
   }}
 
- /** One-hand Snake pad: one tight cluster in thumb reach. Press OR slide
-     the thumb across the pad (no need to lift) and direction changes
-     instantly on touch-down/move; centre tap = Start/Pause. Replaces the
-     old wide spread-out D-pad that was hard to use one-handed. */
+ /** Split Snake controls (user design): bottom-LEFT cluster = Left/Right
+     buttons, bottom-RIGHT cluster = Up/Down buttons, small centre
+     Start/Pause between them. Both thumbs stay in reach, board stays
+     maximum. Press OR slide within a cluster; board swipe also works. */
  class SnakePad extends View{int pressedDir=-1;boolean centerDown=false;
   SnakePad(Context c){super(c);setClickable(true);setSoundEffectsEnabled(false);}
-  int zoneDir(float x,float y){float dx=x-getWidth()/2f,dy=y-getHeight()/2f;
-   if(Math.hypot(dx,dy)<dp(30))return -2; // centre
-   return Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);}
+  // Button rectangles: [dir] = {x,y,w,h}; dirs 0=Up 1=Right 2=Down 3=Left
+  float[][] btnRects(){float W=getWidth(),H=getHeight();
+   float bw=dp(64),gap=dp(8),lx=dp(10),ly=(H-dp(64))/2f;
+   float rx=W-dp(10)-bw,uh=dp(46),uy=(H-(uh*2+gap))/2f;
+   return new float[][]{
+    {rx,uy,bw,uh},                 // Up (right cluster, top)
+    {lx+bw+gap,ly,bw,dp(64)},      // Right (left cluster, right)
+    {rx,uy+uh+gap,bw,uh},          // Down (right cluster, bottom)
+    {lx,ly,bw,dp(64)}};}           // Left (left cluster, left)
+  int zoneDir(float x,float y){float W=getWidth(),H=getHeight();
+   if(Math.hypot(x-W/2f,y-H/2f)<dp(30))return -2; // centre Start/Pause
+   float[][] r=btnRects();
+   for(int d=0;d<4;d++){float pad=dp(7);
+    if(x>=r[d][0]-pad&&x<=r[d][0]+r[d][2]+pad
+     &&y>=r[d][1]-pad&&y<=r[d][1]+r[d][3]+pad)return d;}
+   return -1;}
   public boolean onTouchEvent(MotionEvent e){
    if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
    int a=e.getActionMasked();
@@ -2114,7 +2127,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     int z=zoneDir(e.getX(),e.getY());
     if(z>=0){centerDown=false;
      if(z!=pressedDir){pressedDir=z;setDir(z);vibrate(10);invalidate();}}
-    else if(a==MotionEvent.ACTION_DOWN){centerDown=true;invalidate();}
+    else if(a==MotionEvent.ACTION_DOWN&&z==-2){centerDown=true;invalidate();}
     return true;}
    if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_CANCEL){
     boolean tapCenter=centerDown&&a==MotionEvent.ACTION_UP
@@ -2125,39 +2138,40 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     return true;}
    return true;}
   protected void onDraw(Canvas cv){super.onDraw(cv);
-   float W=getWidth(),H=getHeight(),cell=W/3f;Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   // pad base: solid panel in every mode so arrows never wash out
+   float W=getWidth(),H=getHeight();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   // base panel: solid in every mode so arrows never wash out
    p.setShader(new LinearGradient(0,0,W,H,
     lightMode()?new int[]{0xFFFFFFFF,0xFFEAF3E4}:new int[]{0xFF0B4229,0xFF04120B},
     null,Shader.TileMode.CLAMP));
-   cv.drawRoundRect(0,0,W,H,dp(28),dp(28),p);p.setShader(null);
+   cv.drawRoundRect(0,0,W,H,dp(24),dp(24),p);p.setShader(null);
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
-   cv.drawRoundRect(dp(1),dp(1),W-dp(1),H-dp(1),dp(27),dp(27),p);
+   cv.drawRoundRect(dp(1),dp(1),W-dp(1),H-dp(1),dp(23),dp(23),p);
    p.setStyle(Paint.Style.FILL);
-   int[][] pos={{1,0},{2,1},{1,2},{0,1}};String[] arrows={"▲","▶","▼","◀"};
+   String[] arrows={"▲","▶","▼","◀"};
+   float[][] r=btnRects();
    p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
-   for(int d=0;d<4;d++){float x=pos[d][0]*cell,y=pos[d][1]*cell,in=dp(3);
+   for(int d=0;d<4;d++){float x=r[d][0],y=r[d][1],w=r[d][2],h=r[d][3];
     boolean pressed=d==pressedDir;
-    p.setShader(new LinearGradient(x,y,x+cell,y+cell,
+    p.setShader(new LinearGradient(x,y,x+w,y+h,
      pressed?new int[]{0xFFFFE082,0xFFFFD700,0xFFF59E0B}
       :new int[]{0xFF177A4C,0xFF0B5A34,0xFF06301F},null,Shader.TileMode.CLAMP));
-    cv.drawRoundRect(x+in,y+in,x+cell-in,y+cell-in,dp(16),dp(16),p);p.setShader(null);
+    cv.drawRoundRect(x,y,x+w,y+h,dp(16),dp(16),p);p.setShader(null);
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
     p.setColor(pressed?0xFFFFFFFF:0xAAFFD700);
-    cv.drawRoundRect(x+in,y+in,x+cell-in,y+cell-in,dp(16),dp(16),p);
+    cv.drawRoundRect(x,y,x+w,y+h,dp(16),dp(16),p);
     p.setStyle(Paint.Style.FILL);
-    p.setColor(pressed?0xFF1A1405:0xFFFFFFFF);p.setTextSize(dp(24));
-    cv.drawText(arrows[d],x+cell/2f,y+cell/2f+dp(8),p);}
-   // centre: Start/Pause under the same thumb
-   float cx=W/2f,cy=H/2f,r=cell/2f-dp(4);
-   p.setShader(new RadialGradient(cx,cy-r*0.4f,r*1.15f,
+    p.setColor(pressed?0xFF1A1405:0xFFFFFFFF);p.setTextSize(dp(25));
+    cv.drawText(arrows[d],x+w/2f,y+h/2f+dp(9),p);}
+   // centre: compact Start/Pause between the two clusters
+   float cx=W/2f,cy=H/2f,rad=dp(24);
+   p.setShader(new RadialGradient(cx,cy-rad*0.4f,rad*1.15f,
     centerDown?new int[]{0xFFFFFFFF,0xFFFFD700,0xFFF59E0B}
      :new int[]{0xFFFFF3C4,0xFFFFD700,0xFFB8860B},null,Shader.TileMode.CLAMP));
-   cv.drawCircle(cx,cy,r,p);p.setShader(null);
+   cv.drawCircle(cx,cy,rad,p);p.setShader(null);
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFFFFF);
-   cv.drawCircle(cx,cy,r,p);p.setStyle(Paint.Style.FILL);
-   p.setColor(0xFF1A1405);p.setTextSize(dp(19));
-   cv.drawText(sRunning&&!sPaused&&!sOver?"⏸":"▶",cx,cy+dp(7),p);}}
+   cv.drawCircle(cx,cy,rad,p);p.setStyle(Paint.Style.FILL);
+   p.setColor(0xFF1A1405);p.setTextSize(dp(17));
+   cv.drawText(sRunning&&!sPaused&&!sOver?"⏸":"▶",cx,cy+dp(6),p);}}
  void toggleSnakeStartPause(){
   if(sOver){showSnake();return;}
   if(!sRunning){playGameSound("start");sRunning=true;sPaused=false;
@@ -2264,9 +2278,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   l.addView(boardWrap);addGap(l,4);
   LinearLayout padWrap=row();padWrap.setGravity(Gravity.CENTER);
   snakePad=new SnakePad(this);
-  snakePad.setLayoutParams(new LinearLayout.LayoutParams(dp(148),dp(148)));
+  snakePad.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(104)));
   snakePad.setElevation(dp(10));
-  snakePad.setContentDescription(t("Snake চালানোর Pad — আঙুল চেপে বা স্লাইড করে দিক বদলান, মাঝখানে চাপ দিলে শুরু/থামবে","Snake control pad — press or slide to steer, centre tap starts/pauses"));
+  snakePad.setContentDescription(t("Snake চালানোর বোতাম — বাম দিকে ◀ ▶, ডান দিকে ▲ ▼, মাঝখানে চাপ দিলে শুরু/থামবে","Snake controls — ◀ ▶ on the left, ▲ ▼ on the right, centre tap starts/pauses"));
   padWrap.addView(snakePad);l.addView(padWrap);
   refreshSnakeToggle();
   scaffold(l,"games",true);}
@@ -3183,18 +3197,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   l.addView(boardWrap);addGap(l,4);
   setBigStart(fOver?t("↻ আবার খেলুন","↻ Play Again"):fPaused?t("▶ চালিয়ে যান","▶ Resume"):t("▶ গেম শুরু করুন","▶ Start Game"),
    !fRunning||fPaused||fOver);
-  // One-hand basket controls: one tight cluster in thumb reach (not two
-  // buttons spread to opposite edges); press moves instantly, holding
-  // keeps moving. Dragging on the board also works.
-  LinearLayout controls=row();controls.setGravity(Gravity.CENTER);
+  // Basket controls split to both edges (◀ bottom-left, ▶ bottom-right)
+  // in thumb reach like Snake; press moves instantly, holding keeps
+  // moving. Dragging on the board also works.
+  LinearLayout controls=row();controls.setGravity(Gravity.CENTER_VERTICAL);
   Button left=btn("◀",false);Button right=btn("▶",false);
   for(Button b:new Button[]{left,right}){
-   b.setLayoutParams(new LinearLayout.LayoutParams(dp(80),dp(46)));
-   compactBtn(b,46,20);b.setPadding(0,0,0,dp(2));}
+   b.setLayoutParams(new LinearLayout.LayoutParams(dp(88),dp(50)));
+   compactBtn(b,50,22);b.setPadding(0,0,0,dp(2));}
   left.setContentDescription(t("ঝুড়ি বামে — চেপে ধরলে চলতেই থাকবে","Basket left — hold to keep moving"));
   right.setContentDescription(t("ঝুড়ি ডানে — চেপে ধরলে চলতেই থাকবে","Basket right — hold to keep moving"));
   holdMove(left,-1);holdMove(right,1);
-  controls.addView(left);View cg1=new View(this);cg1.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));controls.addView(cg1);
+  controls.addView(left);
+  View cg1=new View(this);cg1.setLayoutParams(new LinearLayout.LayoutParams(0,1,1f));controls.addView(cg1);
   controls.addView(right);l.addView(controls);
   scaffold(l,"games",true);}
 
