@@ -60,5 +60,5 @@ public class Gold{
   Prefs.sp(c).edit().remove("gold_fail_count").remove("gold_lock_until_wall").commit();
   return Prefs.sp(c).edit().putString("gold_username",u).putString("username",u)
    .putString("gold_code",normalizeCode(code)).putString("gold_device",deviceTag(c)).commit();}
- public static void deactivate(Context c){Prefs.sp(c).edit().remove("gold_username").remove("gold_code").remove("gold_device").commit();}
+ public static void deactivate(Context c){Prefs.sp(c).edit().remove("gold_username").remove("gold_code").remove("gold_device").remove("gold_requested").commit();}
 }

@@ -96,11 +96,15 @@ public class UpdateChecker {
                  pb=b.replaceAll("[^0-9.]","").split("\\.");
         int n=Math.max(pa.length,pb.length);
         for(int i=0;i<n;i++){
-            int x=i<pa.length&&!pa[i].isEmpty()?Integer.parseInt(pa[i]):0;
-            int y=i<pb.length&&!pb[i].isEmpty()?Integer.parseInt(pb[i]):0;
+            int x=part(pa,i), y=part(pb,i);
             if(x!=y) return Integer.compare(x,y);
         }
         return 0;
+    }
+    private static int part(String[] p,int i){
+        if(i>=p.length||p[i].isEmpty()) return 0;
+        try{ return Integer.parseInt(p[i].substring(0,Math.min(6,p[i].length()))); }
+        catch(Exception e){ return 0; }
     }
 
     /** Background check. manual=true -> always report via callback.
@@ -140,7 +144,8 @@ public class UpdateChecker {
             try(BufferedReader br=new BufferedReader(new InputStreamReader(
                     con.getInputStream(),StandardCharsets.UTF_8))){
                 char[] buf=new char[8192]; int n;
-                while((n=br.read(buf))!=-1) sb.append(buf,0,n);
+                while((n=br.read(buf))!=-1){ sb.append(buf,0,n);
+                    if(sb.length()>1000000) return false; }
             }
             JSONObject rel=new JSONObject(sb.toString());
             String tag=rel.optString("tag_name","");
@@ -295,6 +300,7 @@ public class UpdateChecker {
                         if(downloadCancelled)
                             throw new Exception("cancelled");
                         fos.write(buf,0,n); done+=n;
+                        if(done>100L*1024*1024) throw new Exception("too large");
                         if(total>0&&cb!=null){
                             int pct=(int)(done*100/total);
                             if(pct!=lastPct){ lastPct=pct; cb.onProgress(pct); }

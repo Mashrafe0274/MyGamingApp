@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Number/Math, সঙ্গে Points, Level, Badges, Streak ও Gold Member (Premium)।
 
-- **Version:** 1.0 (versionCode 1)
+- **Version:** 1.1 (versionCode 2)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline

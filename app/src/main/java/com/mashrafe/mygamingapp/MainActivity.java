@@ -92,6 +92,7 @@ public class MainActivity extends Activity{
  void confirm(String title,String msg,Runnable yes){new AlertDialog.Builder(this,dlgTheme()).setTitle(title).setMessage(msg)
   .setPositiveButton(t("হ্যাঁ","Yes"),(d,w)->yes.run()).setNegativeButton(t("না","No"),null).show();}
  GradientDrawable grad(int c1,int c2,float radius){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{c1,c2});g.setCornerRadius(dp(radius));return g;}
+ int accentIdx(){return Math.max(0,Math.min(ACCENTS.length-1,Prefs.accent(this)));}
  boolean isGold(){return Gold.isGold(this);}
  void goldGate(String featureBn,String featureEn){new AlertDialog.Builder(this,dlgTheme())
   .setTitle(t("⭐ Gold Member Feature","⭐ Gold Member Feature"))
@@ -156,7 +157,13 @@ public class MainActivity extends Activity{
   else super.onBackPressed();}
  void stopTimers(){handler.removeCallbacks(snakeTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(quizTick);handler.removeCallbacks(mathTick);sRunning=false;}
  // ---------- scaffold ----------
- Bitmap profileBitmap(){try{File f=new File(getFilesDir(),"profile.jpg");if(f.exists())return BitmapFactory.decodeFile(f.getAbsolutePath());}catch(Exception ignored){}return null;}
+ Bitmap cachedProfile=null;long cachedProfileMtime=-1;
+ Bitmap profileBitmap(){try{File f=new File(getFilesDir(),"profile.jpg");
+  if(!f.exists()){cachedProfile=null;return null;}
+  if(cachedProfile==null||f.lastModified()!=cachedProfileMtime){
+   BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=2;
+   cachedProfile=BitmapFactory.decodeFile(f.getAbsolutePath(),o);cachedProfileMtime=f.lastModified();}
+  return cachedProfile;}catch(Exception ignored){return null;}}
  ImageView avatarView(int sizeDp){ImageView iv=new ImageView(this);iv.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp),dp(sizeDp)));
   Bitmap bm=profileBitmap();
   if(bm!=null){iv.setImageBitmap(bm);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);}
@@ -335,7 +342,7 @@ public class MainActivity extends Activity{
    for(String part:parts){if(shown>=10)break;String[] f=part.split(":");if(f.length<3)continue;shown++;
     LinearLayout c=card();LinearLayout rr=row();LinearLayout texts=col();texts.setLayoutParams(weight());
     texts.addView(tv(gameName(f[0]),15,TEXT,true));
-    texts.addView(tv(Prefs.timeLabel(this,Long.parseLong(f[2])),12,MUTED));rr.addView(texts);
+    long when=0;try{when=Long.parseLong(f[2]);}catch(Exception ignored){}texts.addView(tv(Prefs.timeLabel(this,when),12,MUTED));rr.addView(texts);
     rr.addView(tv(num(f[1]),16,ACCENT,true));c.addView(rr);l.addView(c);}}
   menuRow(l,"🏆",t("Achievements / Badges","Achievements / Badges"),num(unlockedBadges())+"/"+num(badges().size())+t(" আনলক"," unlocked"),()->showBadges());
   scaffold(l,"stats");}
@@ -346,6 +353,8 @@ public class MainActivity extends Activity{
   ImageView av=avatarView(110);LinearLayout.LayoutParams avp=new LinearLayout.LayoutParams(dp(110),dp(110));avp.gravity=Gravity.CENTER_HORIZONTAL;av.setLayoutParams(avp);c.addView(av);addGap(c,10);
   String name=sp().getString("profile_name",""),bio=sp().getString("profile_bio","");
   TextView nm=tv(name.isEmpty()?t("নাম দেওয়া হয়নি","No name yet"):name,22,TEXT,true);nm.setGravity(Gravity.CENTER);c.addView(nm);
+  String uname=Gold.username(this);
+  if(!uname.isEmpty()){TextView un=tv("@"+uname,15,ACCENT,true);un.setGravity(Gravity.CENTER);c.addView(un);}
   TextView bi=tv(bio.isEmpty()?t("Bio দেওয়া হয়নি — Edit চেপে নাম, Bio ও ছবি যোগ করুন। যেমন: user123","No bio yet — tap Edit to add name, bio & photo. Example: user123"):bio,14,MUTED);
   bi.setGravity(Gravity.CENTER);c.addView(bi);addGap(c,8);
   TextView st=tv("⭐ "+num(totalPoints())+t(" Points  •  Level "," Points  •  Level ")+num(level())+" ("+levelTitle()+")  •  🔥 "+num(sp().getInt("streak",0)),14,ACCENT,true);
@@ -356,7 +365,7 @@ public class MainActivity extends Activity{
   menuRow(l,"🎉",t("Welcome Intro আবার দেখুন","Watch Welcome Intro Again"),t("প্রথমবারের ৪টি পেজ","The 4 first-time pages"),()->showIntro(0,true));
   menuRow(l,"⚙️",t("সেটিংস","Settings"),t("ভাষা, Theme, Lock, Backup, Update","Language, theme, lock, backup, update"),()->showSettings());
   scaffold(l,"profile");}
- EditText editName,editBio;ImageView editPhoto;boolean pendingPhoto=false;
+ EditText editName,editBio,editUsername;ImageView editPhoto;boolean pendingPhoto=false;
  void showEditProfile(){stopTimers();screen="editprofile";backTo=()->showProfile();palette();LinearLayout l=col();
   pageTitle(l,t("✏️ প্রোফাইল Edit","✏️ Edit Profile"),()->showProfile());
   LinearLayout c=card();c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -365,17 +374,26 @@ public class MainActivity extends Activity{
   pick.setOnClickListener(v->pickPhoto());c.addView(pick);
   c.addView(tv(t("ছবি বাছলে Photos/Gallery খুলবে (File Manager নয়)।","Opens Photos/Gallery (not a file manager)."),12,MUTED));
   if(profileBitmap()!=null){Button rm=btn(t("ছবি মুছে ফেলুন","Remove Photo"),false);rm.setOnClickListener(v->confirm(t("ছবি মুছবেন?","Remove photo?"),"",()->{
-   new File(getFilesDir(),"profile.jpg").delete();new File(getFilesDir(),"profile_pending.jpg").delete();pendingPhoto=false;showEditProfile();}));addGap(c,6);c.addView(rm);}
+   new File(getFilesDir(),"profile.jpg").delete();new File(getFilesDir(),"profile_pending.jpg").delete();pendingPhoto=false;cachedProfile=null;showEditProfile();}));addGap(c,6);c.addView(rm);}
   l.addView(c);
   l.addView(tv(t("নাম","Name"),14,TEXT,true));editName=input(t("যেমন: user123","Example: user123"),false,false);
   editName.setText(sp().getString("profile_name",""));l.addView(editName);
+  l.addView(tv(t("Username (Gold Member-এর জন্য — একবারই বসান)","Username (for Gold Member — set once)"),14,TEXT,true));
+  editUsername=input(t("যেমন: user123 (a-z, 0-9, . _)","Example: user123 (a-z, 0-9, . _)"),false,false);
+  editUsername.setText(Gold.username(this));
+  boolean goldBound=!sp().getString("gold_username","").isEmpty();
+  if(goldBound){editUsername.setEnabled(false);
+   l.addView(tv(t("Gold Code এই Username-এর সঙ্গেই বাঁধা, তাই বদলানো যাবে না।","Your Gold code is bound to this username, so it cannot be changed."),12,MUTED));}
+  l.addView(editUsername);
   l.addView(tv("Bio",14,TEXT,true));editBio=input(t("নিজের সম্পর্কে এক লাইন (যেমন: user123)","One line about you (example: user123)"),false,false);
   editBio.setText(sp().getString("profile_bio",""));editBio.setSingleLine(false);editBio.setMinLines(2);l.addView(editBio);
   Button save=btn(t("💾 Save","💾 Save"),true);
-  save.setOnClickListener(v->{sp().edit().putString("profile_name",editName.getText().toString().trim())
+  save.setOnClickListener(v->{String un=Gold.normalizeUsername(editUsername.getText().toString());
+   if(!un.isEmpty()&&!Gold.validUsername(un)){toast(t("সঠিক Username দিন (3–20 অক্ষর: a-z, 0-9, . _)","Enter a valid username (3–20 chars: a-z, 0-9, . _)"));feedback(false);return;}
+   sp().edit().putString("username",un).putString("profile_name",editName.getText().toString().trim())
    .putString("profile_bio",editBio.getText().toString().trim()).apply();
    if(pendingPhoto){File pend=new File(getFilesDir(),"profile_pending.jpg"),dest=new File(getFilesDir(),"profile.jpg");
-    try{copyFile(pend,dest);pend.delete();}catch(Exception ignored){}pendingPhoto=false;}
+    try{copyFile(pend,dest);pend.delete();}catch(Exception ignored){}pendingPhoto=false;cachedProfile=null;}
    feedback(true);toast(t("প্রোফাইল Save হয়েছে ✅","Profile saved ✅"));maybeAutoBackup();showProfile();});
   l.addView(save);scaffold(l,"profile");}
  void pickPhoto(){try{Intent i=new Intent(Intent.ACTION_PICK,MediaStore.Images.Media.EXTERNAL_CONTENT_URI);i.setType("image/*");
@@ -387,7 +405,7 @@ public class MainActivity extends Activity{
  void showIntro(int page,boolean replay){stopTimers();screen="intro";palette();
   String[][] pages={{"🎮",t("My Gaming App-এ স্বাগতম!","Welcome to My Gaming App!"),t("৪টি মজার গেম এক অ্যাপে — Snake, Puzzle, Quiz আর Number। সব Offline, Internet লাগবে না।","4 fun games in one app — Snake, Puzzle, Quiz and Number. All offline.")},
    {"⭐",t("Points, Level ও Badges","Points, Levels & Badges"),t("প্রতিটি খেলায় Points পাবেন। Points বাড়লে Level বাড়বে, নতুন Badge আনলক হবে, Streak ধরে রাখুন প্রতিদিন খেলে।","Earn points in every game. Level up, unlock badges, keep your daily streak alive.")},
-   {"🧠",t("বাংলা Quiz ও গণিত","Bangla Quiz & Math"),t("৬০+ সাধারণ জ্ঞান প্রশ্ন, 50/50 Lifeline, Timer — আর দ্রুত গণিতের চ্যালেঞ্জে মগজের ব্যায়াম করুন।","60+ GK questions, 50/50 lifeline, timer — plus quick math to exercise your brain.")},
+   {"🧠",t("বাংলা Quiz ও গণিত","Bangla Quiz & Math"),t(num(QuizData.ALL.size())+"টি সাধারণ জ্ঞান প্রশ্ন, 50/50 Lifeline, Timer — আর দ্রুত গণিতের চ্যালেঞ্জে মগজের ব্যায়াম করুন।",QuizData.ALL.size()+" GK questions, 50/50 lifeline, timer — plus quick math to exercise your brain.")},
    {"🔒",t("আপনার Data, আপনার কাছেই","Your Data Stays Yours"),t("Score ও Profile ফোনেই থাকে। চাইলে Password/PIN Lock বসান, Backup নিন, Theme ও ভাষা বদলান Settings থেকে।","Scores and profile stay on your phone. Optional lock, backup, themes and language in Settings.")}};
   LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(24),dp(36),dp(24),dp(24));root.setGravity(Gravity.CENTER_HORIZONTAL);
   Views.Logo logo=new Views.Logo(this,ACCENT);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(92),dp(92)));root.addView(logo);addGap(root,18);
@@ -452,7 +470,7 @@ public class MainActivity extends Activity{
   Button unlock=btn(t("🔓 Unlock","🔓 Unlock"),true);
   unlock.setOnClickListener(v->{long lo=sp().getLong("lockout_until",0);
    if(System.currentTimeMillis()<lo){toast(t("অপেক্ষা করুন: ","Please wait: ")+num((lo-System.currentTimeMillis())/1000)+t(" সেকেন্ড"," sec"));return;}
-   if(verifyLock(p.getText().toString())){sp().edit().putInt("lock_fails",0).remove("lockout_until").apply();
+   if(verifyLock(p.getText().toString())){sp().edit().putInt("lock_fails",0).putInt("lockout_level",0).remove("lockout_until").apply();
     unlocked=true;feedback(true);showHome();maybeUpdatePopup();backgroundUpdateCheck();}
    else{int fails=sp().getInt("lock_fails",0)+1;feedback(false);
     if(fails>=5){int level=sp().getInt("lockout_level",0)+1;long wait=Math.min(300,30L*level);
@@ -550,9 +568,9 @@ public class MainActivity extends Activity{
   scaffold(l,"games");}
  void showSnakeKeep(boolean wasRunning){LinkedList<Point> keepSnake=new LinkedList<>(snake);
   Point keepFood=new Point(food.x,food.y);int keepScore=sScore,keepDir=sDir,keepNext=sNextDir,keepSpeed=sSpeed;
-  boolean keepOver=sOver,keepPaused=sPaused;
+  boolean keepOver=sOver,keepPaused=sPaused,keepRec=sRecorded;
   showSnake();snake=keepSnake;food=keepFood;sScore=keepScore;sDir=keepDir;sNextDir=keepNext;sSpeed=keepSpeed;
-  sOver=keepOver;sPaused=keepPaused;
+  sOver=keepOver;sPaused=keepPaused;sRecorded=keepRec;
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();
   if(wasRunning&&!sOver){sRunning=true;sPaused=false;handler.removeCallbacks(snakeTick);handler.post(snakeTick);}}
@@ -605,7 +623,8 @@ public class MainActivity extends Activity{
  boolean isPuzzleSolved(){for(int i=0;i<pTiles.length-1;i++)if(pTiles[i]!=i+1)return false;return pTiles[pTiles.length-1]==0;}
  void updatePuzzleInfo(){if(puzzleInfoTv!=null)puzzleInfoTv.setText(t("Move: ","Moves: ")+num(pMoves)+"   •   "+t("সময়: ","Time: ")+num(pSecs/60)+":"+String.format(Locale.US,"%02d",pSecs%60));}
  void renderPuzzle(){if(puzzleGrid==null)return;puzzleGrid.removeAllViews();puzzleGrid.setColumnCount(pSize);puzzleGrid.setRowCount(pSize);
-  int tileDp=pSize==3?96:74;
+  int availDp=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density)-32-6*pSize;
+  int tileDp=Math.max(48,Math.min(pSize==3?96:74,availDp/pSize));
   for(int i=0;i<pTiles.length;i++){final int idx=i;int val=pTiles[i];
    Button b=new Button(this);b.setAllCaps(false);b.setTextSize(ts(pSize==3?28:22));b.setTypeface(Typeface.DEFAULT_BOLD);
    GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=dp(tileDp);p.height=dp(tileDp);p.setMargins(dp(3),dp(3),dp(3),dp(3));b.setLayoutParams(p);
@@ -642,12 +661,12 @@ public class MainActivity extends Activity{
   section(l,t("Category বাছুন","Choose Category"));
   // categories from data
   LinkedHashMap<String,String> cats=new LinkedHashMap<>();cats.put("all",t("🌐 সব Category","🌐 All Categories"));
-  for(QuizData.Q q:QuizData.ALL)cats.put(bn()?q.catBn:q.catEn,(bn()?q.catBn:q.catEn));
+  for(QuizData.Q q:QuizData.ALL)cats.put(q.catEn,(bn()?q.catBn:q.catEn));
   for(Map.Entry<String,String> e:cats.entrySet()){final String key=e.getKey();
    menuRow(l,"📚",e.getValue(),key.equals(qCategory)?t("✅ বাছাই করা আছে","✅ Selected"):"",()->{qCategory=key;showQuizStart();});}
   section(l,t("⭐ Gold Category (Premium)","⭐ Gold Categories (Premium)"));
   LinkedHashMap<String,String> gcats=new LinkedHashMap<>();
-  for(QuizData.Q q:GoldQuizData.ALL)gcats.put("gold:"+(bn()?q.catBn:q.catEn),(bn()?q.catBn:q.catEn));
+  for(QuizData.Q q:GoldQuizData.ALL)gcats.put("gold:"+q.catEn,(bn()?q.catBn:q.catEn));
   gcats.put("gold:all",t("👑 সব Gold প্রশ্ন","👑 All Gold Questions"));
   for(Map.Entry<String,String> e:gcats.entrySet()){final String key=e.getKey();
    menuRow(l,"👑",e.getValue(),isGold()?(key.equals(qCategory)?t("✅ বাছাই করা আছে","✅ Selected"):t("Gold Member-দের জন্য খোলা","Open for Gold Members"))
@@ -665,9 +684,9 @@ public class MainActivity extends Activity{
  void startQuiz(){List<QuizData.Q> pool=new ArrayList<>();
   if(qCategory.startsWith("gold:")){if(!isGold()){goldGate("Gold Quiz","Gold Quiz");return;}
    String want=qCategory.substring(5);
-   for(QuizData.Q q:GoldQuizData.ALL)if(want.equals("all")||want.equals(bn()?q.catBn:q.catEn))pool.add(q);
+   for(QuizData.Q q:GoldQuizData.ALL)if(want.equals("all")||want.equals(q.catEn))pool.add(q);
    sp().edit().putBoolean("badge_goldquiz",true).apply();}
-  else for(QuizData.Q q:QuizData.ALL)if(qCategory.equals("all")||qCategory.equals(bn()?q.catBn:q.catEn))pool.add(q);
+  else for(QuizData.Q q:QuizData.ALL)if(qCategory.equals("all")||qCategory.equals(q.catEn))pool.add(q);
   if(pool.isEmpty())pool.addAll(QuizData.ALL);
   Collections.shuffle(pool);qRound=new ArrayList<>(pool.subList(0,Math.min(10,pool.size())));
   qIdx=0;qScore=0;qCorrect=0;qLife=false;qRecorded=false;showQuizQuestion();}
@@ -863,43 +882,63 @@ public class MainActivity extends Activity{
    LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(12),0,0,0);
    texts.addView(tv(b[1],16,TEXT,true));texts.addView(tv(b[2],13,MUTED));r.addView(texts);c.addView(r);l.addView(c);}
   if(!isGold()){
-   section(l,t("ধাপ ১: Username দিয়ে Code চান (ফ্রি)","Step 1: Request code with username (free)"));
-   LinearLayout s1=card();
-   s1.addView(tv(t("একটি Username বেছে নিন (3–20 অক্ষর: a-z, 0-9, . _)। যেমন: user123","Choose a username (3–20 chars: a-z, 0-9, . _). Example: user123"),13,MUTED));
-   EditText userInput=input(t("Username (যেমন: user123)","Username (example: user123)"),false,false);
-   userInput.setText(Gold.username(this));s1.addView(userInput);
-   Button req=btn(t("✉️ Email-এ ফ্রি Code চান","✉️ Request Free Code by Email"),true);
-   req.setOnClickListener(v->{String u=Gold.normalizeUsername(userInput.getText().toString());
-    if(!Gold.validUsername(u)){toast(t("সঠিক Username দিন (3–20 অক্ষর: a-z, 0-9, . _)","Enter a valid username (3–20 chars: a-z, 0-9, . _)"));feedback(false);return;}
-    sp().edit().putString("username",u).apply();
-    String subject="My Gaming App Gold Code Request - @"+u;
-    String body="আসসালামু আলাইকুম,\n\nআমি My Gaming App-এর Gold Member Code চাই (সম্পূর্ণ ফ্রি)।\nআমার Username: @"+u+"\n\nধন্যবাদ।";
-    sendEmail(subject,body);});
-   s1.addView(req);
-   s1.addView(tv(t("Email যাবে: whyitworks.science@gmail.com — Code ফেরত Email-এই পাবেন।","Email to: whyitworks.science@gmail.com — your code will come back by email."),12,MUTED));
-   l.addView(s1);
-   section(l,t("ধাপ ২: Code বসিয়ে চালু করুন","Step 2: Enter code to activate"));
-   LinearLayout s2=card();
-   EditText user2=input(t("Username (যেমন: user123)","Username (example: user123)"),false,false);
-   user2.setText(Gold.username(this));s2.addView(user2);
-   EditText codeInput=input(t("Gold Code (XXXX-XXXX-XXXX-XXXX)","Gold code (XXXX-XXXX-XXXX-XXXX)"),false,false);s2.addView(codeInput);
-   Button act=btn(t("👑 Gold চালু করুন","👑 Activate Gold"),true);
-   act.setOnClickListener(v->{long lock=Gold.activationLockMillis(this);
-    if(lock>0){toast(t("বারবার ভুল Code। অপেক্ষা করুন: ","Too many wrong codes. Wait: ")+num(lock/1000)+t(" সেকেন্ড"," sec"));return;}
-    String u=user2.getText().toString(),code=codeInput.getText().toString();
-    if(Gold.activateUsername(this,u,code)){feedback(true);
-     celebrate(t("👑 Gold Member হয়েছেন!","👑 Welcome, Gold Member!"),
-      t("Username: @","Username: @")+Gold.username(this)+"\n"+t("মেয়াদ শেষ: ","Expires: ")+Gold.expiryIso(this)
-      +"\n"+t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left"),()->showGold());}
-    else{feedback(false);alert(t("❌ Code মিলেনি","❌ Code did not match"),
-     t("Username ও Code ঠিকমতো লিখেছেন কিনা দেখুন। Code শুধু আপনার Username-এর জন্যই কাজ করবে, মেয়াদ শেষ হয়ে গেলে নতুন Code লাগবে।",
-       "Check username and code. A code works only for its username; expired codes need a fresh one."));}});
-   s2.addView(act);l.addView(s2);
+   String uname=Gold.username(this);
+   boolean requested=sp().getBoolean("gold_requested",false);
+   if(!requested){
+    // Step 1 only: email request. Username comes from Profile (set once).
+    section(l,t("ধাপ ১: Email-এ ফ্রি Code চান","Step 1: Request free code by email"));
+    LinearLayout s1=card();
+    if(Gold.validUsername(uname)){
+     s1.addView(tv(t("আপনার Username: @","Your username: @")+uname,16,TEXT,true));
+     s1.addView(tv(t("নিচের বোতাম চাপলেই Email খুলবে — ঠিকানা, Subject ও পুরো লেখা বসানো থাকবে, আপনি শুধু Send চাপবেন। তারপর এখানে Code বসানোর ধাপ আসবে।",
+      "Tap below and the email opens fully filled — you only tap Send. Then the code-entry step will appear here."),13,MUTED));
+     Button req=btn(t("✉️ Email-এ ফ্রি Code চান","✉️ Request Free Code by Email"),true);
+     req.setOnClickListener(v->{
+      String subject="My Gaming App Gold Code Request - @"+uname;
+      String pname=sp().getString("profile_name","").trim();
+      String body="আসসালামু আলাইকুম,\n\nআমি My Gaming App-এর Gold Member (Premium) Code চাই। জানি Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না।\n\n"
+       +"নাম: "+pname+"\nUsername: @"+uname+"\nকতদিনের জন্য চাই: \nApp Version: "+UpdateChecker.currentVersion(this)
+       +"\n\nদয়া করে আমার Username-এর জন্য Gold Code পাঠিয়ে দিন।\n\nধন্যবাদ।";
+      if(sendEmail(subject,body)){sp().edit().putBoolean("gold_requested",true).apply();showGold();}});
+     s1.addView(req);
+    }else{
+     s1.addView(tv(t("আগে Profile-এ একবার Username বসান (যেমন: user123)। তারপর এখান থেকে Email-এ Code চাইতে পারবেন — Username বারবার লিখতে হবে না।",
+      "First set a username once in Profile (example: user123). Then request the code by email here — no need to type it again."),14,TEXT));
+     Button go=btn(t("👤 Profile-এ Username বসান","👤 Set Username in Profile"),true);
+     go.setOnClickListener(v->showEditProfile());s1.addView(go);
+    }
+    l.addView(s1);
+   }else{
+    // Step 2 only: appears after the email request was sent.
+    section(l,t("ধাপ ২: Email-এ পাওয়া Code বসান","Step 2: Enter the code from your email"));
+    LinearLayout s2=card();
+    s2.addView(tv(t("আপনার Username: @","Your username: @")+uname,16,TEXT,true));
+    s2.addView(tv(t("Code Email-এ পাঠানো হবে। পেলে নিচে বসিয়ে চালু করুন।","Your code will arrive by email. Enter it below to activate."),13,MUTED));
+    EditText codeInput=input(t("Gold Code (XXXX-XXXX-XXXX-XXXX)","Gold code (XXXX-XXXX-XXXX-XXXX)"),false,false);s2.addView(codeInput);
+    Button act=btn(t("👑 Gold চালু করুন","👑 Activate Gold"),true);
+    act.setOnClickListener(v->{long lock=Gold.activationLockMillis(this);
+     if(lock>0){toast(t("বারবার ভুল Code। অপেক্ষা করুন: ","Too many wrong codes. Wait: ")+num(lock/1000)+t(" সেকেন্ড"," sec"));return;}
+     if(Gold.activateUsername(this,uname,codeInput.getText().toString())){feedback(true);
+      sp().edit().remove("gold_requested").apply();
+      celebrate(t("👑 Gold Member হয়েছেন!","👑 Welcome, Gold Member!"),
+       t("Username: @","Username: @")+Gold.username(this)+"\n"+t("মেয়াদ শেষ: ","Expires: ")+Gold.expiryIso(this)
+       +"\n"+t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left"),()->showGold());}
+     else{feedback(false);alert(t("❌ Code মিলেনি","❌ Code did not match"),
+      t("Code ঠিকমতো লিখেছেন কিনা দেখুন। Code শুধু আপনার Username (@" +uname+")-এর জন্যই কাজ করবে, মেয়াদ শেষ হয়ে গেলে নতুন Code লাগবে।",
+        "Check the code. It works only for your username (@"+uname+"); expired codes need a fresh one."));}});
+    s2.addView(act);
+    Button again=btn(t("আবার Email পাঠান","Send email again"),false);
+    again.setOnClickListener(v->{sp().edit().remove("gold_requested").apply();showGold();});
+    addGap(s2,8);s2.addView(again);l.addView(s2);
+   }
   }else{
    LinearLayout c=card();
    Button renew=btn(t("✉️ মেয়াদ বাড়াতে নতুন Code চান (ফ্রি)","✉️ Request renewal code (free)"),false);
    renew.setOnClickListener(v->sendEmail("My Gaming App Gold Renewal - @"+Gold.username(this),
-    "আসসালামু আলাইকুম,\n\nআমার Gold মেয়াদ বাড়ানোর জন্য নতুন Code চাই (সম্পূর্ণ ফ্রি)।\nUsername: @"+Gold.username(this)+"\nবর্তমান মেয়াদ শেষ: "+Gold.expiryIso(this)+"\n\nধন্যবাদ।"));
+    "আসসালামু আলাইকুম,\n\nআমার Gold মেয়াদ বাড়ানোর জন্য নতুন Code চাই (সম্পূর্ণ ফ্রি)।\n\nনাম: "+sp().getString("profile_name","").trim()
+    +"\nUsername: @"+Gold.username(this)+"\nবর্তমান মেয়াদ শেষ: "+Gold.expiryIso(this)
+    +"\nকতদিনের জন্য চাই: \nApp Version: "+UpdateChecker.currentVersion(this)
+    +"\n\nদয়া করে নতুন Gold Code পাঠিয়ে দিন।\n\nধন্যবাদ।"));
    c.addView(renew);addGap(c,8);
    Button off=btn(t("Gold বন্ধ করুন","Turn Off Gold"),false);
    off.setOnClickListener(v->confirm(t("Gold বন্ধ করবেন?","Turn off Gold?"),
@@ -907,12 +946,19 @@ public class MainActivity extends Activity{
     ()->{Gold.deactivate(this);toast(t("Gold বন্ধ হয়েছে","Gold turned off"));showGold();}));
    c.addView(off);l.addView(c);}
   scaffold(l,"settings");}
- void sendEmail(String subject,String body){
-  try{Intent i=new Intent(Intent.ACTION_SENDTO,Uri.parse("mailto:whyitworks.science@gmail.com"));
+ // Open mail compose with recipient+subject+body pre-filled, so the
+ // user only taps Send. Subject/body go BOTH in the mailto URI
+ // (percent-encoded, Bangla included) and as extras — bare mailto +
+ // extras alone left Gmail's compose empty on some phones (v1.0 bug).
+ boolean sendEmail(String subject,String body){
+  String to="whyitworks.science@gmail.com";
+  try{Uri uri=Uri.parse("mailto:"+to+"?subject="+Uri.encode(subject)+"&body="+Uri.encode(body));
+   Intent i=new Intent(Intent.ACTION_SENDTO,uri);
+   i.putExtra(Intent.EXTRA_EMAIL,new String[]{to});
    i.putExtra(Intent.EXTRA_SUBJECT,subject);i.putExtra(Intent.EXTRA_TEXT,body);
-   startActivity(Intent.createChooser(i,t("Email পাঠান","Send email")));}
+   startActivity(i);return true;}
   catch(Exception e){alert(t("Email App পাওয়া যায়নি","No email app found"),
-   t("নিজে Email পাঠান এই ঠিকানায়:\nwhyitworks.science@gmail.com\n\nSubject: ","Send it yourself to:\nwhyitworks.science@gmail.com\n\nSubject: ")+subject+"\n\n"+body);}}
+   t("নিজে Email পাঠান এই ঠিকানায়:\nwhyitworks.science@gmail.com\n\nSubject: ","Send it yourself to:\nwhyitworks.science@gmail.com\n\nSubject: ")+subject+"\n\n"+body);return false;}}
  // ---------- settings ----------
  void showSettings(){stopTimers();screen="settings";tab="settings";backTo=null;palette();LinearLayout l=col();
   pageTitle(l,t("⚙️ সেটিংস","⚙️ Settings"),null);
@@ -921,7 +967,7 @@ public class MainActivity extends Activity{
     :t("Code সম্পূর্ণ ফ্রি — কোনো টাকা নয়, Admin-এর লাভ নেই","Code completely free — no money, no admin profit"),()->showGold());
   menuRow(l,"🌐",t("ভাষা (Language)","Language"),bn()?"বাংলা":"English",()->showLanguage());
   menuRow(l,"🎨",t("Appearance (Theme, Accent, Text Size)","Appearance (Theme, Accent, Text Size)"),
-   themeLabel()+" • "+(bn()?ACCENT_BN[Prefs.accent(this)]:ACCENT_EN[Prefs.accent(this)]),()->showAppearance());
+   themeLabel()+" • "+(bn()?ACCENT_BN[accentIdx()]:ACCENT_EN[accentIdx()]),()->showAppearance());
   menuRow(l,"🔊",t("Sound ও Vibration","Sound & Vibration"),
    (sp().getBoolean("sound",true)?t("Sound চালু","Sound on"):t("Sound বন্ধ","Sound off"))+" • "+(sp().getBoolean("vibration",true)?t("Vibration চালু","Vibration on"):t("Vibration বন্ধ","Vibration off")),()->showSound());
   menuRow(l,"🔔",t("Notification","Notifications"),sp().getBoolean("notifications",true)?t("চালু","On"):t("বন্ধ","Off"),()->showNotifications());
@@ -1050,7 +1096,7 @@ public class MainActivity extends Activity{
   root.put("exported_at",System.currentTimeMillis());
   JSONObject prefs=new JSONObject();
   for(Map.Entry<String,?> e:sp().getAll().entrySet()){String k=e.getKey();
-   if(k.startsWith("lock_")||k.equals("pending_version")||k.equals("pending_changelog")||k.equals("pending_apk_url")
+   if(k.startsWith("lock_")||k.startsWith("lockout_")||k.equals("backup_folder_uri")||k.equals("last_active")||k.equals("pending_version")||k.equals("pending_changelog")||k.equals("pending_apk_url")
     ||k.equals("pending_digest")||k.equals("pending_size")||k.equals("notified_version")||k.equals("gold_code")||k.equals("gold_device"))continue;
    Object v=e.getValue();if(v instanceof String||v instanceof Integer||v instanceof Long||v instanceof Float||v instanceof Boolean)prefs.put(k,v);}
   root.put("prefs",prefs);
@@ -1061,20 +1107,44 @@ public class MainActivity extends Activity{
   return root;}
  void restoreBackup(JSONObject root)throws Exception{
   if(!"MyGamingApp".equals(root.optString("app")))throw new Exception("not mygaming backup");
-  JSONObject prefs=root.getJSONObject("prefs");SharedPreferences.Editor ed=sp().edit();
+  JSONObject prefs=root.getJSONObject("prefs");
+  // Preserve device-local security/update state across restore.
+  Map<String,Object> keep=new HashMap<>();
+  for(Map.Entry<String,?> e:sp().getAll().entrySet()){String k=e.getKey();
+   if(k.startsWith("lock_")||k.startsWith("lockout_")||k.equals("gold_code")||k.equals("gold_device")
+    ||k.equals("gold_username")||k.startsWith("pending_")||k.equals("notified_version")
+    ||k.equals("backup_folder_uri")||k.equals("last_auto_backup"))keep.put(k,e.getValue());}
+  SharedPreferences.Editor ed=sp().edit();ed.clear();
+  for(Map.Entry<String,Object> e:keep.entrySet()){Object v=e.getValue();
+   if(v instanceof String)ed.putString(e.getKey(),(String)v);
+   else if(v instanceof Boolean)ed.putBoolean(e.getKey(),(Boolean)v);
+   else if(v instanceof Integer)ed.putInt(e.getKey(),(Integer)v);
+   else if(v instanceof Long)ed.putLong(e.getKey(),(Long)v);
+   else if(v instanceof Float)ed.putFloat(e.getKey(),(Float)v);}
   Iterator<String> keys=prefs.keys();
   while(keys.hasNext()){String k=keys.next();Object v=prefs.get(k);
-   if(k.startsWith("lock_")||k.equals("gold_code"))continue;
+   if(keep.containsKey(k)||k.startsWith("lock_")||k.startsWith("lockout_")
+    ||k.equals("gold_code")||k.equals("gold_device")||k.equals("backup_folder_uri"))continue;
+   // sanitize known keys so a damaged/tampered backup cannot crash the app
+   if(k.equals("accent")){if(v instanceof Number)ed.putInt(k,Math.max(0,Math.min(ACCENTS.length-1,((Number)v).intValue())));continue;}
+   if(k.equals("text_scale")){if(v instanceof Number)ed.putFloat(k,Math.max(0.8f,Math.min(1.5f,((Number)v).floatValue())));continue;}
+   if(k.equals("theme")){if(v instanceof String&&Arrays.asList("dark","mid","light","royal","ocean").contains(v))ed.putString(k,(String)v);continue;}
+   if(k.equals("username")){String u=Gold.normalizeUsername(String.valueOf(v));if(Gold.validUsername(u))ed.putString(k,u);continue;}
+   if(k.equals("auto_lock_min")){if(v instanceof Number&&Arrays.asList(-1,0,1,5,15,30).contains(((Number)v).intValue()))ed.putInt(k,((Number)v).intValue());continue;}
    if(v instanceof String)ed.putString(k,(String)v);
    else if(v instanceof Boolean)ed.putBoolean(k,(Boolean)v);
-   else if(v instanceof Integer)ed.putInt(k,(Integer)v);
-   else if(v instanceof Long)ed.putLong(k,(Long)v);
-   else if(v instanceof Double){double d=(Double)v;
-    if(k.equals("text_scale"))ed.putFloat(k,(float)d);else ed.putLong(k,(long)d);}}
+   else if(v instanceof Number){double d=((Number)v).doubleValue();
+    if(d<0)d=0;if(d>1000000000)d=1000000000;
+    if(v instanceof Double||v instanceof Float)ed.putLong(k,(long)d);else ed.putInt(k,(int)d);}}
   ed.apply();
   String b64=root.optString("profile_photo_base64","");
-  if(!b64.isEmpty()){byte[] bytes=Base64.decode(b64,Base64.NO_WRAP);
-   try(OutputStream out=new FileOutputStream(new File(getFilesDir(),"profile.jpg"))){out.write(bytes);}}}
+  if(!b64.isEmpty()&&b64.length()<3000000){byte[] bytes=Base64.decode(b64,Base64.NO_WRAP);
+   Bitmap bm=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+   if(bm!=null){float scale=Math.min(1f,512f/Math.max(bm.getWidth(),bm.getHeight()));
+    Bitmap small=Bitmap.createScaledBitmap(bm,Math.max(1,(int)(bm.getWidth()*scale)),Math.max(1,(int)(bm.getHeight()*scale)),true);
+    try(OutputStream out=new FileOutputStream(new File(getFilesDir(),"profile.jpg"))){
+     small.compress(Bitmap.CompressFormat.JPEG,88,out);}
+    cachedProfile=null;}}}
  void showBackup(){stopTimers();screen="backup";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("💾 Backup ও Restore","💾 Backup & Restore"),()->showSettings());
   l.addView(tv(t("Score, Level, Badge, Profile ও Settings Backup হয়। Password/Gold Code Backup-এ যায় না (নিরাপত্তার জন্য)।",
@@ -1096,8 +1166,10 @@ public class MainActivity extends Activity{
   addGap(c,10);
   Button refresh=btn(t("🔄 Refresh Backup","🔄 Refresh Backup"),true);
   refresh.setOnClickListener(v->{if(sp().getString("backup_folder_uri","").isEmpty()){pickBackupFolder();return;}
-   if(writeAutoBackup()){feedback(true);toast(t("Backup হয়ে গেছে ✅","Backup saved ✅"));showBackup();}
-   else toast(t("Backup করা যায়নি — Folder আবার বাছুন","Backup failed — choose folder again"));});
+   refresh.setEnabled(false);refresh.setText(t("Backup হচ্ছে…","Backing up…"));
+   new Thread(()->{boolean ok=writeAutoBackup();runOnUiThread(()->{
+    if(ok){feedback(true);toast(t("Backup হয়ে গেছে ✅","Backup saved ✅"));showBackup();}
+    else{refresh.setEnabled(true);toast(t("Backup করা যায়নি — Folder আবার বাছুন","Backup failed — choose folder again"));}});}).start();});
   c.addView(refresh);addGap(c,8);
   Button change=btn(t("📁 Change Folder","📁 Change Folder"),false);
   change.setOnClickListener(v->pickBackupFolder());c.addView(change);
@@ -1106,7 +1178,7 @@ public class MainActivity extends Activity{
  void pickBackupFolder(){try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
   startActivityForResult(i,104);}catch(Exception e){toast(t("Folder বাছা যায়নি","Could not choose folder"));}}
- boolean writeAutoBackup(){String uriStr=sp().getString("backup_folder_uri","");if(uriStr.isEmpty())return false;
+ synchronized boolean writeAutoBackup(){String uriStr=sp().getString("backup_folder_uri","");if(uriStr.isEmpty())return false;
   try{Uri tree=Uri.parse(uriStr);String docId=DocumentsContract.getTreeDocumentId(tree);
    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
    String fileId=null;
@@ -1217,6 +1289,7 @@ public class MainActivity extends Activity{
   c.addView(tv(t("My Gaming App — Privacy Policy\n\n• সব গেম সম্পূর্ণ Offline। Score, Level, Badge, Profile ও Settings শুধু আপনার ফোনেই থাকে।\n• Internet ব্যবহার হয় শুধু App Update Check/Download-এর জন্য (GitHub Releases)।\n• কোনো Ads নেই, কোনো Tracking নেই, আপনার Data কোথাও পাঠানো হয় না।\n• Password/PIN শুধু Salted Hash (PBKDF2) হিসেবে থাকে; আসল Password Save হয় না।\n• Gold Code Backup-এ যায় না। Gold-এর জন্য Username শুধু আপনার পাঠানো Email-এই থাকে।\n• Backup ফাইল আপনি যেখানে Save করবেন, সেখানেই থাকবে — তার দায়িত্ব আপনার।\n• App মুছে ফেললে (Uninstall/Clear Data) ফোনের Data মুছে যাবে, তাই Backup রেখে দিন।\n\nযোগাযোগ: whyitworks.science@gmail.com",
    "My Gaming App — Privacy Policy\n\n• All games are fully offline. Scores, level, badges, profile and settings stay only on your phone.\n• Internet is used only for app update check/download (GitHub Releases).\n• No ads, no tracking, your data is never sent anywhere.\n• Password/PIN stored only as salted PBKDF2 hash.\n• Gold code is never in backups. Your Gold username lives only in the email you send.\n• Backup files stay wherever you save them.\n• Uninstall/clear data deletes on-device data — keep a backup.\n\nContact: whyitworks.science@gmail.com"),14,TEXT));
   l.addView(c);scaffold(l,"settings");}
+ int versionCode(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionCode;}catch(Exception e){return 0;}}
  void showDeveloper(){stopTimers();screen="developer";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("👨‍💻 Developer Info","👨‍💻 Developer Info"),()->showSettings());
   LinearLayout c=card();c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1230,7 +1303,7 @@ public class MainActivity extends Activity{
   TextView d2=tv("Md. Mashrafe Fardoush",22,TEXT,true);d2.setGravity(Gravity.CENTER);c.addView(d2);addGap(c,10);
   TextView ver=tv("My Gaming App v"+UpdateChecker.currentVersion(this),15,ACCENT,true);ver.setGravity(Gravity.CENTER);
   ver.setBackground(bg(CARD2,20,1,LINE));ver.setPadding(dp(14),dp(6),dp(14),dp(6));c.addView(ver);addGap(c,14);
-  String[][] rows={{t("Build","Build"),"1"},{t("Platform","Platform"),"Android"},
+  String[][] rows={{t("Build","Build"),String.valueOf(versionCode())},{t("Platform","Platform"),"Android"},
    {t("Package","Package"),getPackageName()}};
   for(String[] r:rows){LinearLayout rr=row();TextView a=tv(r[0],14,MUTED,true);a.setLayoutParams(weight());rr.addView(a);
    rr.addView(tv(r[1],14,TEXT));c.addView(rr);addGap(c,6);}
@@ -1255,19 +1328,37 @@ public class MainActivity extends Activity{
    sendEmail("My Gaming App Bug Report v"+UpdateChecker.currentVersion(this),body);});
   l.addView(send);scaffold(l,"settings");}
  // ---------- activity results ----------
+ public void onRequestPermissionsResult(int req,String[] perms,int[] grants){super.onRequestPermissionsResult(req,perms,grants);
+  if(req==201&&(grants.length==0||grants[0]!=android.content.pm.PackageManager.PERMISSION_GRANTED)){
+   sp().edit().putBoolean("notifications",false).apply();
+   toast(t("Notification অনুমতি দেওয়া হয়নি — বন্ধ রাখা হলো","Notification permission denied — kept off"));}}
  protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);
   if(res!=RESULT_OK||data==null)return;
   try{
    if(req==101&&data.getData()!=null){ // profile photo from gallery
-    try(InputStream in=getContentResolver().openInputStream(data.getData())){
-     Bitmap bm=BitmapFactory.decodeStream(in);
-     if(bm!=null){int max=512;float scale=Math.min(1f,(float)max/Math.max(bm.getWidth(),bm.getHeight()));
-      Bitmap small=Bitmap.createScaledBitmap(bm,Math.max(1,(int)(bm.getWidth()*scale)),Math.max(1,(int)(bm.getHeight()*scale)),true);
-      try(OutputStream out=new FileOutputStream(new File(getFilesDir(),"profile_pending.jpg"))){
-       small.compress(Bitmap.CompressFormat.JPEG,88,out);}
-      pendingPhoto=true;
-      if(editPhoto!=null){editPhoto.setImageBitmap(small);editPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);editPhoto.setPadding(0,0,0,0);}
-      toast(t("ছবি বাছা হয়েছে — Save চাপলেই বসবে ✅","Photo chosen — tap Save to apply ✅"));}}
+    Uri uri=data.getData();
+    BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+    try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,bounds);}
+    int sample=1;while(Math.max(bounds.outWidth,bounds.outHeight)/sample>1024)sample*=2;
+    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=sample;
+    Bitmap bm;try(InputStream in=getContentResolver().openInputStream(uri)){bm=BitmapFactory.decodeStream(in,null,opts);}
+    if(bm!=null){
+     try(InputStream in=getContentResolver().openInputStream(uri)){
+      int orient=new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL);
+      Matrix m=new Matrix();
+      if(orient==ExifInterface.ORIENTATION_ROTATE_90)m.postRotate(90);
+      else if(orient==ExifInterface.ORIENTATION_ROTATE_180)m.postRotate(180);
+      else if(orient==ExifInterface.ORIENTATION_ROTATE_270)m.postRotate(270);
+      else if(orient==ExifInterface.ORIENTATION_FLIP_HORIZONTAL)m.postScale(-1,1);
+      if(!m.isIdentity())bm=Bitmap.createBitmap(bm,0,0,bm.getWidth(),bm.getHeight(),m,true);
+     }catch(Exception ignored){}
+     float scale=Math.min(1f,512f/Math.max(bm.getWidth(),bm.getHeight()));
+     Bitmap small=Bitmap.createScaledBitmap(bm,Math.max(1,(int)(bm.getWidth()*scale)),Math.max(1,(int)(bm.getHeight()*scale)),true);
+     try(OutputStream out=new FileOutputStream(new File(getFilesDir(),"profile_pending.jpg"))){
+      small.compress(Bitmap.CompressFormat.JPEG,88,out);}
+     pendingPhoto=true;
+     if(editPhoto!=null){editPhoto.setImageBitmap(small);editPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);editPhoto.setPadding(0,0,0,0);}
+     toast(t("ছবি বাছা হয়েছে — Save চাপলেই বসবে ✅","Photo chosen — tap Save to apply ✅"));}
    }else if(req==102&&data.getData()!=null){ // export
     try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
      out.write(backupJson().toString(2).getBytes("UTF-8"));}
@@ -1286,8 +1377,8 @@ public class MainActivity extends Activity{
     try{getContentResolver().takePersistableUriPermission(tree,
      Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}
     sp().edit().putString("backup_folder_uri",tree.toString()).apply();
-    if(writeAutoBackup())toast(t("Folder বাছা হয়েছে, প্রথম Backup-ও হয়ে গেছে ✅","Folder chosen, first backup saved ✅"));
-    else toast(t("Folder বাছা হয়েছে ✅","Folder chosen ✅"));
-    showBackup();}
+    new Thread(()->{boolean ok=writeAutoBackup();runOnUiThread(()->{
+     toast(ok?t("Folder বাছা হয়েছে, প্রথম Backup-ও হয়ে গেছে ✅","Folder chosen, first backup saved ✅")
+             :t("Folder বাছা হয়েছে ✅","Folder chosen ✅"));showBackup();});}).start();}
   }catch(Exception e){toast(t("কাজটি করা যায়নি, আবার চেষ্টা করুন","That didn't work, please try again"));}}
 }
