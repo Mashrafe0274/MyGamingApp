@@ -63,7 +63,7 @@ Code = সব Feature); v1.3-এর আগে চালু করা Membership 
 
 | মেয়াদ | যা যা খুলবে (আগের মেয়াদের সবসহ) |
 |---|---|
-| ১ মাস | Tic Tac Toe-তে Unlimited Hint, Coin Shop-এ ৫০% ছাড়, সব গেমে Unlimited Life (Game Over হলে ওইখান থেকে বারবার আবার শুরু; Normal/Free-তে প্রতি খেলায় ১টি Life), Gold Badge |
+| ১ মাস | Tic Tac Toe-তে Unlimited Hint, Garage-এ কেনাকাটায় ৫০% ছাড়, Coin Shop-এ ভালো Swap Rate, সব গেমে Unlimited Life (Game Over হলে ওইখান থেকে বারবার আবার শুরু; Normal/Free-তে প্রতি খেলায় ১টি Life), Gold Badge |
 | ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, Car Racing Extreme |
 | ৬ মাস | + Quiz Hard Mode (দ্বিগুণ Points), Neon Teal Accent |
 | ১ বছর | + Royal Purple Theme, Royal Gold Accent |
@@ -311,3 +311,18 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
   Reset নয়, Tic Tac Toe Freeze একবারই ও Timer Dialog-এ থামে,
   Backup Restore-এ Garage/Shop/Mission Data থাকে, Back Navigation,
   Rotation-এ লেখা থাকে, Birthday তারিখ বসানো যায়
+
+## v6.4 — Coin Shop শুধু Swap, কেনাকাটা Garage-এ
+
+- 🔄 **Coin Shop-এ এখন শুধু Swap:** ⭐ Points → 🪙 Coin আর
+  🪙 Coin → ⭐ Points, দুই দিকেই। পরিমাণ লিখলেই Preview,
+  Quick বোতাম (১০০/৫০০/১০০০/সব বা ১০/৫০/১০০/সব), Swap-এর
+  আগে Yes/No Confirmation-এ আগের/পরের Points ও Coin দেখা যায়;
+  Level কমলে সতর্কবার্তাও আসে
+- 💱 **Rate:** Normal/Free — ১০ Points = ১ Coin, ১ Coin = ৫ Points।
+  👑 Premium/Gold — ৮ Points = ১ Coin, ১ Coin = ৬ Points
+  (দুই দিকেই ভালো Rate; ঘুরিয়ে Swap করে লাভ করা যায় না)
+- 🛠️ **কেনাকাটা সব Garage-এ:** গাড়ির Type/রং/Design/Sticker,
+  নামের Plate, Snake Skin ও Tic Tac Toe Theme — Preview, দাম,
+  Yes/No Confirmation আর Premium/Gold ৫০% ছাড় আগের মতোই।
+  Coin কম হলে Coin Shop-এ Swap-এর কথাও বলা হয়

@@ -328,10 +328,10 @@ public class MainActivity extends Activity{
   return Math.max(0,sp().getInt("garage_coins",0));}
  int shopPrice(int cost){return isGold()?Math.max(1,cost/2):cost;}
  String shopDiscountLine(){return isGold()
-  ?t("👑 Premium/Gold Discount: সব Coin Shop-এ ৫০% ছাড় চালু!",
-     "👑 Premium/Gold discount: 50% off everything in the Coin Shop!")
-  :t("👑 Premium/Gold Member-দের Coin Shop-এ ৫০% ছাড়!",
-     "👑 Premium/Gold Members get 50% off in the Coin Shop!");}
+  ?t("👑 Premium/Gold Discount: Garage-এ সব কেনাকাটায় ৫০% ছাড় চালু!",
+     "👑 Premium/Gold discount: 50% off everything you buy in the Garage!")
+  :t("👑 Premium/Gold Member-দের Garage-এ কেনাকাটায় ৫০% ছাড়!",
+     "👑 Premium/Gold Members get 50% off Garage purchases!");}
  boolean spendGarageCoins(int cost){
   int price=shopPrice(cost);
   if(garageCoins()<price)return false;
@@ -596,8 +596,8 @@ public class MainActivity extends Activity{
     +(isGold()&&cost>0?t(" (Premium/Gold ৫০% ছাড়, আসল 🪙 ",
        " (Premium/Gold 50% off, was 🪙 ")+num(cost)+")":"")
     +"\n"+t("আপনার Coin: 🪙 ","Your coins: 🪙 ")+num(garageCoins())
-    +"\n\n"+t("আরও Coin লাগবে — গেম, Daily Mission, Spin Wheel, Login Reward আর Weekly Challenge থেকে Coin পাবেন।",
-     "You need more coins — earn them from games, Daily Missions, Spin Wheel, login rewards and Weekly Challenge."));
+    +"\n\n"+t("আরও Coin লাগবে — গেম, Daily Mission, Spin Wheel, Login Reward, Weekly Challenge থেকে Coin পাবেন, অথবা 🔄 Coin Shop-এ Points Swap করে Coin নিন।",
+     "You need more coins — earn them from games, Daily Missions, Spin Wheel, login rewards and Weekly Challenge, or swap Points for coins in the 🔄 Coin Shop."));
    return;}
   confirm(t("🛒 কিনবেন?","🛒 Buy this?"),
    label+"\n"+t("দাম: 🪙 ","Price: 🪙 ")+num(price)
@@ -682,6 +682,24 @@ public class MainActivity extends Activity{
      sp().getInt("garage_sticker",0)==i,
      ()->shopBuyOrSelect(names[idx],"garage_sticker_",idx,STICKER_COST[idx],
       "garage_sticker",refresh)));}
+   addShopGrid(l,items);}
+  setupLabel(l,t("🐍 Snake Skin — Preview + দাম","🐍 Snake skins — preview + price"));
+  {java.util.List<ShopItem> items=new ArrayList<>();
+   String[] names=snakeSkinNames();
+   for(int i=0;i<names.length;i++){final int idx=i;int[] cols=snakeSkinColorsFor(i);
+    items.add(new ShopItem(names[i],"",new Views.SkinPreview(this,cols[0],cols[1]),
+     SNAKE_SKIN_COST[i],shopOwned("snake_skin_",i),sp().getInt("snake_skin",0)==i,
+     ()->shopBuyOrSelect(names[idx],"snake_skin_",idx,SNAKE_SKIN_COST[idx],
+      "snake_skin",refresh)));}
+   addShopGrid(l,items);}
+  setupLabel(l,t("❌⭕ Tic Tac Toe Theme — Preview + দাম","❌⭕ Tic Tac Toe themes — preview + price"));
+  {java.util.List<ShopItem> items=new ArrayList<>();
+   String[] names=tttThemeNames();
+   for(int i=0;i<names.length;i++){final int idx=i;int[] cols=tttThemeColorsFor(i);
+    items.add(new ShopItem(names[i],"",new Views.ThemePreview(this,cols[0],cols[1]),
+     TTT_THEME_COST[i],shopOwned("ttt_theme_",i),sp().getInt("ttt_theme",0)==i,
+     ()->shopBuyOrSelect(names[idx],"ttt_theme_",idx,TTT_THEME_COST[idx],
+      "ttt_theme",refresh)));}
    addShopGrid(l,items);}
   setupLabel(l,t("🔤 গাড়িতে আপনার নাম (Number Plate)","🔤 Your name on the car (plate)"));
   EditText nameIn=input(t("নাম লিখুন (সর্বোচ্চ ৮ অক্ষর)","Your name (max 8 letters)"),false,false);
@@ -869,90 +887,179 @@ public class MainActivity extends Activity{
   String owned=sp().getString(key,"");
   sp().edit().putString(key,owned.isEmpty()?String.valueOf(idx)
    :owned+","+idx).apply();}
+ // ===== v6.4 Coin Shop = Swap only (Points <-> Coins) =====
+ // Buying moved entirely to Garage. Rates are lossy both ways so
+ // swapping back and forth can never farm value. Premium/Gold gets
+ // a better rate both ways (stated on the screen).
+ int swapPointsPerCoin(){return isGold()?8:10;}
+ int swapPointsPerCoinBack(){return isGold()?6:5;}
+ /** Deduct points from total + per-game buckets (bonus/legacy
+     first, then games) in ONE editor so sums stay consistent. */
+ void deductPoints(SharedPreferences.Editor e,int pts){
+  ensurePerGamePoints();
+  e.putInt("total_points",Math.max(0,totalPoints()-pts));
+  int left=pts;
+  for(String k:new String[]{"points_bonus","points_legacy","points_racing",
+    "points_snake","points_tictactoe","points_puzzle","points_quiz"}){
+   if(left<=0)break;
+   int cur=Math.max(0,sp().getInt(k,0)),take=Math.min(cur,left);
+   if(take>0){e.putInt(k,cur-take);left-=take;}}}
  void showCoinShop(){showCoinShop(null);}
- void showCoinShop(String from){
+ void showCoinShop(String from){showCoinShop(from,true);}
+ void showCoinShop(String from,boolean pointsToCoins){
   if(from!=null)shopReturnScreen=from;
   else if(!"coinshop".equals(screen))shopReturnScreen=screen;
   stopTimers();screen="coinshop";backTo=()->returnToScreen(shopReturnScreen);palette();
   LinearLayout l=col();
-  pageTitle(l,t("🛒 Coin Shop","🛒 Coin Shop"),()->returnToScreen(shopReturnScreen));
-  LinearLayout head=card();head.setPadding(dp(10),dp(8),dp(10),dp(8));
-  LinearLayout hr=row();
-  Views.CarPreview hero=carPreview(garageTypeIdx(),garageColorIdx(),
-   garageDesignIdx(),sp().getInt("garage_sticker",0));
-  hero.setLayoutParams(new LinearLayout.LayoutParams(dp(118),dp(76)));
-  hero.setContentDescription(t("আপনার বর্তমান গাড়ি","Your current car"));
-  hr.addView(hero);addHGap(hr,9);
-  LinearLayout ht=col();ht.setLayoutParams(weight());
-  TextView coinTv=tv(t("🪙 আপনার Coin: ","🪙 Your coins: ")+num(garageCoins()),
-   16,TEXT,true);coinTv.setSingleLine(false);ht.addView(coinTv);
-  TextView disc=tv(shopDiscountLine(),12.5f,ACCENT,true);
-  disc.setSingleLine(false);disc.setEllipsize(null);ht.addView(disc);
-  TextView note=tv(t("Preview দেখে বাছুন — প্রতিটির দাম নিচে লেখা আছে।",
-   "Pick by preview — every price is shown below it."),12,MUTED,true);
-  note.setSingleLine(false);note.setEllipsize(null);ht.addView(note);
-  hr.addView(ht);head.addView(hr);l.addView(head);
-  Runnable refresh=()->showCoinShop(shopReturnScreen);
-  setupLabel(l,t("🚗 গাড়ির Type","🚗 Car types"));
-  {java.util.List<ShopItem> items=new ArrayList<>();
-   String[] names=garageTypeNames(),descs=garageTypeDescs();
-   for(int i=0;i<names.length;i++){final int idx=i;
-    items.add(new ShopItem(names[i],descs[i],
-     carPreview(idx,garageColorIdx(),garageDesignIdx(),sp().getInt("garage_sticker",0)),
-     GARAGE_TYPE_COST[i],shopOwned("garage_types_owned",i),garageTypeIdx()==i,
-     ()->shopBuyOrSelect(names[idx],"garage_types_owned",idx,GARAGE_TYPE_COST[idx],
-      "garage_type",refresh)));}
-   addShopGrid(l,items);}
-  setupLabel(l,t("🏎️ গাড়ির রং","🏎️ Car colours"));
-  {java.util.List<ShopItem> items=new ArrayList<>();
-   String[] names=garageColorNames();
-   for(int i=0;i<names.length;i++){final int idx=i;
-    items.add(new ShopItem(names[i],"",
-     carPreview(garageTypeIdx(),idx,garageDesignIdx(),sp().getInt("garage_sticker",0)),
-     GARAGE_COLOR_COST[i],shopOwned("garage_colors_owned",i),garageColorIdx()==i,
-     ()->shopBuyOrSelect(names[idx],"garage_colors_owned",idx,GARAGE_COLOR_COST[idx],
-      "garage_color",refresh)));}
-   addShopGrid(l,items);}
-  setupLabel(l,t("✨ গাড়ির Design","✨ Car designs"));
-  {java.util.List<ShopItem> items=new ArrayList<>();
-   String[] names=garageDesignNames();
-   for(int i=0;i<names.length;i++){final int idx=i;
-    items.add(new ShopItem(names[i],"",
-     carPreview(garageTypeIdx(),garageColorIdx(),idx,sp().getInt("garage_sticker",0)),
-     GARAGE_DESIGN_COST[i],shopOwned("garage_designs_owned",i),garageDesignIdx()==i,
-     ()->shopBuyOrSelect(names[idx],"garage_designs_owned",idx,GARAGE_DESIGN_COST[idx],
-      "garage_design",refresh)));}
-   addShopGrid(l,items);}
-  setupLabel(l,t("✨ গাড়ির Sticker","✨ Car stickers"));
-  {java.util.List<ShopItem> items=new ArrayList<>();
-   String[] names=stickerNames();
-   for(int i=0;i<names.length;i++){final int idx=i;
-    items.add(new ShopItem(names[i],"",
-     carPreview(garageTypeIdx(),garageColorIdx(),garageDesignIdx(),idx),
-     STICKER_COST[i],shopOwned("garage_sticker_",i),
-     sp().getInt("garage_sticker",0)==i,
-     ()->shopBuyOrSelect(names[idx],"garage_sticker_",idx,STICKER_COST[idx],
-      "garage_sticker",refresh)));}
-   addShopGrid(l,items);}
-  setupLabel(l,t("🐍 Snake Skin","🐍 Snake skins"));
-  {java.util.List<ShopItem> items=new ArrayList<>();
-   String[] names=snakeSkinNames();
-   for(int i=0;i<names.length;i++){final int idx=i;int[] cols=snakeSkinColorsFor(i);
-    items.add(new ShopItem(names[i],"",new Views.SkinPreview(this,cols[0],cols[1]),
-     SNAKE_SKIN_COST[i],shopOwned("snake_skin_",i),sp().getInt("snake_skin",0)==i,
-     ()->shopBuyOrSelect(names[idx],"snake_skin_",idx,SNAKE_SKIN_COST[idx],
-      "snake_skin",refresh)));}
-   addShopGrid(l,items);}
-  setupLabel(l,t("❌⭕ Tic Tac Toe Theme","❌⭕ Tic Tac Toe themes"));
-  {java.util.List<ShopItem> items=new ArrayList<>();
-   String[] names=tttThemeNames();
-   for(int i=0;i<names.length;i++){final int idx=i;int[] cols=tttThemeColorsFor(i);
-    items.add(new ShopItem(names[i],"",new Views.ThemePreview(this,cols[0],cols[1]),
-     TTT_THEME_COST[i],shopOwned("ttt_theme_",i),sp().getInt("ttt_theme",0)==i,
-     ()->shopBuyOrSelect(names[idx],"ttt_theme_",idx,TTT_THEME_COST[idx],
-      "ttt_theme",refresh)));}
-   addShopGrid(l,items);}
-  // Long list: always scrollable, never fitScreen-clipped.
+  pageTitle(l,t("🔄 Coin Shop — Swap","🔄 Coin Shop — Swap"),
+   ()->returnToScreen(shopReturnScreen));
+  int pts=totalPoints(),coins=garageCoins();
+  LinearLayout head=card();head.setPadding(dp(12),dp(10),dp(12),dp(10));
+  LinearLayout hr=row();hr.setGravity(Gravity.CENTER_VERTICAL);
+  LinearLayout pc=col();pc.setLayoutParams(weight());
+  TextView pBig=tv("⭐ "+num(pts),20,TEXT,true);pBig.setGravity(Gravity.CENTER);
+  pc.addView(pBig);
+  TextView pLab=tv(t("আপনার Points","Your points")+"  •  Level "+num(level()),
+   12,MUTED,true);pLab.setGravity(Gravity.CENTER);pLab.setSingleLine(false);
+  pc.addView(pLab);hr.addView(pc);
+  TextView arrow=tv("⇄",26,ACCENT,true);arrow.setGravity(Gravity.CENTER);
+  hr.addView(arrow);addHGap(hr,4);
+  LinearLayout cc=col();cc.setLayoutParams(weight());
+  TextView cBig=tv("🪙 "+num(coins),20,TEXT,true);cBig.setGravity(Gravity.CENTER);
+  cc.addView(cBig);
+  TextView cLab=tv(t("আপনার Coin","Your coins"),12,MUTED,true);
+  cLab.setGravity(Gravity.CENTER);cLab.setSingleLine(false);
+  cc.addView(cLab);hr.addView(cc);
+  head.addView(hr);addGap(head,7);
+  TextView rate=tv(t("💱 Rate: ","💱 Rate: ")+num(swapPointsPerCoin())
+   +t(" Points = ১ Coin  •  ১ Coin = "," points = 1 coin  •  1 coin = ")
+   +num(swapPointsPerCoinBack())+" Points"
+   +(isGold()?t("\n👑 Premium/Gold Rate চালু — দুই দিকেই বেশি পাচ্ছেন!",
+      "\n👑 Premium/Gold rate active — you get more both ways!")
+     :t("\n👑 Premium/Gold Member-রা দুই দিকেই ভালো Rate পান (৮ Points = ১ Coin, ১ Coin = ৬ Points)।",
+      "\n👑 Premium/Gold members get a better rate both ways (8 points = 1 coin, 1 coin = 6 points)."))
+   +t("\n🛠️ Skin/Design/Theme কেনা এখন Garage থেকে — এখানে শুধু Swap।",
+    "\n🛠️ Buy skins/designs/themes in the Garage — this page is swap only."),
+   12.5f,ACCENT,true);
+  rate.setSingleLine(false);rate.setEllipsize(null);rate.setGravity(Gravity.CENTER);
+  head.addView(rate);l.addView(head);addGap(l,9);
+  LinearLayout dirRow=row();
+  Button d1=btn((pointsToCoins?"✅ ":"")+t("⭐ Points → 🪙 Coin","⭐ Points → 🪙 Coins"),
+   pointsToCoins);
+  d1.setLayoutParams(weight());compactBtn(d1,48,13.5f);
+  d1.setOnClickListener(v->{if(!pointsToCoins)showCoinShop(shopReturnScreen,true);});
+  dirRow.addView(d1);addHGap(dirRow,7);
+  Button d2=btn((!pointsToCoins?"✅ ":"")+t("🪙 Coin → ⭐ Points","🪙 Coins → ⭐ Points"),
+   !pointsToCoins);
+  d2.setLayoutParams(weight());compactBtn(d2,48,13.5f);
+  d2.setOnClickListener(v->{if(pointsToCoins)showCoinShop(shopReturnScreen,false);});
+  dirRow.addView(d2);l.addView(dirRow);addGap(l,9);
+  LinearLayout c=card();c.setPadding(dp(12),dp(10),dp(12),dp(10));
+  setupLabel(c,pointsToCoins
+   ?t("কত Points Swap করবেন?","How many points to swap?")
+   :t("কত Coin Swap করবেন?","How many coins to swap?"));
+  EditText amt=input(pointsToCoins?t("Points-এর পরিমাণ লিখুন","Enter points amount")
+   :t("Coin-এর পরিমাণ লিখুন","Enter coins amount"),false,true);
+  amt.setFilters(new InputFilter[]{new InputFilter.LengthFilter(9)});
+  c.addView(amt);
+  LinearLayout quick=row();
+  int[] quickVals=pointsToCoins?new int[]{100,500,1000,-1}:new int[]{10,50,100,-1};
+  for(int qv:quickVals){
+   Button q=btn(qv<0?t("সব","All"):num(qv),false);
+   q.setLayoutParams(weight());compactBtn(q,42,13);
+   q.setOnClickListener(v->amt.setText(String.valueOf(
+    qv<0?(pointsToCoins?pts:coins):qv)));
+   quick.addView(q);addHGap(quick,6);}
+  c.addView(quick);addGap(c,8);
+  TextView preview=tv("",14,TEXT,true);
+  preview.setSingleLine(false);preview.setEllipsize(null);
+  preview.setGravity(Gravity.CENTER);c.addView(preview);
+  Runnable updPreview=()->{
+   long a=0;try{a=Long.parseLong(amt.getText().toString().trim());}
+   catch(Exception ignored){}
+   if(a<=0){preview.setText(pointsToCoins
+     ?t("পরিমাণ লিখলেই কত Coin পাবেন দেখা যাবে।","Enter an amount to see the coins you get.")
+     :t("পরিমাণ লিখলেই কত Points পাবেন দেখা যাবে।","Enter an amount to see the points you get."));
+    return;}
+   if(pointsToCoins){
+    long give=a/swapPointsPerCoin(),use=give*swapPointsPerCoin();
+    preview.setText("⭐ "+num(use)+" Points  →  🪙 "+num(give)+" Coin"
+     +(a>use?t("\n(বাকি ","\n(")+num(a-use)
+       +t(" Points ফেরত থাকবে — পুরো ভাগ যায় এমন পরিমাণই কাটবে)",
+        " points stay — only whole coins are swapped)"):"")
+     +(use>pts?t("\n⚠️ Points কম আছে!"," \n⚠️ Not enough points!"):""));
+   }else{
+    long give=a*swapPointsPerCoinBack();
+    preview.setText("🪙 "+num(a)+" Coin  →  ⭐ "+num(give)+" Points"
+     +(a>coins?t("\n⚠️ Coin কম আছে!","\n⚠️ Not enough coins!"):""));}};
+  amt.addTextChangedListener(new TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+   public void onTextChanged(CharSequence s,int a,int b,int c){updPreview.run();}
+   public void afterTextChanged(Editable e){}});
+  updPreview.run();
+  addGap(c,8);
+  Button swap=btn(t("🔄 Swap করুন","🔄 Swap now"),true);
+  swap.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(54)));
+  compactBtn(swap,54,16);
+  swap.setOnClickListener(v->{
+   long a=0;try{a=Long.parseLong(amt.getText().toString().trim());}
+   catch(Exception ignored){}
+   if(pointsToCoins){
+    long give=a/swapPointsPerCoin(),useL=give*swapPointsPerCoin();
+    if(give<=0){alert(t("🔄 Swap","🔄 Swap"),
+      t("কমপক্ষে ","Enter at least ")+num(swapPointsPerCoin())
+      +t(" Points লিখুন (১ Coin-এর জন্য)।"," points (for 1 coin)."));return;}
+    if(useL>totalPoints()){alert(t("⭐ Points কম","⭐ Not enough points"),
+      t("আপনার Points: ⭐ ","Your points: ⭐ ")+num(totalPoints())
+      +t("\nলাগবে: ⭐ ","\nNeeded: ⭐ ")+num(useL));return;}
+    final int use=(int)useL,get=(int)give;
+    int newPts=totalPoints()-use,newLv=1+newPts/POINTS_PER_LEVEL;
+    confirm(t("🔄 Swap করবেন?","🔄 Swap?"),
+     "⭐ "+num(use)+" Points  →  🪙 "+num(get)+" Coin"
+     +"\n"+t("Points: ⭐ ","Points: ⭐ ")+num(totalPoints())
+     +"  →  ⭐ "+num(newPts)
+     +"\nCoin: 🪙 "+num(garageCoins())+"  →  🪙 "+num(garageCoins()+get)
+     +(newLv<level()?t("\n⚠️ Level কমে ","\n⚠️ Your level will drop to ")
+       +num(newLv)+t(" হয়ে যাবে।","."):""),
+     ()->{
+      if(use>totalPoints())return; // balance changed meanwhile
+      SharedPreferences.Editor e=sp().edit();
+      deductPoints(e,use);
+      e.putInt("garage_coins",garageCoins()+get);
+      e.apply();
+      sp().edit().putInt("last_level_seen",level()).apply();
+      playGameSound("coin");
+      toast(t("🔄 Swap হয়েছে! +","🔄 Swapped! +")+num(get)+" Coin 🪙");
+      showCoinShop(shopReturnScreen,true);});
+   }else{
+    if(a<=0){alert(t("🔄 Swap","🔄 Swap"),
+      t("কমপক্ষে ১ Coin লিখুন।","Enter at least 1 coin."));return;}
+    if(a>garageCoins()){alert(t("🪙 Coin কম","🪙 Not enough coins"),
+      t("আপনার Coin: 🪙 ","Your coins: 🪙 ")+num(garageCoins())
+      +t("\nলাগবে: 🪙 ","\nNeeded: 🪙 ")+num(a));return;}
+    final int use=(int)a,get=(int)(a*swapPointsPerCoinBack());
+    confirm(t("🔄 Swap করবেন?","🔄 Swap?"),
+     "🪙 "+num(use)+" Coin  →  ⭐ "+num(get)+" Points"
+     +"\nCoin: 🪙 "+num(garageCoins())+"  →  🪙 "+num(garageCoins()-use)
+     +"\n"+t("Points: ⭐ ","Points: ⭐ ")+num(totalPoints())
+     +"  →  ⭐ "+num(totalPoints()+get),
+     ()->{
+      if(use>garageCoins())return; // balance changed meanwhile
+      ensurePerGamePoints();
+      sp().edit().putInt("garage_coins",garageCoins()-use)
+       .putInt("total_points",totalPoints()+get)
+       .putInt("points_bonus",sp().getInt("points_bonus",0)+get).apply();
+      playGameSound("coin");
+      toast(t("🔄 Swap হয়েছে! +","🔄 Swapped! +")+num(get)+" Points ⭐");
+      checkLevelUp();
+      showCoinShop(shopReturnScreen,false);});}});
+  c.addView(swap);l.addView(c);addGap(l,9);
+  Button garage=btn(t("🛠️ Garage — Skin/Design/Theme কিনুন",
+   "🛠️ Garage — buy skins/designs/themes"),false);
+  garage.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(50)));
+  compactBtn(garage,50,14);
+  garage.setOnClickListener(v->showGarage("coinshop"));
+  l.addView(garage);
   scaffold(l,"home");}
 
  String checkMission(String g,int a,int b,int c){
@@ -2153,11 +2260,12 @@ public class MainActivity extends Activity{
      t("বেশি Speed-এ Police তাড়া করে — ধরা পড়লে জরিমানা; Race Mode-এ Rival-দের হারিয়ে ১,৫০০ মিটারে Finish","Speeding brings a police chase — caught means a fine; Race Mode: beat rivals to the 1,500 m finish"),yes},
     {t("🌦️ Weather, Map ও Seasonal Graphics","🌦️ Weather, maps & seasonal graphics"),
      t("দিন/বৃষ্টি (পিচ্ছিল)/রাত; Coast, City, Village, Bridge, Hill Map; শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে তারিখ অনুযায়ী Auto সাজ","Day/rain (slippery)/night; Coast, City, Village, Bridge, Hill maps; winter-summer-monsoon-Ramadan-Eid-Friday decorations auto by date"),yes},
-    {t("🛒 Coin Shop (কম দাম)","🛒 Coin Shop (low prices)"),
-     t("অল্প Coin-এ গাড়ির Type/রং/Design/Sticker, Snake Skin, Tic Tac Toe Theme — Preview ও দামসহ, কেনার আগে Yes/No","Car types/colours/designs/stickers, Snake skins and Tic Tac Toe themes for just a few coins — preview + price, Yes/No before buying"),
-     t("👑 Premium/Gold-এ সবকিছুতে ৫০% ছাড়","👑 50% off everything for Premium/Gold")},
+    {t("🔄 Coin Shop — Points ⇄ Coin Swap","🔄 Coin Shop — Points ⇄ Coins swap"),
+     t("১০ Points = ১ Coin, ১ Coin = ৫ Points — দুই দিকেই Swap, আগে Yes/No Confirmation","10 points = 1 coin, 1 coin = 5 points — swap both ways, Yes/No confirmation first"),
+     t("👑 Premium/Gold-এ ভালো Rate: ৮ Points = ১ Coin, ১ Coin = ৬ Points","👑 Better Premium/Gold rate: 8 points = 1 coin, 1 coin = 6 points")},
     {t("🛠️ Garage ও Story Mode","🛠️ Garage & Story Mode"),
-     t("Coin দিয়ে গাড়ির Type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), রং, Design, Sticker ও নামের Plate — Type বদলালে খেলার গাড়িও বদলায়; Story Chapter দূরত্বে এগোয়","Spend coins on car type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), colour, design, stickers and a name plate — type changes the in-game car too; Story chapters advance with distance"),yes}},
+     t("Coin দিয়ে গাড়ির Type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), রং, Design, Sticker, নামের Plate, Snake Skin ও Tic Tac Toe Theme — Preview ও দামসহ, কেনার আগে Yes/No; Story Chapter দূরত্বে এগোয়","Spend coins on car type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), colour, design, stickers, name plate, Snake skins and Tic Tac Toe themes — preview + price, Yes/No before buying; Story chapters advance with distance"),
+     t("👑 Premium/Gold-এ Garage-এর সব কেনাকাটায় ৫০% ছাড়","👑 50% off all Garage purchases for Premium/Gold")}},
    {{t("🐍  Snake ও Tic Tac Toe","🐍  Snake & Tic Tac Toe")},
     {t("Snake-এর খাবার ও শব্দ","Snake food & sounds"),
      t("ব্যাঙ, ইঁদুর, ফড়িং, ডিম — যার যার নিজের ডাক, সাপের হিস্‌স; ৩–৪টি পর Special সোনালি ডিমে দ্বিগুণ বড়","Frog, mouse, grasshopper, egg — each with its own call, plus the snake's hiss; a special golden egg every 3-4 foods grows it double"),yes},
@@ -3250,12 +3358,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n❤️ Life: হার/ড্র হলে শেষ চাল ফিরিয়ে ওই Round-ই আবার খেলা যাবে। Normal/Free-তে প্রতি Round-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n❤️ Life: after a loss or draw, take back the last moves and keep playing the same round. Normal/Free gets 1 Life per round; Premium/Gold Life is unlimited.\n\n")+hintFree;}
   String extra="";
-  if(game.equals("racing"))extra=t("\n\n🎯 নতুন: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ বৃষ্টি (পিচ্ছিল)/রাত, City/Village/Bridge/Hill Map, শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে Auto Seasonal সাজ, 🛠️ Garage (রং/Design/Sticker/নাম), 📖 Story Mode। 🛒 Coin Shop-এ দাম কম, Premium/Gold-এ ৫০% ছাড়।",
-   "\n\n🎯 New: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ rain (slippery)/night, City/Village/Bridge/Hill maps, auto seasonal decorations (winter/summer/monsoon/Ramadan/Eid/Friday), 🛠️ Garage (colour/design/sticker/name), 📖 Story Mode. 🛒 Coin Shop prices are low; Premium/Gold gets 50% off.");
-  else if(game.equals("snake"))extra=t("\n\n🎯 নতুন: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (খাবেন না), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 Skin, 🌙 রাত/🌧️ বৃষ্টি, 🏆 Tournament, 🎯 Daily Mission। 🛒 Coin Shop-এ Skin-এর দাম কম, Premium/Gold-এ ৫০% ছাড়।",
-   "\n\n🎯 New: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (don't eat), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 skins, 🌙 night/🌧️ rain, 🏆 Tournament, 🎯 Daily Mission. 🛒 Skin prices are low in the Coin Shop; Premium/Gold gets 50% off.");
-  else if(game.equals("tictactoe"))extra=t("\n\n🎯 নতুন: 🏆 Tournament (Best of 5), 5×5 Board (৪টি মেলান), ⏱️ প্রতি চাল ১৫ সেকেন্ড, 🔥 Streak Fire, 🎖️ Champion Badge, ❄️ Freeze / 🛡️ Shield / ✖️2 Double / ❓ Mystery Power, 🎨 X/O Theme, 🌙 রাত/🌧️ বৃষ্টি, 🎯 Daily Mission। Online Multiplayer এই Offline App-এ সম্ভব নয় (Server লাগবে)। 🛒 Coin Shop-এ Theme-এর দাম কম, Premium/Gold-এ ৫০% ছাড়।",
-   "\n\n🎯 New: 🏆 Tournament (best of 5), 5×5 board (line up 4), ⏱️ 15 seconds per move, 🔥 Streak Fire, 🎖️ Champion Badge, ❄️ Freeze / 🛡️ Shield / ✖️2 Double / ❓ Mystery powers, 🎨 X/O themes, 🌙 night/🌧️ rain, 🎯 Daily Mission. Online multiplayer is not possible in this offline app (needs a server). 🛒 Theme prices are low in the Coin Shop; Premium/Gold gets 50% off.");
+  if(game.equals("racing"))extra=t("\n\n🎯 নতুন: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ বৃষ্টি (পিচ্ছিল)/রাত, City/Village/Bridge/Hill Map, শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে Auto Seasonal সাজ, 🛠️ Garage (রং/Design/Sticker/নাম), 📖 Story Mode। 🛠️ Garage-এ দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap (১০ Points = ১ Coin, ১ Coin = ৫ Points; Premium/Gold-এ ৮/৬)।",
+   "\n\n🎯 New: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ rain (slippery)/night, City/Village/Bridge/Hill maps, auto seasonal decorations (winter/summer/monsoon/Ramadan/Eid/Friday), 🛠️ Garage (colour/design/sticker/name), 📖 Story Mode. 🛠️ Garage prices are low; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins (10 points = 1 coin, 1 coin = 5 points; Premium/Gold 8/6).");
+  else if(game.equals("snake"))extra=t("\n\n🎯 নতুন: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (খাবেন না), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 Skin, 🌙 রাত/🌧️ বৃষ্টি, 🏆 Tournament, 🎯 Daily Mission। 🛠️ Garage-এ Skin-এর দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap।",
+   "\n\n🎯 New: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (don't eat), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 skins, 🌙 night/🌧️ rain, 🏆 Tournament, 🎯 Daily Mission. 🛠️ Skin prices are low in the Garage; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins.");
+  else if(game.equals("tictactoe"))extra=t("\n\n🎯 নতুন: 🏆 Tournament (Best of 5), 5×5 Board (৪টি মেলান), ⏱️ প্রতি চাল ১৫ সেকেন্ড, 🔥 Streak Fire, 🎖️ Champion Badge, ❄️ Freeze / 🛡️ Shield / ✖️2 Double / ❓ Mystery Power, 🎨 X/O Theme, 🌙 রাত/🌧️ বৃষ্টি, 🎯 Daily Mission। Online Multiplayer এই Offline App-এ সম্ভব নয় (Server লাগবে)। 🛠️ Garage-এ Theme-এর দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap।",
+   "\n\n🎯 New: 🏆 Tournament (best of 5), 5×5 board (line up 4), ⏱️ 15 seconds per move, 🔥 Streak Fire, 🎖️ Champion Badge, ❄️ Freeze / 🛡️ Shield / ✖️2 Double / ❓ Mystery powers, 🎨 X/O themes, 🌙 night/🌧️ rain, 🎯 Daily Mission. Online multiplayer is not possible in this offline app (needs a server). 🛠️ Theme prices are low in the Garage; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins.");
   alert(title,msg+extra);}
 
  // ---------- Game setup screen (user design, all games) ----------
@@ -3311,11 +3419,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);
   TextView v=tv(text,13,TEXT,true);v.setSingleLine(false);v.setEllipsize(null);
   v.setLayoutParams(weight());r.addView(v);addHGap(r,7);
-  Button shop=btn(t("🛒 Coin Shop","🛒 Coin Shop"),false);
+  Button shop=btn(t("🛠️ Garage","🛠️ Garage"),false);
   shop.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   compactBtn(shop,38,12);
-  shop.setContentDescription(t("Coin Shop-এ কিনুন","Buy in Coin Shop"));
-  shop.setOnClickListener(x->showCoinShop());
+  shop.setContentDescription(t("Garage-এ কিনুন","Buy in the Garage"));
+  shop.setOnClickListener(x->showGarage());
   r.addView(shop);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
   lp.setMargins(0,dp(4),0,dp(3));r.setLayoutParams(lp);parent.addView(r);}
@@ -3435,7 +3543,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    Button garage=btn(t("🛠️ Garage","🛠️ Garage"),false);
    garage.setLayoutParams(weight());compactBtn(garage,44,13);
    garage.setOnClickListener(v->showGarage());actions.addView(garage);addHGap(actions,6);
-   Button shopBtn=btn(t("🛒 Coin Shop","🛒 Coin Shop"),false);
+   Button shopBtn=btn(t("🔄 Coin Shop (Swap)","🔄 Coin Shop (Swap)"),false);
    shopBtn.setLayoutParams(weight());compactBtn(shopBtn,44,13);
    shopBtn.setOnClickListener(v->showCoinShop());actions.addView(shopBtn);addHGap(actions,6);
    Button music=btn(t("🎵 Music","🎵 Music"),false);
@@ -3731,7 +3839,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     ()->showSpinWheel()));addHGap(actions,7);
    actions.addView(homeActionTile("🛠️",t("Garage","Garage"),
     ()->showGarage()));addHGap(actions,7);
-   actions.addView(homeActionTile("🛒",t("Coin Shop","Coin Shop"),
+   actions.addView(homeActionTile("🔄",t("Coin Shop","Coin Shop"),
     ()->showCoinShop()));addHGap(actions,7);
    actions.addView(homeActionTile("🏆",t("Leaderboard","Leaderboard"),
     ()->showLeaderboard()));
@@ -3762,8 +3870,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     :tierDurationLabel(goldTier())+t(" • বাকি "," • ")
      +num(Math.max(0,Gold.remainingDays(this)))
      +t(" দিন • মেয়াদ শেষ: "," days left • Expires: ")+Gold.expiryIso(this))
-   :t("কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Unlimited Life, Tic Tac Toe Unlimited Hint আর Coin Shop-এ ৫০% ছাড় পান।",
-     "No money, admin makes no profit. Get Unlimited Life, unlimited Tic Tac Toe hints and 50% off in the Coin Shop."),
+   :t("কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Unlimited Life, Tic Tac Toe Unlimited Hint আর Garage-এ কেনাকাটায় ৫০% ছাড় ও Coin Shop-এ ভালো Swap Rate পান।",
+     "No money, admin makes no profit. Get Unlimited Life, unlimited Tic Tac Toe hints 50% off Garage purchases and a better Coin Shop swap rate."),
    12,0xFFE8DCC0);
   goldSub.setSingleLine(false);goldSub.setEllipsize(null);goldCard.addView(goldSub);
   addGap(goldCard,7);
@@ -3772,8 +3880,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   gcGold.setBackground(bg(0x66000000,12,1,0x88D4AF37));
   TextView gcGh=tv(t("👑 Premium / Gold","👑 Premium / Gold"),12.5f,0xFFFFF8E7,true);
   gcGh.setSingleLine(false);gcGold.addView(gcGh);
-  TextView gcGb=tv(t("♾️ Unlimited Life (সব গেম) • 💡 Tic Tac Toe Unlimited Hint • 🛒 Coin Shop ৫০% ছাড় • Extreme Mode • Royal/Ocean Theme",
-   "♾️ Unlimited Life (all games) • 💡 Unlimited Tic Tac Toe hints • 🛒 50% Coin Shop discount • Extreme modes • Royal/Ocean themes"),
+  TextView gcGb=tv(t("♾️ Unlimited Life (সব গেম) • 💡 Tic Tac Toe Unlimited Hint • 🛠️ Garage ৫০% ছাড় • 🔄 ভালো Swap Rate • Extreme Mode • Royal/Ocean Theme",
+   "♾️ Unlimited Life (all games) • 💡 Unlimited Tic Tac Toe hints • 🛠️ 50% Garage discount • 🔄 better swap rate • Extreme modes • Royal/Ocean themes"),
    11.5f,0xFFE8DCC0);
   gcGb.setSingleLine(false);gcGb.setEllipsize(null);gcGold.addView(gcGb);
   gcGold.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
