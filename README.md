@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 2.7 (versionCode 18)
+- **Version:** 3.1 (versionCode 22)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -18,7 +18,10 @@
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
 - **🏎️ Car Racing:** Realistic গাড়ি/Truck/Motorcycle, Traffic এড়ানো,
   🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই Points), Easy/Normal/Hard/Extreme⭐ Mode,
-  Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)
+  Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)।
+  v3.1 Physics: চওড়া Road, ছোট গাড়ি, Steering Inertia ও Braking feel,
+  Traffic staggered wave-এ আসে — সবসময় অন্তত এক Lane ফাঁকা, তিন গাড়ি
+  একসঙ্গে পুরো Road আটকাতে পারে না (traffic braking-সহ)
 - Hint শুধু Puzzle ও Tic Tac Toe-তে (Snake/Car Racing-এ Hint নেই);
   Points/Score সব গেমের HUD-এ বড় ও স্পষ্ট
   (খেলার মাঝে Speed বদলালেও খেলা থাকে)

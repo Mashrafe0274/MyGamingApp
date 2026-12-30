@@ -31,7 +31,7 @@ public class MainActivity extends Activity{
    this.text=text;this.color=color;this.kind=kind;this.start=System.currentTimeMillis();}}
  List<Fx> snakeFx=new ArrayList<>(),racingFx=new ArrayList<>();
  
- static final int[] SNAKE_MS={230,165,115,75};
+ static final int[] SNAKE_MS={300,200,130,80}; // v3.1 difficulty: Easy truly slow, Extreme fastest
  Runnable snakeTick=new Runnable(){public void run(){if(!sRunning||sPaused||sOver)return;stepSnake();if(sRunning&&!sPaused&&!sOver)handler.postDelayed(this,SNAKE_MS[sSpeed]);}};
  // puzzle
  int pSize=3,pMoves=0,pSecs=0,pHintIdx=-1,pHintDest=-1;
@@ -52,17 +52,17 @@ public class MainActivity extends Activity{
   qTime=(int)Math.ceil((qDeadlineMs-System.currentTimeMillis())/1000.0);updateQuizTimer();
   if(qTime<=0){answerQuiz(-1,null);return;}handler.postDelayed(this,250);}};
  // car racing (replaced Fruit Catch in v2.8)
- static class TrafficCar{float x,y,rel;int color,type;boolean coin,counted;
+ static class TrafficCar{float x,y,rel,curRel;int color,type;boolean coin,counted;
   // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast)
   TrafficCar(float x,float y,float rel,int color,boolean coin){
-   this.x=x;this.y=y;this.rel=rel;this.color=color;this.coin=coin;}}
+   this.x=x;this.y=y;this.rel=rel;this.curRel=rel;this.color=color;this.coin=coin;}}
  // Real drawn sizes (board fractions). Player car is drawn carW x carH
  // px; traffic scales below match onDraw exactly, so hitboxes follow
  // the picture on every screen size instead of fixed guesses (v2.9
  // hitboxes were far smaller than the cars -> visual overlap first).
  float rBoardW=0,rBoardH=0;
  float raceCarWpx(){float W=rBoardW>0?rBoardW:dp(360);
-  return Math.min(W*0.185f,dp(78));}
+  return Math.min(W*0.142f,dp(60));} // v3.1 smaller cars on wider road
  float raceCarHpx(){return raceCarWpx()*2.05f;}
  float vehScaleW(TrafficCar v){return v.coin?0:v.type==1?1.02f:v.type==2?0.50f:0.96f;}
  float vehScaleH(TrafficCar v){return v.coin?0:v.type==1?1.40f:v.type==2?0.82f:0.96f;}
@@ -76,11 +76,13 @@ public class MainActivity extends Activity{
   return raceCarHpx()/2f/H;}
  float vehGap(TrafficCar a,TrafficCar b){return vehHalfH(a)+vehHalfH(b)+0.05f;}
  List<TrafficCar> traffic=new ArrayList<>();Random racingRandom=new Random();
- static final float[] RACE_LANES={0.22f,0.50f,0.78f};
- static final float[] RACE_REL={0.30f,0.42f,0.56f,0.72f};
- static final int[] RACE_KMH={65,94,130,173};
+ static final float[] RACE_LANES={0.187f,0.50f,0.813f}; // road 0.03..0.97, lane centres
+ static final float RACE_ROAD_L=0.03f,RACE_ROAD_R=0.97f;
+ static final float[] RACE_REL={0.24f,0.38f,0.54f,0.72f}; // Easy slow .. Extreme fastest
+ static final int[] RACE_KMH={52,88,128,173};
  int rMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rSteerDir=0;
  float rDistance=0,carX=0.5f,carTargetX=0.5f,roadOffset=0,rRamp=0;
+ float carVelX=0,rSpeedFrac=0; // physics: lateral velocity + longitudinal speed fraction (inertia/braking)
  boolean rRunning=false,rPaused=false,rOver=false,rRecorded=false;
  TextView racingInfoTv;Button racingStartBtn;View racingBoard;
  Runnable racingTick=new Runnable(){public void run(){
@@ -841,7 +843,7 @@ public class MainActivity extends Activity{
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
     "Car Racing",
-    t("Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Drive on the road, dodge traffic, grab 🪙 coins — Easy/Normal/Hard modes, distance and score")},
+    t("চওড়া Road-এ ছোট গাড়ি, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় এক Lane ফাঁকা রেখে আসে, 🪙 Coin নিন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Smaller cars on a wider road, real physics (steering inertia, braking feel), traffic always leaves one lane free, grab 🪙 coins — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
@@ -1573,8 +1575,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ নিচের ◀ ▶ বোতাম দুই পাশে — চেপে ধরলে গাড়ি সরবে। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Speed ও Points তত বেশি।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ buttons on both sides — hold to steer. Drag/swipe on the board to steer too.\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean more speed and more points.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ নিচের ◀ ▶ বোতাম দুই পাশে — চেপে ধরলে গাড়ি সরবে। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Traffic সবসময় অন্তত এক Lane ফাঁকা রেখে আসবে — তিন গাড়ি একসঙ্গে পুরো Road আটকাবে না। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Speed ও Points তত বেশি।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ buttons on both sides — hold to steer. Drag/swipe on the board to steer too.\n\n🚗 Traffic always leaves at least one lane free — three cars never wall off the whole road. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean more speed and more points.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ Mode যত কঠিন, জিতলে Points তত বেশি। ড্র হলেও Points পাবেন।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Harder mode, more points for a win. Draws earn points too.\n\n")+hintFree;}
@@ -2686,8 +2688,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    :t("এই Size-এ এখনো জেতা হয়নি — শুভকামনা!","Not won at this size yet — good luck!");}
  int puzzleLevelSize(int level){return level<=6?3:4;}
  int puzzleLevelShuffles(int level){
-  if(level<=6)return new int[]{0,22,38,58,85,115,150}[level];
-  return Math.min(330,115+(level-7)*22);}
+  if(level<=6)return new int[]{0,12,25,45,75,110,150}[level]; // Level 1 truly easy
+  return Math.min(340,130+(level-7)*25);}
  void startPuzzle(){pStarted=true;pSize=puzzleLevelSize(pLevel);
   sp().edit().putInt("puzzle_level",pLevel).apply();
   int n=pSize*pSize;pTiles=new int[n];for(int i=0;i<n;i++)pTiles[i]=(i+1)%n;
@@ -2850,16 +2852,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   List<Integer> empty=new ArrayList<>();for(int i=0;i<9;i++)if(ttt[i]==0)empty.add(i);
   if(empty.isEmpty())return -1;
   if(tttDiff==0){ // Easy: mostly random, sometimes sensible — varies every round
-   if(r.nextInt(100)<65)return empty.get(r.nextInt(empty.size()));
+   if(r.nextInt(100)<85)return empty.get(r.nextInt(empty.size())); // Easy: easily beatable
    List<Integer> good=tttBestMoves(me);return good.get(r.nextInt(good.size()));}
   if(tttDiff==1){ // Normal: win/block, else varied good-ish move
    for(int i:empty){ttt[i]=me;boolean win=tttWinnerOf(ttt)==me;ttt[i]=0;if(win)return i;}
    for(int i:empty){ttt[i]=tttHuman;boolean block=tttWinnerOf(ttt)==tttHuman;ttt[i]=0;
-    if(block&&r.nextInt(100)<85)return i;}
-   if(r.nextInt(100)<45)return empty.get(r.nextInt(empty.size()));
+    if(block&&r.nextInt(100)<70)return i;}
+   if(r.nextInt(100)<35)return empty.get(r.nextInt(empty.size()));
    List<Integer> good=tttBestMoves(me);return good.get(r.nextInt(good.size()));}
   if(tttDiff==2){ // Hard: strong, occasionally not perfect
-   if(r.nextInt(100)<15)return empty.get(r.nextInt(empty.size()));
+   if(r.nextInt(100)<8)return empty.get(r.nextInt(empty.size())); // Hard: rarely slips
    List<Integer> good=tttBestMoves(me);return good.get(r.nextInt(good.size()));}
   // Extreme: minimax best possible (unbeatable, draw at best),
   // random among equally best moves so rounds differ.
@@ -3662,7 +3664,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     float W=getWidth(),H=getHeight();rBoardW=W;rBoardH=H;
     Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     long now=System.currentTimeMillis();
-    float roadL=W*0.07f,roadR=W*0.93f,laneW=(roadR-roadL)/3f;
+    float roadL=W*RACE_ROAD_L,roadR=W*RACE_ROAD_R,laneW=(roadR-roadL)/3f; // v3.1 wider road
     // grass shoulders (no top strip: road runs full height)
     p.setShader(new LinearGradient(0,0,0,H,
      new int[]{0xFF14532D,0xFF166534,0xFF052E16},null,Shader.TileMode.CLAMP));
@@ -3673,8 +3675,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     long segIdx=(long)Math.floor(roadOffset*9f);
     for(int i=-1;i<10;i++){float y=i*seg+off;long idx=segIdx+i;
      if(Math.abs(idx%2)==0){p.setColor(0x2216A34A);
-      cv.drawRect(0,y,W*0.07f,y+seg,p);cv.drawRect(W*0.93f,y,W,y+seg,p);}
-     for(int side=0;side<2;side++){float x=side==0?W*0.035f:W*0.965f;
+      cv.drawRect(0,y,W*RACE_ROAD_L,y+seg,p);cv.drawRect(W*RACE_ROAD_R,y,W,y+seg,p);}
+     for(int side=0;side<2;side++){float x=side==0?W*0.015f:W*0.985f;
       float yy=y+(side==0?0:seg/2);long kind=Math.abs(idx*7+side*3)%5;
       if(kind==0){ // house
        p.setColor(0xFF92400E);cv.drawRect(x-dp(9),yy-dp(4),x+dp(9),yy+dp(12),p);
@@ -3753,7 +3755,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      else if(it.type==2)drawMotorcycle(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color);
      else drawCar(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color,false);}
     // player car (slight tilt while steering)
-    float tilt=Math.max(-dp(5),Math.min(dp(5),(carTargetX-carX)*dp(60)));
+    float tilt=Math.max(-dp(6),Math.min(dp(6),carVelX*dp(7))); // lean follows lateral velocity
     drawCar(cv,carX*W+tilt,H*0.84f,carW,carH,0xFFDC2626,true);
     // FX: coin bursts / crash flash / floating points
     Iterator<Fx> fit=racingFx.iterator();
@@ -3832,7 +3834,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // Sets the target only; stepRacing moves the car toward it at a
   // capped speed with swept collision, so a fast drag can never
   // teleport through a traffic car.
-  carTargetX=Math.max(0.16f,Math.min(0.84f,x));}
+  float m=playerHalfW()+0.012f;carTargetX=Math.max(RACE_ROAD_L+m,Math.min(RACE_ROAD_R-m,x));}
  void holdSteer(Button b,int dirSign){
   b.setOnClickListener(v->steerCarTo(carTargetX+dirSign*0.14f));
   b.setOnTouchListener((v,e)->{
@@ -3852,36 +3854,54 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   setBigStart("",false);if(racingBoard!=null)racingBoard.invalidate();}
  void startRacing(){traffic.clear();racingFx.clear();
   rScore=0;rCoins=0;rOvertaken=0;rDistance=0;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
-  rSpawnMs=350;rCoinMs=1400;rSteerDir=0;carTargetX=carX;
+  rSpawnMs=350;rCoinMs=1400;rSteerDir=0;carTargetX=carX;carVelX=0;rSpeedFrac=0.35f;
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
   if(racingBoard!=null)racingBoard.invalidate();
   handler.removeCallbacks(racingTick);handler.postDelayed(racingTick,50);}
+ // v3.1 spawn guarantee: traffic comes in staggered waves of at most
+ // 2 vehicles; one lane (the gap lane) is always left completely free
+ // in the wave, the two vehicles are offset vertically (staggered,
+ // never side-by-side wall), and a new wave only spawns once the
+ // previous wave has moved well down the road. Traffic braking in
+ // stepRacing additionally stops any vehicle entering a row that
+ // would block the last free lane, so 3 cars can never wall off
+ // the road at any moment.
+ int raceLaneOf(float x){int best=0;float bd=9;
+  for(int i=0;i<3;i++){float d=Math.abs(x-RACE_LANES[i]);if(d<bd){bd=d;best=i;}}return best;}
+ boolean raceWallAt(float y,float band,TrafficCar self){
+  // would lanes other than self's already fill both other lanes near y?
+  boolean[] occ=new boolean[3];
+  for(TrafficCar o:traffic){if(o==self||o.coin)continue;
+   if(Math.abs(o.y-y)<band)occ[raceLaneOf(o.x)]=true;}
+  int n=0;for(boolean b:occ)if(b)n++;
+  return n>=2&&!occ[raceLaneOf(self.x)];}
  void spawnTraffic(){
-  // Pick a lane with clear space at the top (car height ~0.30 of board,
-  // so same-lane gap must stay >= ~0.36) and never wall off the road:
-  // at least one lane must stay free near the top.
-  int roll=racingRandom.nextInt(100);
-  int type=roll<62?0:roll<80?1:2; // car / truck / motorcycle
-  TrafficCar probe=new TrafficCar(0,0,0,0,false);probe.type=type;
-  float spawnY=-vehHalfH(probe)-0.02f;probe.y=spawnY;
-  java.util.List<Integer> clear=new ArrayList<>();
-  for(int ln=0;ln<3;ln++){boolean ok=true;
-   for(TrafficCar it:traffic)
-    if(Math.abs(it.x-RACE_LANES[ln])<0.05f
-     &&it.y-spawnY<vehGap(it,probe)+0.02f){ok=false;break;}
-   if(ok)clear.add(ln);}
-  if(clear.size()<2)return; // keep a safe lane + spacing; retry next tick
-  int lane=clear.get(racingRandom.nextInt(clear.size()));
+  // previous wave must be clear of the spawn zone (stagger in time)
+  for(TrafficCar it:traffic)
+   if(!it.coin&&it.y<0.30f)return; // retry next tick
+  int gap=racingRandom.nextInt(3); // always-free lane this wave
+  java.util.List<Integer> lanes=new ArrayList<>();
+  for(int ln=0;ln<3;ln++)if(ln!=gap)lanes.add(ln);
+  // 1 vehicle sometimes, 2 at most; harder modes more often 2
+  int count=racingRandom.nextInt(100)<new int[]{15,40,65,85}[rMode]?2:1; // Easy mostly 1 car
+  if(count==1)lanes.remove(racingRandom.nextInt(2));
   int[] colors={0xFF2563EB,0xFF059669,0xFF7C3AED,0xFFEA580C,
    0xFF0891B2,0xFFDB2777,0xFF65A30D,0xFF475569};
-  float rel=type==1?0.38f+racingRandom.nextFloat()*0.12f   // truck: slow vehicle
-   :type==2?0.76f+racingRandom.nextFloat()*0.12f          // motorcycle: fast
-   :0.52f+racingRandom.nextFloat()*0.22f;                 // car
-  TrafficCar nv=new TrafficCar(RACE_LANES[lane],spawnY,rel,
-   colors[racingRandom.nextInt(colors.length)],false);
-  nv.type=type;traffic.add(nv);}
+  float stagger=0;
+  for(int lane:lanes){
+   int roll=racingRandom.nextInt(100);
+   int type=roll<62?0:roll<80?1:2;
+   TrafficCar probe=new TrafficCar(0,0,0,0,false);probe.type=type;
+   float spawnY=-vehHalfH(probe)-0.02f-stagger; // staggered heights
+   stagger+=0.20f+racingRandom.nextFloat()*0.08f;
+   float rel=type==1?0.40f+racingRandom.nextFloat()*0.10f
+    :type==2?0.72f+racingRandom.nextFloat()*0.10f
+    :0.54f+racingRandom.nextFloat()*0.18f;
+   TrafficCar nv=new TrafficCar(RACE_LANES[lane],spawnY,rel,
+    colors[racingRandom.nextInt(colors.length)],false);
+   nv.type=type;traffic.add(nv);}}
  void spawnCoin(){
   // Coins only in clear space: no traffic car near the spawn point in
   // that lane, and no other coin there either.
@@ -3911,12 +3931,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void stepRacing(int dtMs){
   float dt=dtMs/1000f;
   rRamp=Math.min(1f,rRamp+dt/6f);
-  float rel=RACE_REL[rMode]*(0.55f+0.45f*rRamp);
+  // Longitudinal physics: speed accelerates gradually (inertia),
+  // hard steering scrubs speed off like braking, then it recovers.
+  float targetFrac=0.55f+0.45f*rRamp;
+  float scrub=Math.min(0.30f,Math.abs(carVelX)*0.22f);
+  targetFrac*=1f-scrub;
+  float accel=targetFrac>rSpeedFrac?0.22f:0.85f; // brake faster than accelerate
+  if(rSpeedFrac<targetFrac)rSpeedFrac=Math.min(targetFrac,rSpeedFrac+accel*dt);
+  else rSpeedFrac=Math.max(targetFrac,rSpeedFrac-accel*dt);
+  float rel=RACE_REL[rMode]*rSpeedFrac;
   roadOffset+=rel*dt;
-  rDistance+=RACE_KMH[rMode]/3.6f*(0.55f+0.45f*rRamp)*dt;
+  rDistance+=RACE_KMH[rMode]/3.6f*rSpeedFrac*dt;
   if(rSteerDir!=0)steerCarTo(carTargetX+rSteerDir*0.95f*dt);
   rSpawnMs-=dtMs;
-  int spawnEvery=new int[]{1050,880,720,560}[rMode];
+  int spawnEvery=new int[]{1400,1050,780,560}[rMode]; // Easy sparse traffic
   if(rSpawnMs<=0){spawnTraffic();rSpawnMs=spawnEvery;}
   rCoinMs-=dtMs;
   if(rCoinMs<=0){spawnCoin();rCoinMs=1500+racingRandom.nextInt(900);}
@@ -3928,19 +3956,52 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   float sdt=dt/steps;
   for(int step=0;step<steps;step++){
    float prevCarX=carX;
-   float maxMove=1.55f*sdt; // capped lateral speed
-   if(carTargetX>carX)carX=Math.min(carTargetX,carX+maxMove);
-   else if(carTargetX<carX)carX=Math.max(carTargetX,carX-maxMove);
+   // Lateral physics: steering force accelerates the car, tyre
+   // friction damps it (inertia — no instant direction change),
+   // counter-steering brakes lateral motion harder.
+   float err=carTargetX-carX;
+   float desiredVel=Math.max(-1.35f,Math.min(1.35f,err*7f));
+   boolean counterSteer=carVelX*desiredVel<0;
+   float latAccel=counterSteer?11f:6.5f;
+   if(carVelX<desiredVel)carVelX=Math.min(desiredVel,carVelX+latAccel*sdt);
+   else carVelX=Math.max(desiredVel,carVelX-latAccel*sdt);
+   carVelX*=Math.max(0f,1f-1.6f*sdt); // rolling friction
+   carX+=carVelX*sdt;
+   float edgeM=playerHalfW()+0.012f;
+   if(carX<RACE_ROAD_L+edgeM){carX=RACE_ROAD_L+edgeM;carVelX=Math.max(0,carVelX);}
+   if(carX>RACE_ROAD_R-edgeM){carX=RACE_ROAD_R-edgeM;carVelX=Math.min(0,carVelX);}
    // same-lane follow spacing (real heights, never stacked)
    for(TrafficCar car:traffic){if(car.coin)continue;
     for(TrafficCar ahead:traffic){
      if(ahead==car||ahead.coin)continue;
      if(Math.abs(ahead.x-car.x)<0.05f&&ahead.y>car.y
-      &&ahead.y-car.y<vehGap(car,ahead))car.y=ahead.y-vehGap(car,ahead);}}
+      &&ahead.y-car.y<vehGap(car,ahead)*0.85f)car.y=ahead.y-vehGap(car,ahead)*0.85f;}} // overlap safety only; braking does the rest
    Iterator<TrafficCar> it=traffic.iterator();
    while(it.hasNext()){TrafficCar car=it.next();
     float prevY=car.y;
-    car.y+=rel*(car.coin?1f:(1f-car.rel))*sdt;
+    if(car.coin){car.y+=rel*sdt;}
+    else{
+     // Traffic physics: each vehicle accelerates/brakes toward its
+     // cruising speed; brakes for a vehicle ahead in its lane, and
+     // brakes rather than entering a row that would block the last
+     // free lane (anti-wall), keeping a passable gap always.
+     // Front vehicle = smaller y (further up the road). A faster
+     // vehicle behind brakes down to the front vehicle's speed.
+     float want=car.rel;float floorY=-9f;
+     for(TrafficCar front:traffic){
+      if(front==car||front.coin||front.y>=car.y)continue;
+      float gap=vehGap(car,front);
+      boolean sameLane=Math.abs(front.x-car.x)<0.05f;
+      boolean wallRow=!sameLane&&raceWallAt(front.y,
+       vehHalfH(car)+vehHalfH(front)+0.04f,car);
+      if((sameLane||wallRow)&&car.y-front.y<gap+0.18f){
+       want=Math.min(want,front.curRel); // brake to front speed
+       floorY=Math.max(floorY,front.y+gap);}}
+     float tAccel=want>car.curRel?0.35f:1.6f; // braking stronger than accelerating
+     if(car.curRel<want)car.curRel=Math.min(want,car.curRel+tAccel*sdt);
+     else car.curRel=Math.max(want,car.curRel-tAccel*sdt);
+     car.y+=rel*(1f-car.curRel)*sdt;
+     if(car.y<floorY)car.y=floorY;} // never pass through front vehicle
     if(car.coin){
      // Coin touching ANY traffic vehicle: removed, NO points.
      // Only the player car collecting it earns the coin.
