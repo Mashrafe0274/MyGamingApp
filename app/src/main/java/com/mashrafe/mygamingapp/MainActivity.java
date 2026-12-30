@@ -95,7 +95,8 @@ public class MainActivity extends Activity{
   // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast),
   // 3 = BANK truck: rear door opens, drops a 500-coin bag
   int coinValue=1;boolean bag=false,droppedBag=false,announced=false;
-  long doorStartMs=0,bankDueMs=0; // bank: scheduled bag-drop time (driving elapsed ms)
+  long doorStartMs=0,bankDueMs=0,bagDropMs=0,bornMs=0; // bank: scheduled bag-drop time (driving elapsed ms)
+  float bagSpeed=0f; // falling bag: forward speed ratio inherited from the truck
   TrafficCar(float x,float y,float rel,int color,boolean coin){
    this.x=x;this.y=y;this.rel=rel;this.curRel=rel;this.color=color;this.coin=coin;}}
  // Real drawn sizes (board fractions). Player car is drawn carW x carH
@@ -135,7 +136,20 @@ public class MainActivity extends Activity{
  static final float RACE_MAX_REL=0.98f; // v3.9 board speed at 180 km/h (240 -> 1.31 heights/s, speed feel matches km/h)
  static final int BANK_TRUCK_INTERVAL_MS=60000; // fixed: bag drops at 1 minute of driving, then every 1 minute
  static final int BANK_TRUCK_APPROACH_MS=20000; // distance HUD + approach starts 20 s before the drop (at 40 s, 1:40, ...)
- static final float BANK_TRUCK_DROP_Y=0.12f; // truck position when the bag drops
+ static final float BANK_TRUCK_DROP_Y=0.50f; // v5.5: truck position when the bag drops -- CLOSE and big on screen (was 0.12, a tiny speck near the horizon, so the drop scene was invisible)
+ // Approach profile (v5.5): the truck rushes in from beyond the
+ // horizon, then settles ahead of the player and slows to match
+ // speed, so for the last seconds the whole scene is big and
+ // clearly visible: truck ahead -> rear doors open -> bag falls
+ // onto the road -> truck pulls away fast. dy(remain) is the
+ // distance still to close; closing speed eases off near the drop.
+ static final float BANK_TRUCK_APPROACH_K=0.0259f; // dy=2.32 at 20 s
+ float bankTruckDesiredY(float remainSec){
+  float r=Math.max(0f,remainSec);
+  return BANK_TRUCK_DROP_Y-BANK_TRUCK_APPROACH_K*(float)Math.pow(r,1.5);}
+ float bankTruckClosing(float remainSec){
+  float r=Math.max(0f,remainSec);
+  return BANK_TRUCK_APPROACH_K*1.5f*(float)Math.sqrt(r);}
  // Board speed is RACE_MAX_REL board-heights/s at 180 km/h
  // (50 m/s), so one board-height represents about 51 metres.
  // This keeps the bank-truck distance HUD in the same metres as
@@ -183,13 +197,10 @@ public class MainActivity extends Activity{
    if(truck.bankDueMs<=0){
     if(truck.droppedBag)truck.bankDueMs=rElapsedMs;
     else{
-     float relPlayer=Math.max(0.08f,
-      RACE_MAX_REL*raceKmh()/180f);
-     float closing=Math.max(0.05f,
-      relPlayer*(1f-truck.curRel));
+     double dy=Math.max(0.0,BANK_TRUCK_DROP_Y-truck.y);
      long remainMs=Math.round(Math.max(1.0,
       Math.min(BANK_TRUCK_APPROACH_MS/1000.0,
-       (BANK_TRUCK_DROP_Y-truck.y)/closing))*1000.0);
+       Math.pow(dy/BANK_TRUCK_APPROACH_K,2.0/3.0)))*1000.0);
      truck.bankDueMs=rElapsedMs+remainMs;}}
    rNextBankTruckAtMs=truck.droppedBag
     ?truck.bankDueMs+BANK_TRUCK_INTERVAL_MS
@@ -2462,8 +2473,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা এসে পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে — ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — opens its rear door and drops a 500-coin bag; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা আপনার সামনে ধীরে চলতে চলতে পেছনের দরজা খুলবে, চোখের সামনে ৫০০ Coin-এর ব্যাগটা রাস্তায় পড়বে, তারপর Truck-টা জোরে টান দিয়ে পালিয়ে যাবে — পুরো দৃশ্যটাই দেখতে পাবেন, ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — slows ahead of you, opens its rear door, and you watch the 500-coin bag fall onto the road before the truck pulls away fast; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n")+hintFree;}
@@ -5424,6 +5435,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     cv.drawLine(cx+sd*w*0.48f,yy,cx+sd*w*0.40f,yy+h*0.055f,p);
     cv.drawLine(cx+sd*w*0.40f,yy+h*0.055f,cx+sd*w*0.48f,yy+h*0.11f,p);}
    p.setStyle(Paint.Style.FILL);
+   if(open>0.02f){ // brake lights flare while slowing/dropping
+    p.setColor(Color.argb((int)(150*open),239,68,68));
+    cv.drawCircle(cx-w*0.40f,cy+h*0.37f,w*0.17f,p);
+    cv.drawCircle(cx+w*0.40f,cy+h*0.37f,w*0.17f,p);}
    p.setColor(0xFFEF4444);
    cv.drawRoundRect(cx-w*0.49f,cy+h*0.32f,cx-w*0.30f,cy+h*0.42f,w*0.03f,w*0.03f,p);
    cv.drawRoundRect(cx+w*0.30f,cy+h*0.32f,cx+w*0.49f,cy+h*0.42f,w*0.03f,w*0.03f,p);
@@ -5915,8 +5930,27 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      float sx=perspX(it.x,it.y,W),sy=perspY(it.y,H);
      float sc=perspScale(it.y);
      if(it.coin&&it.bag){
-      // 500-coin bank bag: big golden sack, clearly labelled
+      // 500-coin bank bag: big golden sack, clearly labelled.
+      // v5.5: it visibly FALLS from the truck's rear door --
+      // drawn raised above its road position, dropping with a
+      // small bounce, shadow on the road below, gold sparkles
+      // trailing, so the whole drop scene is seen.
       float r=Math.max(dp(9),dp(26)*sc);
+      long bagAge=it.bornMs>0?rElapsedMs-it.bornMs:9999;
+      float fallT=Math.min(1f,bagAge/950f);
+      float lift=dp(52)*sc*(1f-fallT*fallT);
+      if(bagAge>950&&bagAge<1300)
+       lift+=dp(7)*sc*(float)Math.sin((bagAge-950)/350.0*Math.PI);
+      if(lift>dp(2)){ // road shadow + sparkle trail while falling
+       p.setColor(0x55000000);
+       cv.save();cv.scale(1f,0.32f,sx,sy+r*0.95f);
+       cv.drawCircle(sx,sy+r*0.95f,r*0.85f,p);cv.restore();
+       for(int si=0;si<6;si++){
+        float sa=bagAge/90f+si*1.05f;
+        p.setColor(0xCCFFD700);
+        cv.drawCircle(sx+(float)Math.sin(sa)*r*0.7f,
+         sy-lift+r*0.4f+si*r*0.22f,Math.max(1.2f,r*0.09f),p);}}
+      sy-=lift;
       float pulse=animOn()?1f+0.10f*(float)Math.sin(now/160.0):1f;
       p.setColor(0x66FFD700);cv.drawCircle(sx,sy,r*1.5f*pulse,p);
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,dp(3)*sc));
@@ -5968,8 +6002,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      }else{
       float vw=W*0.148f*sc*vehScaleW(it)/0.96f;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
-      float doorOpen=it.type==3&&it.doorStartMs>0
-       ?Math.max(0f,Math.min(1f,(rElapsedMs-it.doorStartMs)/700f)):0f;
+      float doorOpen=0f;
+      if(it.type==3&&it.doorStartMs>0){
+       if(!it.droppedBag)doorOpen=Math.max(0f,Math.min(1f,
+        (rElapsedMs-it.doorStartMs)/1400f)); // doors swing open
+       else if(it.bagDropMs>0)doorOpen=Math.max(0f,Math.min(1f,
+        1f-(rElapsedMs-it.bagDropMs)/700f));} // then close as it escapes
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
        it.hornUntil>now?it.hornDir:0,blink,doorOpen);
       if(it.type==3&&it.y>-0.17f){
@@ -6485,18 +6523,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(score<bestScore){bestScore=score;lane=ln;}}
   float remainSec=Math.max(0.5f,(dueMs-rElapsedMs)/1000f);
   float relPlayer=Math.max(0.08f,RACE_MAX_REL*raceKmh()/180f);
-  // Approach distance is capped (about 148 m on the HUD): spawning
-  // hundreds of metres out at high speed would make the schedule
-  // impossible to hold if the player then brakes hard, because the
-  // truck would have to reverse. Capped, the truck simply drives
-  // ahead slower than the player and slows to the drop point, so
-  // the drop lands on the minute at cruise, full speed or braking
-  // (verified by simulation in all four modes).
-  float dy=Math.min(relPlayer*(1f-0.44f)*remainSec,
-   0.116f*remainSec);
-  float y=BANK_TRUCK_DROP_Y-dy;
+  // Spawn on the approach profile (about 138 m on the HUD at
+  // 20 s): far beyond the horizon, then closing eases off so the
+  // truck settles big and visible ahead of the player before the
+  // doors open. The servo in stepRacing holds this profile if
+  // the player accelerates or brakes.
+  float y=bankTruckDesiredY(remainSec);
   float startRel=Math.max(0.02f,Math.min(1.30f,
-   1f-(dy/remainSec)/relPlayer));
+   1f-bankTruckClosing(remainSec)/relPlayer));
   TrafficCar bank=new TrafficCar(RACE_LANES[lane],y,startRel,0xFF065F46,false);
   bank.type=3;bank.bankDueMs=dueMs;bank.announced=true;
   traffic.add(bank);
@@ -6534,22 +6568,33 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     playGameSound("star");}
    if(car.doorStartMs==0){
     if(car.bankDueMs>0){
-     // Scheduled drop: doors open 560 ms before dueMs so the bag
-     // falls at the minute mark. If sustained braking has kept
-     // the truck beyond the horizon, wait until it is visible.
-     if(rElapsedMs>=car.bankDueMs-560&&car.y>=-0.10f)
-      car.doorStartMs=rElapsedMs;}
-    else{
-     float relNow=RACE_MAX_REL*raceKmh()/180f;
-     float closing=Math.max(0.05f,relNow*(1f-car.curRel));
-     if((car.y>-0.12f&&(0.84f-car.y)/closing<=2.0f)||car.y>=0.30f)
-      car.doorStartMs=rElapsedMs;}}
+     // v5.5 visible scene: rear doors swing open 2.2 s before
+     // the drop, while the big truck is settled ahead of the
+     // player (y~0.43), so the player clearly sees the doors
+     // open and the gold bags inside. If sustained braking has
+     // kept the truck far away, wait until it is close.
+     if(rElapsedMs>=car.bankDueMs-2200&&car.y>=0.05f){
+      car.doorStartMs=rElapsedMs;
+      toast(t("🏦 Bank Truck-এর পেছনের দরজা খুলছে…",
+       "🏦 The Bank Truck's rear door is opening…"));
+      playGameSound("star");}}
+    else if(car.y>=0.30f)car.doorStartMs=rElapsedMs;}
    if(car.doorStartMs>0&&!car.droppedBag
-    &&rElapsedMs-car.doorStartMs>=560){
-    car.droppedBag=true;
-    TrafficCar bag=new TrafficCar(car.x,car.y+vehHalfH(car)+0.060f,
+    &&rElapsedMs-car.doorStartMs>=2200
+    &&(car.bankDueMs<=0||rElapsedMs>=car.bankDueMs)){
+    car.droppedBag=true;car.bagDropMs=rElapsedMs;
+    // Bag starts at the open rear door (not already on the road
+    // behind the truck) and visibly falls, keeping the truck's
+    // forward speed at first, then settling on the road.
+    TrafficCar bag=new TrafficCar(car.x,car.y+vehHalfH(car)*0.55f,
      1f,0xFFFFD700,true);
-    bag.bag=true;bag.coinValue=500;drops.add(bag);
+    bag.bag=true;bag.coinValue=500;bag.bornMs=rElapsedMs;
+    bag.bagSpeed=car.curRel;drops.add(bag);
+    // Hard pull-away the moment the bag falls: the truck cannot
+    // be caught or rammed, and the player watches it escape.
+    car.curRel=Math.max(car.curRel,0.92f);
+    if(animOn())racingFx.add(new Fx(car.x,car.y+0.10f,
+     "💨",0xFFF8FAFC,0));
     if(car.bankDueMs>0)
      rNextBankTruckAtMs=car.bankDueMs+BANK_TRUCK_INTERVAL_MS;
     toast(t("💰 ৫০০ Coin-এর ব্যাগ পড়েছে — তুলে নিন!",
@@ -6671,7 +6716,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    Iterator<TrafficCar> it=traffic.iterator();
    while(it.hasNext()){TrafficCar car=it.next();
     float prevY=car.y;
-    if(car.coin){car.y+=rel*sdt;}
+    if(car.coin){
+     if(car.bag&&car.bornMs>0&&rElapsedMs-car.bornMs<1100){
+      // Falling bag: keeps the truck's forward speed, easing to
+      // a stop on the road as it lands (visible fall, v5.5).
+      car.bagSpeed=Math.max(0f,car.bagSpeed-1.8f*sdt);
+      car.y+=rel*(1f-car.bagSpeed)*sdt;}
+     else car.y+=rel*sdt;}
     else{
      // Traffic physics: each vehicle accelerates/brakes toward its
      // cruising speed; brakes for a vehicle ahead in its lane, and
@@ -6689,12 +6740,17 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       // then only until the player closes the remaining gap).
       // After the drop it accelerates hard away (curRel>1 pulls
       // forward) so it cannot be caught or rammed from behind.
-      if(car.droppedBag)want=1.55f;
+      if(car.droppedBag)want=1.80f; // hard pull-away, uncatchable
       else if(car.bankDueMs>0){
-       float remainSec=Math.max(0.35f,
+       // Servo onto the approach profile: closing speed follows
+       // the profile plus a correction if braking/accelerating
+       // pushed the truck off it, so it still settles big and
+       // visible ahead and drops the bag on the minute.
+       float remainSec=Math.max(0f,
         (car.bankDueMs-rElapsedMs)/1000f);
-       float neededDyDt=(BANK_TRUCK_DROP_Y-car.y)/remainSec;
-       want=1f-neededDyDt/Math.max(0.05f,rel);
+       float closingWant=bankTruckClosing(remainSec)
+        +(bankTruckDesiredY(remainSec)-car.y)/1.2f;
+       want=1f-closingWant/Math.max(0.05f,rel);
        want=Math.max(0.02f,Math.min(1.30f,want));}
       else want=car.y>=-0.10f?0.26f:0.44f;}
      for(TrafficCar front:traffic){
@@ -6710,7 +6766,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        if(!(car.type==3&&car.droppedBag&&!sameLane))
         want=Math.min(want,front.curRel); // brake to front speed
        floorY=Math.max(floorY,front.y+gap);}}
-     float tAccel=car.type==3?(car.droppedBag?1.9f:0.90f)
+     float tAccel=car.type==3?(car.droppedBag?3.0f:1.6f)
       :want>car.curRel?0.35f:1.6f; // braking stronger than accelerating
      if(car.curRel<want)car.curRel=Math.min(want,car.curRel+tAccel*sdt);
      else car.curRel=Math.max(want,car.curRel-tAccel*sdt);
