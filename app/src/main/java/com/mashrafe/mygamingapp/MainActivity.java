@@ -488,7 +488,7 @@ public class MainActivity extends Activity{
   playGameSound("star");after.run();}
  String carPlateName(){String n=sp().getString("car_plate_name","MASH").trim();
   return n.isEmpty()?"MASH":n.toUpperCase(Locale.US);}
- String garageReturnScreen="setup_racing",shopReturnScreen="home";
+ String garageReturnScreen="setup_racing",shopReturnScreen="home",garageFocus="racing";
  String goldReturnScreen="settings",badgesReturnScreen="home",soundReturnScreen="settings";
  void returnToScreen(String key){
   if(key==null){showHome();return;}
@@ -617,12 +617,13 @@ public class MainActivity extends Activity{
    GARAGE_COLORS[Math.max(0,Math.min(GARAGE_COLORS.length-1,colorIdx))],
    type,designIdx,stickerIdx);}
  void showGarage(){showGarage(null);}
+ void showGarageFor(String game){garageFocus=game;showGarage();}
  void showGarage(String from){
   if(from!=null)garageReturnScreen=from;
   else if(!"garage".equals(screen))garageReturnScreen=screen;
   stopTimers();screen="garage";backTo=()->returnToScreen(garageReturnScreen);palette();
   LinearLayout l=col();
-  compactTitle(l,t("🛠️ Garage — গাড়ি সাজান","🛠️ Garage"),
+  compactTitle(l,t("🛠️ Garage — Skin/Design কিনুন","🛠️ Garage — skins & designs"),
    ()->returnToScreen(garageReturnScreen));
   LinearLayout c=card();c.setPadding(dp(10),dp(8),dp(10),dp(8));
   LinearLayout head=row();
@@ -642,6 +643,7 @@ public class MainActivity extends Activity{
   disc.setSingleLine(false);disc.setEllipsize(null);ht.addView(disc);
   head.addView(ht);c.addView(head);l.addView(c);
   Runnable refresh=()->showGarage(garageReturnScreen);
+  Runnable carSections=()->{
   setupLabel(l,t("🚗 গাড়ির Type — Preview দেখে বাছুন","🚗 Car type — pick by preview"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=garageTypeNames(),descs=garageTypeDescs();
@@ -683,6 +685,8 @@ public class MainActivity extends Activity{
      ()->shopBuyOrSelect(names[idx],"garage_sticker_",idx,STICKER_COST[idx],
       "garage_sticker",refresh)));}
    addShopGrid(l,items);}
+  };
+  Runnable snakeSection=()->{
   setupLabel(l,t("🐍 Snake Skin — Preview + দাম","🐍 Snake skins — preview + price"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=snakeSkinNames();
@@ -692,6 +696,8 @@ public class MainActivity extends Activity{
      ()->shopBuyOrSelect(names[idx],"snake_skin_",idx,SNAKE_SKIN_COST[idx],
       "snake_skin",refresh)));}
    addShopGrid(l,items);}
+  };
+  Runnable tttSection=()->{
   setupLabel(l,t("❌⭕ Tic Tac Toe Theme — Preview + দাম","❌⭕ Tic Tac Toe themes — preview + price"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=tttThemeNames();
@@ -701,6 +707,11 @@ public class MainActivity extends Activity{
      ()->shopBuyOrSelect(names[idx],"ttt_theme_",idx,TTT_THEME_COST[idx],
       "ttt_theme",refresh)));}
    addShopGrid(l,items);}
+  };
+  // Opened from a game's setup: that game's skins show first.
+  if("snake".equals(garageFocus)){snakeSection.run();carSections.run();tttSection.run();}
+  else if("tictactoe".equals(garageFocus)){tttSection.run();carSections.run();snakeSection.run();}
+  else{carSections.run();snakeSection.run();tttSection.run();}
   setupLabel(l,t("🔤 গাড়িতে আপনার নাম (Number Plate)","🔤 Your name on the car (plate)"));
   EditText nameIn=input(t("নাম লিখুন (সর্বোচ্চ ৮ অক্ষর)","Your name (max 8 letters)"),false,false);
   nameIn.setText(carPlateName());nameIn.setFilters(new InputFilter[]{
@@ -3415,7 +3426,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    default:return t("🏆 জয়: ","🏆 Wins: ")+num(sp().getInt("ttt_wins",0))
      +t("  •  হার: ","  •  Losses: ")+num(sp().getInt("ttt_losses",0))
      +t("  •  ড্র: ","  •  Draws: ")+num(sp().getInt("ttt_draws",0));}}
- void setupLabelWithShop(LinearLayout parent,String text){
+ void setupLabelWithShop(LinearLayout parent,String text,String game){
   LinearLayout r=row();r.setGravity(Gravity.CENTER_VERTICAL);
   TextView v=tv(text,13,TEXT,true);v.setSingleLine(false);v.setEllipsize(null);
   v.setLayoutParams(weight());r.addView(v);addHGap(r,7);
@@ -3423,7 +3434,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   shop.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
   compactBtn(shop,38,12);
   shop.setContentDescription(t("Garage-এ কিনুন","Buy in the Garage"));
-  shop.setOnClickListener(x->showGarage());
+  shop.setOnClickListener(x->showGarageFor(game));
   r.addView(shop);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
   lp.setMargins(0,dp(4),0,dp(3));r.setLayoutParams(lp);parent.addView(r);}
@@ -3470,7 +3481,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       Gold.TIER_SNAKE_EXTREME);return false;}
     sSpeed=idx;sp().edit().putInt("snake_speed",idx).apply();showGameSetup(game);return true;});
    setupLabelWithShop(box,t("🎨 Snake Skin — Coin দিয়ে কিনুন, দামসহ",
-    "🎨 Snake skin — buy with coins, prices shown"));
+    "🎨 Snake skin — buy with coins, prices shown"),"snake");
    setupChips(box,pricedLabels(snakeSkinNames(),SNAKE_SKIN_COST,"snake_skin_"),
     sp().getInt("snake_skin",0),idx->{
      shopBuyOrSelect(snakeSkinNames()[idx],"snake_skin_",idx,
@@ -3523,7 +3534,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     rMap,idx->{rMap=idx;sp().edit().putInt("racing_map",idx).apply();
      showGameSetup(game);return true;},3);
    setupLabelWithShop(box,t("🚗 আপনার গাড়ি — Type/রং/Design Coin দিয়ে কিনুন",
-    "🚗 Your car — buy type/colour/design with coins"));
+    "🚗 Your car — buy type/colour/design with coins"),"racing");
    {LinearLayout carRow=row();carRow.setGravity(Gravity.CENTER_VERTICAL);
     Views.CarPreview cp=carPreview(garageTypeIdx(),garageColorIdx(),
      garageDesignIdx(),sp().getInt("garage_sticker",0));
@@ -3542,10 +3553,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    LinearLayout actions=row();
    Button garage=btn(t("🛠️ Garage","🛠️ Garage"),false);
    garage.setLayoutParams(weight());compactBtn(garage,44,13);
-   garage.setOnClickListener(v->showGarage());actions.addView(garage);addHGap(actions,6);
-   Button shopBtn=btn(t("🔄 Coin Shop (Swap)","🔄 Coin Shop (Swap)"),false);
-   shopBtn.setLayoutParams(weight());compactBtn(shopBtn,44,13);
-   shopBtn.setOnClickListener(v->showCoinShop());actions.addView(shopBtn);addHGap(actions,6);
+   garage.setOnClickListener(v->showGarageFor("racing"));actions.addView(garage);addHGap(actions,6);
    Button music=btn(t("🎵 Music","🎵 Music"),false);
    music.setLayoutParams(weight());compactBtn(music,44,13);
    music.setOnClickListener(v->showSound());actions.addView(music);
@@ -3587,7 +3595,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(idx==1){tttTourYou=tttTourComp=tttTourDraw=0;}
     showGameSetup(game);return true;});
    setupLabelWithShop(box,t("🎨 X/O Theme — Coin দিয়ে কিনুন, দামসহ",
-    "🎨 X/O theme — buy with coins, prices shown"));
+    "🎨 X/O theme — buy with coins, prices shown"),"tictactoe");
    setupChips(box,pricedLabels(tttThemeNames(),TTT_THEME_COST,"ttt_theme_"),
     sp().getInt("ttt_theme",0),idx->{
      shopBuyOrSelect(tttThemeNames()[idx],"ttt_theme_",idx,
