@@ -27,18 +27,22 @@ public class MainActivity extends Activity{
  Map<String,Bitmap> assetBitmaps=new HashMap<>();
  SoundPool premiumPool=null;Map<String,Integer> premiumSoundIds=new HashMap<>();
  Set<Integer> premiumLoaded=new HashSet<>();
- AudioTrack engineTrack=null;volatile boolean engineOn=false;
- // v4.6 engine-thread ownership: exactly one engine thread may live
- // at a time and only that thread stops/releases its own AudioTrack.
- // The old code released the track from the UI thread while the
- // engine thread was writing to it, and a dying engine thread set
- // engineOn=false even after a NEW engine had started — so the
- // per-frame startEngineSound() kept spawning extra engine threads
- // and AudioTracks until the app was killed a second or two into
- // Car Racing (user report). Generation + alive flag + restart
- // queue + failure backoff close every path to that cascade.
- volatile boolean engineThreadAlive=false,engineRestartWanted=false;
- volatile int engineGen=0;volatile long engineRetryAtMs=0;long lastTurnSoundMs=0,lastSteerSoundMs=0,lastSnakeHissSoundMs=0,lastPreySoundMs=0;
+ // v4.7: NO custom engine AudioTrack/thread anymore. The continuous
+ // engine loop is now a SoundPool stream (bundled engine_rev.wav,
+ // looped, rate/volume follow speed). The old hand-rolled streaming
+ // thread was the prime suspect for Car Racing exiting after 1-2s
+ // on the user's phone even after the v4.6 ownership fix, so the
+ // whole mechanism is removed rather than patched again.
+ int engineStreamId=0;long engineLastAdjustMs=0,engineLastTryMs=0;
+ Map<Integer,android.content.res.AssetFileDescriptor> premiumPendingFds=new HashMap<>();
+ // Reused render objects: racing redraws at vsync, so per-frame
+ // Paint/Path allocation churn is kept out of the hot path.
+ final Paint racePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Paint hudPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Paint vehPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Path racePath=new Path(),racePath2=new Path();
+ int raceFrameErrors=0,raceDrawErrors=0;int bestRacingCached=0;
+ long lastTurnSoundMs=0,lastSteerSoundMs=0,lastSnakeHissSoundMs=0,lastPreySoundMs=0;
  boolean suppressCelebrateSound=false;LinkedList<Point> prevSnake=new LinkedList<>();long sLastStepMs=0;
  // snake
  static final int GRID=20;LinkedList<Point> snake=new LinkedList<>();Point food=new Point(14,10);
@@ -142,7 +146,7 @@ public class MainActivity extends Activity{
   public void doFrame(long frameTimeNanos){racingFramePosted=false;
    if(!rRunning||rPaused||rOver||!"racing".equals(screen)){
     lastRaceFrameNs=0;raceDtRemainder=0;return;}
-   startEngineSound();
+   try{startEngineSound();}catch(Throwable ignored){}
    int dtMs;
    if(lastRaceFrameNs==0){dtMs=16;raceDtRemainder=0;}
    else{float exact=(frameTimeNanos-lastRaceFrameNs)/1000000f
@@ -152,7 +156,12 @@ public class MainActivity extends Activity{
     if(dtMs<1){dtMs=1;raceDtRemainder=0;}
     if(dtMs>34){dtMs=34;raceDtRemainder=0;}}
    lastRaceFrameNs=frameTimeNanos;
-   stepRacing(dtMs);
+   // Defensive: a fault in one frame must never take the whole app
+   // down. Skip the bad frame; only pause if it keeps happening.
+   try{stepRacing(dtMs);raceFrameErrors=0;}
+   catch(Throwable err){raceFrameErrors++;
+    if(raceFrameErrors>=3){rPaused=true;clearRaceControls();
+     try{stopEngineSound();refreshRacingToggle();}catch(Throwable ignored2){}}}
    if(rRunning&&!rPaused&&!rOver&&"racing".equals(screen))postRaceFrame();
    else{lastRaceFrameNs=0;raceDtRemainder=0;}}};
  Runnable racingTick=new Runnable(){public void run(){
@@ -367,6 +376,31 @@ public class MainActivity extends Activity{
   iv.setLayoutParams(new LinearLayout.LayoutParams(dp(wDp),dp(hDp)));
   iv.setBackground(bg(CARD2,18,2,ACCENT));iv.setClipToOutline(true);
   return iv;}
+ boolean ensurePremiumPool(){
+  try{
+   if(premiumPool==null){
+    premiumPool=new SoundPool.Builder().setMaxStreams(8)
+     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+    premiumPool.setOnLoadCompleteListener((pool,id,status)->{
+     if(status==0)premiumLoaded.add(id);
+     // The descriptor must stay open until the async load finishes;
+     // closing it right after load() (old code) can fail/corrupt it.
+     android.content.res.AssetFileDescriptor afd=premiumPendingFds.remove(id);
+     if(afd!=null)try{afd.close();}catch(Exception ignored){}});}
+   return true;
+  }catch(Throwable e){premiumPool=null;return false;}}
+ int premiumSoundId(String file){
+  if(!ensurePremiumPool())return 0;
+  Integer id=premiumSoundIds.get(file);
+  if(id!=null)return id;
+  try{
+   android.content.res.AssetFileDescriptor afd=getAssets().openFd("sounds/"+file);
+   int nid=premiumPool.load(afd,1);
+   if(nid==0){try{afd.close();}catch(Exception ignored){}return 0;}
+   premiumPendingFds.put(nid,afd);
+   premiumSoundIds.put(file,nid);return nid;
+  }catch(Throwable e){return 0;}}
  boolean playBundledSound(String event){
   String file;
   switch(event){
@@ -383,22 +417,11 @@ public class MainActivity extends Activity{
    case "gameover":case "lose":file="gameover.wav";break;
    default:return false;}
   try{
-   if(premiumPool==null){
-    premiumPool=new SoundPool.Builder().setMaxStreams(8)
-     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
-    premiumPool.setOnLoadCompleteListener((pool,id,status)->{
-     if(status==0)premiumLoaded.add(id);});}
-   Integer id=premiumSoundIds.get(file);
-   if(id==null){
-    try(android.content.res.AssetFileDescriptor afd=getAssets().openFd("sounds/"+file)){
-     id=premiumPool.load(afd,1);}
-    premiumSoundIds.put(file,id);return false; // synth fallback while loading
-   }
-   if(!premiumLoaded.contains(id))return false;
+   int id=premiumSoundId(file);
+   if(id==0||!premiumLoaded.contains(id))return false;
    float v=effectVolume()/100f;
    return premiumPool.play(id,v,v,1,0,1f)!=0;
-  }catch(Exception e){return false;}}
+  }catch(Throwable e){return false;}}
  void playGameSound(String event){
   if(!soundAllowedHere(event)||!sp().getBoolean("sound",true)||effectVolume()==0)return;
   long nowMs=System.currentTimeMillis();
@@ -417,6 +440,7 @@ public class MainActivity extends Activity{
    &&(event.equals("start")||event.equals("win")||event.equals("unlock")
     ||event.equals("correct"))){playEffectFile(customSoundFile());return;}
   if("classic".equals(style)&&playBundledSound(event))return;
+  synchronized(activeTracks){if(activeTracks.size()>=4)return;}
   final int volume=effectVolume();final String atScreen=screen;
   new Thread(()->{
    try{
@@ -430,12 +454,16 @@ public class MainActivity extends Activity{
       .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
      .setBufferSizeInBytes(Math.max(minBuf,pcm.length*2))
      .setTransferMode(AudioTrack.MODE_STATIC).build();
+    if(track.getState()!=AudioTrack.STATE_INITIALIZED){track.release();return;}
     if(!activityResumed||!unlocked||!atScreen.equals(screen)||!isGameScreen()){track.release();return;}
-    track.write(pcm,0,pcm.length);activeTracks.add(track);track.play();
+    if(track.write(pcm,0,pcm.length)<0){track.release();return;}
+    activeTracks.add(track);track.play();
     int totalMs=pcm.length*1000/rate;
+    // Release only, well after playback ends; never stop() a track
+    // from another thread while it may still be rendering.
     handler.postDelayed(()->{activeTracks.remove(track);
-     try{track.stop();track.release();}catch(Exception ignored){}},totalMs+250);
-   }catch(Exception ignored){}
+     try{track.release();}catch(Throwable ignored){}},totalMs+700);
+   }catch(Throwable ignored){}
   }).start();
  }
  // On-device synthesis of recognisable, event-related sounds (no
@@ -626,90 +654,36 @@ public class MainActivity extends Activity{
   }
   return pcm;
  }
- // Continuous engine loop while racing: pitch/volume follow speed,
- // mode and steering. Stops on pause/crash/leave/sound-off.
+ // Continuous engine loop while racing (v4.7): a SoundPool stream
+ // looping the bundled engine sound; playback rate + volume follow
+ // speed/throttle so it roars harder as speed climbs. No custom
+ // thread, no hand-managed AudioTrack. Called every frame; it only
+ // starts the stream once and adjusts it a few times a second.
  void startEngineSound(){
   if(!"racing".equals(screen)||!rRunning||rPaused||rOver
    ||!activityResumed||!unlocked||!sp().getBoolean("sound",true)
-   ||effectVolume()==0)return;
-  final int gen;
-  synchronized(this){
-   if(engineOn)return;
-   if(System.currentTimeMillis()<engineRetryAtMs)return;
-   if(engineThreadAlive){engineRestartWanted=true;return;}
-   engineOn=true;engineThreadAlive=true;gen=++engineGen;}
-  new Thread(()->{
-   AudioTrack track=null;
-   try{
-    int rate=22050;
-    int minBuf=AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT);
-    track=new AudioTrack.Builder()
-     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-     .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
-      .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-     .setBufferSizeInBytes(Math.max(minBuf,8192))
-     .setTransferMode(AudioTrack.MODE_STREAM).build();
-    synchronized(this){if(!engineOn||gen!=engineGen){track.release();
-     engineThreadAlive=false;boolean again=engineRestartWanted;
-     engineRestartWanted=false;
-     if(again)handler.post(()->startEngineSound());return;}
-    engineTrack=track;}
-    track.play();
-    short[] chunk=new short[1024];
-    double phase=0,lp=0,lp2=0,freq=70;Random noise=new Random(23);
-    while(engineOn&&gen==engineGen&&"racing".equals(screen)&&rRunning&&!rPaused&&!rOver
-     &&activityResumed&&unlocked&&sp().getBoolean("sound",true)
-     &&effectVolume()>0){
-     String style=sp().getString("sound_style","classic");
-     // v3.4: engine roars harder as speed climbs to 180 km/h —
-     // louder, higher revs, extra harmonics, exhaust + wind rush.
-     double spd=Math.min(1,Math.max(0,rSpeedFrac*RACE_MAX_KMH[rMode]/240.0));
-     double gain=(("soft".equals(style)?0.24:0.36)+0.30*spd
-      +(rThrottle>0?0.07:0))*(effectVolume()/100.0);
-     double target=52+spd*178+(rThrottle>0?26:0)
-      +Math.abs(carVelX)*22;
-     for(int i=0;i<chunk.length;i++){
-      freq+=(target-freq)*0.0028; // revs chase the throttle fast
-      phase+=2*Math.PI*freq/rate;
-      double white=noise.nextDouble()*2-1;
-      lp+=0.18*(white-lp);lp2+=0.05*(lp-lp2);
-      double putter=0.80+0.20*Math.sin(phase*0.5);
-      double exhaust=(lp-lp2)*(0.55+0.85*spd);
-      double wind=(white-lp)*(0.05+0.38*spd*spd);
-      double v=(Math.sin(phase)*0.62+Math.sin(phase*2)*0.38
-       +Math.sin(phase*3)*0.22+Math.sin(phase*4)*0.11*spd
-       +exhaust+wind)*putter;
-      chunk[i]=(short)Math.max(-32767,Math.min(32767,v*gain*25000));
-     }
-     if(track.write(chunk,0,chunk.length)<0){
-      engineRetryAtMs=System.currentTimeMillis()+5000;break;}
-    }
-   }catch(Exception e){
-    engineRetryAtMs=System.currentTimeMillis()+5000;}
-   finally{
-    boolean again;
-    synchronized(this){if(engineTrack==track)engineTrack=null;
-     if(gen==engineGen)engineOn=false;
-     engineThreadAlive=false;again=engineRestartWanted;
-     engineRestartWanted=false;}
-    // only the owning thread stops/releases its track
-    try{if(track!=null){track.stop();track.release();}}catch(Exception ignored){}
-    if(again)handler.post(()->startEngineSound());
-   }
-  }).start();
- }
+   ||effectVolume()==0){if(engineStreamId!=0)stopEngineSound();return;}
+  long now=System.currentTimeMillis();
+  try{
+   double spd=Math.min(1,Math.max(0,rSpeedFrac*RACE_MAX_KMH[raceMode()]/240.0));
+   float vol=(float)((0.45+0.55*spd)*(effectVolume()/100.0));
+   float rate=(float)(0.72+0.88*spd+(rThrottle>0?0.10:0));
+   if(engineStreamId!=0){
+    if(now-engineLastAdjustMs>=240){engineLastAdjustMs=now;
+     premiumPool.setVolume(engineStreamId,vol,vol);
+     premiumPool.setRate(engineStreamId,Math.max(0.5f,Math.min(2f,rate)));}
+    return;}
+   if(now-engineLastTryMs<450)return;engineLastTryMs=now;
+   int id=premiumSoundId("engine_rev.wav");
+   if(id==0||!premiumLoaded.contains(id))return; // retry next frames
+   engineStreamId=premiumPool.play(id,vol,vol,2,-1,
+    Math.max(0.5f,Math.min(2f,rate)));
+   engineLastAdjustMs=now;
+  }catch(Throwable e){engineStreamId=0;}}
  void stopEngineSound(){
-  AudioTrack track;
-  synchronized(this){engineOn=false;engineRestartWanted=false;
-   engineGen++;track=engineTrack;}
-  // Never stop()/release() from here: the engine thread may be in
-  // the middle of write() on this track (native crash). Silence and
-  // flush it; the owning thread notices engineOn/gen changed, exits
-  // its loop and stops/releases the track itself.
-  try{if(track!=null){track.setVolume(0f);track.pause();track.flush();}}
-  catch(Exception ignored){}
- }
+  int stream=engineStreamId;engineStreamId=0;
+  try{if(stream!=0&&premiumPool!=null)premiumPool.stop(stream);}
+  catch(Throwable ignored){}}
  void playEffectFile(File f){if(!isGameScreen())return;try{if(effectPlayer!=null){effectPlayer.release();effectPlayer=null;}
    effectPlayer=new MediaPlayer();effectPlayer.setAudioAttributes(new AudioAttributes.Builder()
     .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
@@ -772,7 +746,7 @@ public class MainActivity extends Activity{
   // Silence only — each synth track is stopped/released by its own
   // scheduled cleanup; releasing here could race its write().
   synchronized(activeTracks){for(AudioTrack tr:new ArrayList<>(activeTracks)){
-   try{tr.setVolume(0f);tr.pause();tr.flush();}catch(Exception ignored){}}}}
+   try{tr.setVolume(0f);}catch(Throwable ignored){}}}}
  void vibrate(long ms){if(!sp().getBoolean("vibration",true))return;try{Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
   if(v!=null)v.vibrate(VibrationEffect.createOneShot(ms,VibrationEffect.DEFAULT_AMPLITUDE));}catch(Exception ignored){}}
  // Non-game feedback is vibration only — never a click/success/error sound.
@@ -4939,7 +4913,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  // light, plate, exhausts, mirrors, wheels — like the visualization.
  void drawRearVehicle(Canvas cv,float cx,float cy,float w,int color,
   boolean player,int type,int variant,int indDir,boolean indBlink){
-  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  if(!(w>1f)||Float.isNaN(cx)||Float.isNaN(cy))return;
+  Paint p=vehPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
   float h=w*(type==1?0.92f:type==2?1.05f:0.66f);
   // soft shadow
   p.setShader(new RadialGradient(cx,cy+h*0.46f,w*0.58f,
@@ -5090,7 +5065,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void drawRearIndicator(Canvas cv,float cx,float cy,float w,float h,
   int dir,boolean blink){
   if(dir==0||!blink)return;
-  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  Paint p=vehPaint;
   float ix=cx+dir*w*0.485f;
   // side marker (upper) + rear corner (lower), ONLY chosen side
   p.setColor(0x66FFB020);
@@ -5119,7 +5094,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
   cv.drawPath(path,p);p.setStyle(Paint.Style.FILL);}
  void drawRacingHud(Canvas cv,float W,float H){
-  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  Paint p=hudPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
   p.setTextAlign(Paint.Align.CENTER);
   // top-left minimap + score (below back button)
   float mx=dp(8),my=dp(58),mw=dp(92),mh=dp(118);
@@ -5156,7 +5131,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setTextSize(dp(27));p.setColor(0xFFFFFFFF);
   cv.drawText(raceTimeText(),W/2,ty+dp(48),p);
   p.setTextSize(dp(11.5f));p.setColor(0xFFFDE68A);
-  cv.drawText(t("সেরা ","BEST ")+num(Math.max(rScore,sp().getInt("best_racing",0)))
+  cv.drawText(t("সেরা ","BEST ")+num(Math.max(rScore,bestRacingCached))
    +"  •  "+num((int)rDistance)+" m",W/2,ty+dp(67),p);
   // speedometer directly below the pause button (top-right stack:
   // pause -> speedometer -> coin -> nitro), so the bottom of the
@@ -5211,6 +5186,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setShader(null);p.setTextAlign(Paint.Align.CENTER);
   p.setTypeface(Typeface.DEFAULT);}
  void showRacing(){stopTimers();screen="racing";backTo=()->showGames();palette();
+  bestRacingCached=sp().getInt("best_racing",0);
+  // Preload racing sounds on entry so no asset load happens mid-run.
+  try{premiumSoundId("engine_rev.wav");premiumSoundId("coin.wav");
+   premiumSoundId("overtake.wav");premiumSoundId("horn.wav");
+   premiumSoundId("crash.wav");}catch(Throwable ignored){}
   rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
   if(rMode==3&&!hasTier(Gold.TIER_RACING_EXTREME))rMode=1;
   rControlMode=Math.max(0,Math.min(2,sp().getInt("racing_control",0)));
@@ -5221,8 +5201,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     int mh=MeasureSpec.getMode(h)==MeasureSpec.UNSPECIFIED?dp(300):MeasureSpec.getSize(h);
     setMeasuredDimension(MeasureSpec.getSize(w),Math.max(dp(170),mh));}
    protected void onDraw(Canvas cv){super.onDraw(cv);
-    float W=getWidth(),H=getHeight();rBoardW=W;rBoardH=H;
-    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    int saveCount=cv.save();
+    try{drawRacingBoard(cv);raceDrawErrors=0;}
+    catch(Throwable err){raceDrawErrors++;}
+    finally{try{cv.restoreToCount(saveCount);}catch(Throwable ignored){}}}
+   void drawRacingBoard(Canvas cv){
+    float W=getWidth(),H=getHeight();if(W<10||H<10)return;rBoardW=W;rBoardH=H;
+    Paint p=racePaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
     long now=System.currentTimeMillis();
     float horizon=H*(rCamHigh?0.27f:0.335f);
     // ---- sky, sun, clouds ----
@@ -5313,12 +5298,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        float yt=y0-dashTrail,xt=perspX(lx,yt,W);
        float wt=Math.max(1f,dp(4)*perspScale(yt));
        p.setColor(Color.argb((int)(alpha*0.26f),248,250,252));
-       Path smear=new Path();
+       Path smear=racePath;smear.reset();
        smear.moveTo(xt-wt,perspY(yt,H));smear.lineTo(xt+wt,perspY(yt,H));
        smear.lineTo(x0+w0,perspY(y0,H));smear.lineTo(x0-w0,perspY(y0,H));
        smear.close();cv.drawPath(smear,p);}
       p.setColor(Color.argb(alpha,248,250,252));
-      Path dash=new Path();
+      Path dash=racePath;dash.reset();
       dash.moveTo(x0-w0,perspY(y0,H));dash.lineTo(x0+w0,perspY(y0,H));
       dash.lineTo(x1+w1,perspY(y1,H));dash.lineTo(x1-w1,perspY(y1,H));
       dash.close();cv.drawPath(dash,p);}}
@@ -5399,7 +5384,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      float signH=Math.min(dp(54),Math.max(dp(20),dp(48)*gs));
      float signTop=beamY+dp(8)*gs;
      if(signTop+signH>0&&signTop<H){
-      int alpha=(int)(255*Math.min(1f,signD/0.05f));
+      int alpha=Math.max(0,Math.min(255,(int)(255*Math.min(1f,Math.max(0f,signD)/0.05f))));
       float postL=W/2-gw/2-dp(6)*gs;
       float postR=W/2+gw/2+dp(6)*gs;
       p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
@@ -5852,6 +5837,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return false;}
   return true;}
  void stepRacing(int dtMs){
+  if(dtMs<1)dtMs=1;if(dtMs>50)dtMs=50;
+  if(Float.isNaN(carX)||Float.isInfinite(carX))carX=0.5f;
+  if(Float.isNaN(carTargetX)||Float.isInfinite(carTargetX))carTargetX=carX;
+  if(Float.isNaN(carVelX)||Float.isInfinite(carVelX))carVelX=0;
+  if(Float.isNaN(rSpeedFrac)||Float.isInfinite(rSpeedFrac))rSpeedFrac=0;
+  if(Float.isNaN(roadOffset)||Float.isInfinite(roadOffset))roadOffset=0;
+  if(traffic.size()>40)traffic.subList(0,traffic.size()-40).clear();
   float dt=dtMs/1000f;
   rRamp=Math.min(1f,rRamp+dt/6f);
   // Longitudinal physics: speed accelerates gradually (inertia),
