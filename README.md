@@ -212,6 +212,15 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
    Puzzle-এ আসল Hint ও Pause, Car Racing Mode বদলালে খেলা থাকে,
    Toast Flood বন্ধ, Stats Graph-এর Label স্পষ্ট
 
+## v3.6 Changelog (বাংলা)
+
+১. 🖥️ Full-screen গেম — যেকোনো গেমে (ও তার Setup-এ) ঢুকলেই উপরের
+   App Bar ও নিচের Navigation লুকিয়ে যায়, System Bar-ও Immersive;
+   শুধু গেমের Interface (Back বোতাম, HUD/Score, Options, Controls)
+   পুরো Screen জুড়ে বড় Board-এ খেলা যায়
+২. ↩️ গেমের Back বোতামে ফিরলেই উপরের Bar, নিচের Navigation ও
+   System Bar আগের মতো ফিরে আসে
+
 ## v3.5 Changelog (বাংলা)
 
 ১. 🎨 Premium Graphics — Original Hero Banner, প্রতি গেমের Artwork Card,

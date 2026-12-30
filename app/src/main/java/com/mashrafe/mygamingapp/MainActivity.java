@@ -1096,7 +1096,7 @@ public class MainActivity extends Activity{
    {"▶️",t("Continue Game / New Game","Continue Game / New Game"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Continue Game / New Game","Continue Game / New Game"),
-    t("খেলা শুরুর আগে Setup-এ Mode/Level (Tic Tac Toe-তে Computer/Friend ও প্রথম চাল) বেছে নিচের Play চাপলেই খেলা শুরু। মাঝপথে গেম ছেড়ে গেলে আবার ঢুকলেই Continue Game / New Game বাছাই আসবে — আগের জায়গা থেকেই খেলা চালিয়ে যাওয়া যাবে, Puzzle-এ Level-সহ। চালিয়ে যান button-এর উপরে লেখা থাকবে কার চাল (Tic Tac Toe-তে Computer/আপনি) বা থামানো অবস্থার Score/Level","Before playing, choose Mode/Level on the setup screen (Computer/Friend and first move in Tic Tac Toe), then tap Play below to start. Leave a game midway and re-enter to choose Continue Game or New Game — resume exactly where you left off, Puzzle level included. Above the Resume button a status line shows whose turn it is (Computer/You in Tic Tac Toe) or the paused score/level")},
+    t("খেলা শুরুর আগে Setup-এ Mode/Level (Tic Tac Toe-তে Computer/Friend ও প্রথম চাল) বেছে নিচের Play চাপলেই খেলা শুরু। মাঝপথে গেম ছেড়ে গেলে আবার ঢুকলেই Continue Game / New Game বাছাই আসবে — আগের জায়গা থেকেই খেলা চালিয়ে যাওয়া যাবে, Puzzle-এ Level-সহ। চালিয়ে যান button-এর উপরে লেখা থাকবে কার চাল (Tic Tac Toe-তে Computer/আপনি) বা থামানো অবস্থার Score/Level। গেমে ঢুকলেই Full-screen — উপরের Bar ও নিচের Navigation লুকিয়ে শুধু গেমের Interface (Back, HUD, Options, Controls) বড় করে দেখাবে; Back চাপলেই আবার আগের Interface ফিরবে","Before playing, choose Mode/Level on the setup screen (Computer/Friend and first move in Tic Tac Toe), then tap Play below to start. Leave a game midway and re-enter to choose Continue Game or New Game — resume exactly where you left off, Puzzle level included. Above the Resume button a status line shows whose turn it is (Computer/You in Tic Tac Toe) or the paused score/level. Entering a game goes full-screen — top bar and bottom navigation hide, only the game interface (back, HUD, options, controls) shows bigger; back restores the usual interface")},
    {"✨",t("Premium Graphics ও Animation","Premium graphics & animation"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Premium Graphics ও Animation","Premium graphics & animation"),
@@ -1359,7 +1359,7 @@ public class MainActivity extends Activity{
   maybeUpdatePopup();backgroundUpdateCheck();maybeAskNotificationPermission();}
  // ---------- Welcome splash (every app open, v3.2) ----------
  void showWelcomeSplash(Runnable next){
-  stopTimers();screen="splash";backTo=null;splashShowing=true;splashFinishing=false;palette();
+  stopTimers();screen="splash";backTo=null;getWindow().getDecorView().setSystemUiVisibility(0);splashShowing=true;splashFinishing=false;palette();
   getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   if(hasLock())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   FrameLayout root=new FrameLayout(this);
@@ -1840,6 +1840,16 @@ public class MainActivity extends Activity{
   int hDp=(int)(getResources().getDisplayMetrics().heightPixels/dens);
   int wDp=(int)(getResources().getDisplayMetrics().widthPixels/dens);
   boolean fitEffective=fitScreen&&hDp>=560&&wDp<hDp&&sp().getFloat("text_scale",1f)<=1.15f;
+  // v3.6 full-screen games: entering any game (or its setup) shows ONLY
+  // the game interface — app top bar + bottom nav hidden, system bars
+  // immersive — so the board gets the whole screen. The in-game back
+  // button (compactTitle) returns to Games, where scaffold restores
+  // the top bar, bottom nav and system bars.
+  boolean fullGame=isGameScreen()||"setup".equals(screen);
+  getWindow().getDecorView().setSystemUiVisibility(fullGame?
+   View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN
+   |View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+   |View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION:0);
   LinearLayout root=col();root.setBackground(modernGrad(blend(BG,ACCENT,0.08f),BG,0,0,0));
   boolean gameTop=isGameScreen()||"games".equals(screen);
   LinearLayout top=row();top.setPadding(dp(14),dp(fitEffective?5:9),dp(14),dp(fitEffective?3:6));
@@ -1861,18 +1871,18 @@ public class MainActivity extends Activity{
   pts.setOnClickListener(v->{collectPartialPoints();showStats();});top.addView(pts);
   View gap=new View(this);gap.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));top.addView(gap);
   ImageView av=avatarView(fitEffective?30:38);av.setOnClickListener(v->{collectPartialPoints();showProfile();});top.addView(av);
-  root.addView(top);
+  if(!fullGame)root.addView(top);
   ScrollView sv=null;
   if(fitEffective){
    // Game screens fit one screen normally; tiny/landscape/large-text
    // displays fall back to scrolling instead of clipping controls.
-   content.setPadding(dp(8),dp(2),dp(8),dp(3));
+   content.setPadding(dp(fullGame?5:8),dp(fullGame?4:2),dp(fullGame?5:8),dp(fullGame?5:3));
    content.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));root.addView(content);
    currentScroll=null;currentScrollKey=screen;
   }else{
    sv=new ScrollView(this);sv.setFillViewport(true);sv.setVerticalScrollBarEnabled(false);
    content.setPadding(dp(fitScreen?10:14),dp(6),dp(fitScreen?10:14),dp(16));
-   if(fitScreen)content.setMinimumHeight(dp(Math.max(420,hDp-130)));
+   if(fitScreen)content.setMinimumHeight(dp(Math.max(420,hDp-(fullGame?16:130))));
    sv.addView(content);
    sv.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));root.addView(sv);
    currentScroll=sv;currentScrollKey=screen;
@@ -1906,7 +1916,7 @@ public class MainActivity extends Activity{
      t("চলমান খেলা থামবে। এ পর্যন্ত পাওয়া Points জমা হয়ে যাবে।","The current game will stop. Points earned so far will be collected."),go);
     else go.run();});
    nav.addView(cell);}
-  navWrap.addView(nav);root.addView(navWrap);
+  navWrap.addView(nav);if(!fullGame)root.addView(navWrap);
   silenceClickSounds(root);
   // Premium entrance: staggered fade+rise per section (Animation setting).
   if(animOn())entranceStagger(content,45);
@@ -2617,7 +2627,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void copyFile(File a,File b)throws Exception{try(InputStream in=new FileInputStream(a);OutputStream out=new FileOutputStream(b)){
   byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}}
  // ---------- intro ----------
- void showIntro(int page,boolean replay){stopTimers();screen="intro";backTo=null;palette();
+ void showIntro(int page,boolean replay){stopTimers();screen="intro";backTo=null;palette();getWindow().getDecorView().setSystemUiVisibility(0);
   String[][] pages={{"🎮",t("My Gaming App-এ স্বাগতম!","Welcome to My Gaming App!"),t("৪টি মজার গেম এক অ্যাপে — Tic Tac Toe, Snake, Puzzle আর Car Racing। গেম Offline-ই খেলা যায়।","4 fun games in one app — Tic Tac Toe, Snake, Puzzle and Car Racing. Games play offline.")},
    {"⭐",t("Points, Level ও Badges","Points, Levels & Badges"),t("প্রতিটি খেলায় Points পাবেন। Points বাড়লে Level বাড়বে, নতুন Badge আনলক হবে, Streak ধরে রাখুন প্রতিদিন খেলে।","Earn points in every game. Level up, unlock badges, keep your daily streak alive.")},
    {"❌⭕",t("Tic Tac Toe ও Puzzle Level","Tic Tac Toe & Puzzle Levels"),t("Computer-এর বিপক্ষে বা ২ জনে Tic Tac Toe, আর Puzzle-এ Level ধাপে ধাপে কঠিন — শেষ করলেই পরের Level খুলবে।","Tic Tac Toe vs computer or 2 players, and Puzzle levels that get harder — finish one to unlock the next.")},
@@ -2652,7 +2662,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void finishIntro(boolean replay){if(replay){showProfile();return;}
   sp().edit().putBoolean("intro_done",true).apply();
   if(!sp().getBoolean("lock_setup_done",false))showLockSetup();else{unlocked=true;showHome();maybeUpdatePopup();backgroundUpdateCheck();}}
- void showLockSetup(){stopTimers();screen="locksetup";backTo=null;palette();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);LinearLayout l=col();
+ void showLockSetup(){stopTimers();screen="locksetup";backTo=null;palette();getWindow().getDecorView().setSystemUiVisibility(0);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);LinearLayout l=col();
   LinearLayout root=col();root.setBackgroundColor(BG);
   ScrollView sv=new ScrollView(this);l.setPadding(dp(20),dp(28),dp(20),dp(20));
   TextView e=iconTile("🔒",72,40,0xFF8A6508);
@@ -2700,7 +2710,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   else sp().edit().putInt("lock_fails",fails).apply();}
  boolean verifyLock(String pass){try{byte[] salt=Base64.decode(sp().getString("lock_salt",""),Base64.NO_WRAP);
   String h=hashPass(pass,salt);return MessageDigest.isEqual(h.getBytes("UTF-8"),sp().getString("lock_hash","").getBytes("UTF-8"));}catch(Exception e){return false;}}
- void showLock(){dismissAllDialogs();stopTimers();screen="lock";backTo=null;unlocked=false;palette();getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+ void showLock(){dismissAllDialogs();stopTimers();screen="lock";backTo=null;unlocked=false;palette();getWindow().getDecorView().setSystemUiVisibility(0);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(20),dp(28),dp(20),dp(18));root.setGravity(Gravity.CENTER_HORIZONTAL);
   Views.Logo logo=new Views.Logo(this,ACCENT);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(72),dp(72)));root.addView(logo);addGap(root,12);
   TextView title=tv(t("🔒 My Gaming App Locked","🔒 My Gaming App Locked"),20,TEXT,true);title.setGravity(Gravity.CENTER);root.addView(title);addGap(root,8);
