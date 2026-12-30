@@ -2,7 +2,7 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 6.6 (versionCode 57)
+- **Version:** 6.7 (versionCode 58)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -110,8 +110,10 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 - Profile শুরুতে ফাঁকা (কোনো Personal Example নেই, শুধু generic user123);
   ছোট Edit বোতাম → এক পেজে নাম/Bio/Gallery ছবি (Photo Picker), এক Save
 - Settings: ভাষা বাংলা/English, Theme, Accent, Text Size,
-  Sound (৫টি Built-in Style + Gallery/File থেকে নিজের Custom Sound) ও
-  Background Song (৩টি Built-in Loop বা নিজের গান, Loop) — দুটোই শুধু
+  Sound (৫টি Built-in Style + Gallery/File থেকে নিজের Custom Sound,
+  প্রতিটিতে ▶ শুনুন Preview) ও Background Song (৩টি Built-in Loop
+  Previewসহ, অথবা একসঙ্গে অনেক গান যোগ করে নিজের Playlist —
+  Shuffle/Repeat, সাজানো/মোছা, গেমে একটার পর একটা) — দুটোই শুধু
   গেমের ভেতরে বাজে; App-এর অন্য কোথাও কোনো Option-এ Click করলে কোনো
   শব্দ হয় না (Android-এর নিজের Click Sound-ও বন্ধ), Effect/Song-এর
   আলাদা Volume, Vibration,
@@ -343,3 +345,19 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
   নামের প্রথম অক্ষর; পেছনে ফেলে গেলেও প্রতিযোগী Race-এ থাকে,
   Brake করলে আবার এগিয়ে আসতে পারে।
 - Save/Continue ও Rotation-এ নাম, Position ও দূরত্ব ঠিক থাকে।
+
+## v6.7 — Sound Preview ও Custom Music Playlist
+
+- ▶ **Preview:** Sound পেজে প্রতিটি Game Sound Style (Classic/Chime/
+  Arcade/Soft/Alert/Custom Sound), Built-in Background Song আর
+  Playlist-এর প্রতিটি গানের পাশে **▶ শুনুন** বোতাম — এই পেজে থাকা
+  অবস্থায়ই পরীক্ষামূলকভাবে শোনা যাবে, আবার চাপলে ⏹ থামবে। অন্য
+  Option-এ Click করলে আগের মতোই কোনো শব্দ হবে না; Preview পেজ
+  ছাড়লে/App বন্ধ করলে নিজে থেমে যাবে
+- 🎵 **Custom Music Playlist:** একসঙ্গে অনেক গান বেছে যোগ করা যায়
+  (সর্বোচ্চ ৫০টি, প্রতিটি সর্বোচ্চ ২৫ MB; একই গান দুবার যোগ হয় না)।
+  Playlist-এ গানের নাম/সময়, ▶ Preview, ↑↓ দিয়ে সাজানো, 🗑 মোছা,
+  পুরো Playlist মোছা, 🔀 Shuffle ও 🔁 Repeat (সব গান/এক গান/বন্ধ)
+- গেমে Playlist একটার পর একটা বাজে; গানের নামে চাপ দিলে সেই গান
+  থেকে শুরু হয়। আগের একটা নিজের গান থাকলে সেটা নিজে Playlist-এ
+  চলে আসবে — কিছু হারাবে না

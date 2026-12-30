@@ -21,7 +21,9 @@ public class MainActivity extends Activity{
  java.util.List<Dialog> activeDialogs=new ArrayList<>();
  ScrollView currentScroll=null;String currentScrollKey="";Map<String,Integer> scrollPositions=new HashMap<>();
  Toast activeToast=null;long lastToastMs=0;
- MediaPlayer effectPlayer=null,bgPlayer=null;String bgLoadedKey="";
+ MediaPlayer effectPlayer=null,bgPlayer=null,previewPlayer=null;String bgLoadedKey="",previewKey="";
+ int previewGen=0,bgFailCount=0;Runnable previewStopTask=null;
+ List<Integer> previewStreamIds=new ArrayList<>();Map<String,List<Button>> previewButtons=new HashMap<>();boolean playlistImporting=false;
  Set<AudioTrack> activeTracks=Collections.synchronizedSet(new HashSet<>());
  // v3.5 premium bundled assets: original artwork/textures + stereo sounds
  Map<String,Bitmap> assetBitmaps=new HashMap<>();
@@ -1293,6 +1295,176 @@ public class MainActivity extends Activity{
  int musicVolume(){return Math.max(0,Math.min(100,sp().getInt("music_volume",45)));}
  File customSoundFile(){return new File(getFilesDir(),"custom_sound.audio");}
  File bgSongFile(){return new File(getFilesDir(),"bg_song.audio");}
+
+ // ---------- v6.7 custom-music playlist + sound-page previews ----------
+ File playlistDir(){File d=new File(getFilesDir(),"custom_music");if(!d.exists())d.mkdirs();return d;}
+ JSONArray playlistTracks(){
+  JSONArray out=new JSONArray();
+  try{JSONArray a=new JSONArray(sp().getString("custom_playlist","[]"));
+   for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;
+    String file=o.optString("file","");if(file.isEmpty()||file.contains("/")||file.contains("\\"))continue;
+    if(new File(playlistDir(),file).exists())out.put(o);}}catch(Exception ignored){}
+  if(out.length()==0&&!sp().getBoolean("custom_playlist_migrated",false)&&bgSongFile().exists()){
+   try{String id="legacy_"+bgSongFile().lastModified();File dest=new File(playlistDir(),id+".audio");
+    copyFile(bgSongFile(),dest);
+    JSONObject o=new JSONObject();o.put("id",id);o.put("name",t("আমার গান","My Song"));
+    o.put("file",dest.getName());o.put("size",dest.length());
+    o.put("duration",audioDurationMs(dest));out.put(o);savePlaylist(out);
+    sp().edit().putBoolean("custom_playlist_migrated",true).putInt("custom_playlist_index",0).apply();
+   }catch(Exception ignored){}}
+  return out;}
+ void savePlaylist(JSONArray a){sp().edit().putString("custom_playlist",a.toString()).apply();}
+ File playlistFile(JSONObject o){return new File(playlistDir(),o.optString("file",""));}
+ int playlistIndex(JSONArray a){if(a.length()==0)return 0;
+  return Math.max(0,Math.min(a.length()-1,sp().getInt("custom_playlist_index",0)));}
+ long audioDurationMs(File f){try{MediaPlayer mp=new MediaPlayer();mp.setDataSource(f.getAbsolutePath());
+   mp.prepare();long d=mp.getDuration();mp.release();return Math.max(0,d);}catch(Exception e){return 0;}}
+ String formatDuration(long ms){if(ms<=0)return "--:--";long sec=ms/1000;
+  return String.format(Locale.US,"%d:%02d",sec/60,sec%60);}
+ String audioDisplayName(Uri uri){String name=null;
+  try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+   if(c!=null&&c.moveToFirst())name=c.getString(0);}catch(Exception ignored){}
+  if(name==null||name.trim().isEmpty())name=t("আমার গান","My Song");
+  name=name.trim();if(name.length()>90)name=name.substring(0,90);return name;}
+ void registerPreviewButton(String key,Button b){
+  previewButtons.computeIfAbsent(key,k->new ArrayList<>()).add(b);refreshPreviewButtons();}
+ void refreshPreviewButtons(){for(Map.Entry<String,List<Button>> e:previewButtons.entrySet()){
+   boolean playing=e.getKey().equals(previewKey);
+   for(Button b:e.getValue()){b.setText(playing?t("⏹ থামান","⏹ Stop"):t("▶ শুনুন","▶ Preview"));
+    b.setContentDescription(b.getText());}}}
+ void stopPreview(){previewGen++;if(previewStopTask!=null)handler.removeCallbacks(previewStopTask);
+  previewStopTask=null;
+  try{if(previewPlayer!=null){previewPlayer.stop();previewPlayer.release();}}catch(Exception ignored){}
+  previewPlayer=null;
+  try{if(premiumPool!=null)for(int id:previewStreamIds)premiumPool.stop(id);}catch(Exception ignored){}
+  previewStreamIds.clear();
+  synchronized(activeTracks){for(AudioTrack tr:new ArrayList<>(activeTracks)){
+   try{tr.setVolume(0f);}catch(Throwable ignored){}}}
+  previewKey="";refreshPreviewButtons();}
+ int beginPreview(String key){if(key.equals(previewKey)){stopPreview();return -1;}
+  stopPreview();previewKey=key;refreshPreviewButtons();return previewGen;}
+ void finishPreview(int gen){if(gen!=previewGen)return;stopPreview();}
+ void applyPreviewVolume(){try{if(previewPlayer!=null){
+   int v=(previewKey.startsWith("style:")?effectVolume():musicVolume());
+   float f=v/100f;previewPlayer.setVolume(f,f);}}catch(Exception ignored){}}
+ void previewFile(String key,File f,int volume,int capMs){
+  if(volume<=0){toast(t("Volume ০% — আগে Volume বাড়ান","Volume is 0% — raise it first"));return;}
+  if(f==null||!f.exists()){toast(t("Audio ফাইলটি পাওয়া যায়নি","Audio file not found"));return;}
+  int gen=beginPreview(key);if(gen<0)return;
+  try{previewPlayer=new MediaPlayer();
+   previewPlayer.setAudioAttributes(new AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+   previewPlayer.setDataSource(f.getAbsolutePath());
+   float v=volume/100f;previewPlayer.setVolume(v,v);
+   previewPlayer.setOnPreparedListener(mp->{if(gen!=previewGen||!"sound".equals(screen)){finishPreview(gen);return;}
+    try{mp.start();}catch(Exception e){finishPreview(gen);}});
+   previewPlayer.setOnCompletionListener(mp->finishPreview(gen));
+   previewPlayer.setOnErrorListener((mp,what,extra)->{finishPreview(gen);
+    toast(t("Preview বাজানো যায়নি","Could not play preview"));return true;});
+   previewPlayer.prepareAsync();
+   previewStopTask=()->finishPreview(gen);handler.postDelayed(previewStopTask,capMs);
+  }catch(Exception e){finishPreview(gen);toast(t("Preview বাজানো যায়নি","Could not play preview"));}}
+ void previewSynthStyle(String style){
+  int volume=effectVolume();
+  if(volume<=0){toast(t("Effect Volume ০% — আগে Volume বাড়ান","Effect volume is 0% — raise it first"));return;}
+  int gen=beginPreview("style:"+style);if(gen<0)return;
+  String[] events="alert".equals(style)?new String[]{"start","wrong"}
+   :new String[]{"start","coin","win"};
+  new Thread(()->{try{
+   List<short[]> parts=new ArrayList<>();int total=0;
+   for(String ev:events){short[] pcm=synthEvent(ev,style,volume);parts.add(pcm);total+=pcm.length+1985;}
+   short[] all=new short[total];int pos=0;
+   for(short[] pcm:parts){System.arraycopy(pcm,0,all,pos,pcm.length);pos+=pcm.length+1985;}
+   int rate=22050,minBuf=AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,
+    AudioFormat.ENCODING_PCM_16BIT);
+   AudioTrack track=new AudioTrack.Builder()
+    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+    .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+    .setBufferSizeInBytes(Math.max(minBuf,all.length*2))
+    .setTransferMode(AudioTrack.MODE_STATIC).build();
+   if(track.getState()!=AudioTrack.STATE_INITIALIZED){track.release();handler.post(()->finishPreview(gen));return;}
+   if(gen!=previewGen||!"sound".equals(screen)||!activityResumed){track.release();return;}
+   if(track.write(all,0,all.length)<0){track.release();handler.post(()->finishPreview(gen));return;}
+   activeTracks.add(track);track.play();
+   handler.postDelayed(()->{activeTracks.remove(track);
+    try{track.release();}catch(Throwable ignored){}finishPreview(gen);},all.length*1000/rate+180);
+  }catch(Throwable e){handler.post(()->finishPreview(gen));}}).start();}
+ void previewSoundStyle(String style){
+  if("custom".equals(style)){previewFile("style:custom",customSoundFile(),effectVolume(),15000);return;}
+  if("classic".equals(style)){
+   int coin=premiumSoundId("coin.wav"),win=premiumSoundId("win.wav");
+   if(effectVolume()>0&&coin!=0&&win!=0&&premiumLoaded.contains(coin)&&premiumLoaded.contains(win)){
+    int gen=beginPreview("style:classic");if(gen<0)return;float v=effectVolume()/100f;
+    int s1=premiumPool.play(coin,v,v,2,0,1f);if(s1!=0)previewStreamIds.add(s1);
+    previewStopTask=()->{if(gen!=previewGen)return;
+     int s2=premiumPool.play(win,v,v,2,0,1f);if(s2!=0)previewStreamIds.add(s2);
+     previewStopTask=()->finishPreview(gen);handler.postDelayed(previewStopTask,1100);};
+    handler.postDelayed(previewStopTask,430);return;}}
+  previewSynthStyle(style);}
+ void previewBackground(String mode){
+  if(musicVolume()<=0){toast(t("Song Volume ০% — আগে Volume বাড়ান","Song volume is 0% — raise it first"));return;}
+  String key="bg:"+mode;
+  if(key.equals(previewKey)){stopPreview();return;}
+  stopPreview();previewKey=key;refreshPreviewButtons();int gen=previewGen;
+  new Thread(()->{boolean ok=ensureBuiltInSong(mode);File f=builtInSongFile(mode);
+   handler.post(()->{if(gen!=previewGen)return;
+    if(!ok||!f.exists()){finishPreview(gen);toast(t("Preview বাজানো যায়নি","Could not play preview"));return;}
+    previewKey="";previewFile(key,f,musicVolume(),20000);});}).start();}
+ LinearLayout soundOptionRow(LinearLayout parent,String icon,String title,String sub,
+  String pKey,Runnable preview,Runnable select){
+  LinearLayout r=row();r.setBackground(ripple(modernGrad(blend(CARD,0xFFFFFFFF,0.04f),CARD,16,1,LINE),
+   blend(ACCENT,0x00000000,0.5f)));r.setElevation(dp(2));r.setPadding(dp(9),dp(6),dp(9),dp(6));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(6));r.setLayoutParams(p);
+  r.addView(iconTile(icon,38,19,0xFF8A6508));
+  LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(8),0,dp(6),0);
+  texts.addView(tv(title,14,TEXT,true));
+  if(sub!=null&&!sub.isEmpty())texts.addView(tv(sub,11.5f,MUTED));
+  r.addView(texts);
+  if(pKey!=null&&preview!=null){Button b=btn(t("▶ শুনুন","▶ Preview"),false);
+   b.setLayoutParams(new LinearLayout.LayoutParams(dp(86),dp(44)));compactBtn(b,44,12.5f);
+   b.setOnClickListener(v->preview.run());registerPreviewButton(pKey,b);r.addView(b);}
+  else r.addView(tv("›",20,MUTED,true));
+  r.setClickable(true);r.setFocusable(true);r.setContentDescription(title);
+  r.setOnClickListener(v->select.run());parent.addView(r);refreshPreviewButtons();return r;}
+ void importPlaylistUris(List<Uri> uris){
+  if(uris.isEmpty())return;
+  if(playlistImporting){toast(t("আগের গান যোগ হচ্ছে — একটু অপেক্ষা করুন","Songs are still being added — please wait"));return;}
+  playlistImporting=true;
+  toast(t("🎵 Playlist-এ গান যোগ হচ্ছে…","🎵 Adding songs to playlist…"));
+  new Thread(()->{int added=0,skipped=0;JSONArray tracks=playlistTracks();
+   Set<String> seen=new HashSet<>();
+   for(int i=0;i<tracks.length();i++){JSONObject o=tracks.optJSONObject(i);if(o!=null)
+    seen.add(o.optString("name")+"|"+o.optLong("size")+"|"+o.optLong("duration"));}
+   for(Uri uri:uris){
+    if(tracks.length()>=50){skipped++;continue;}
+    String name=audioDisplayName(uri);File tmp=new File(playlistDir(),"import_"+System.nanoTime()+".tmp");
+    long total=0;boolean tooBig=false;
+    try(InputStream in=getContentResolver().openInputStream(uri);
+        OutputStream out=new FileOutputStream(tmp)){
+     if(in==null)throw new Exception("no stream");
+     byte[] buf=new byte[16384];int n;
+     while((n=in.read(buf))!=-1){total+=n;if(total>25L*1024*1024){tooBig=true;break;}out.write(buf,0,n);}
+    }catch(Exception e){tmp.delete();skipped++;continue;}
+    long dur=tooBig?0:audioDurationMs(tmp);
+    String sig=name+"|"+total+"|"+dur;
+    if(tooBig||total==0||dur<=0||seen.contains(sig)){tmp.delete();skipped++;continue;}
+    String id="track_"+System.currentTimeMillis()+"_"+added+"_"+(int)(Math.random()*100000);
+    File dest=new File(playlistDir(),id+".audio");
+    if(!tmp.renameTo(dest)){try{copyFile(tmp,dest);tmp.delete();}catch(Exception e){tmp.delete();skipped++;continue;}}
+    try{JSONObject o=new JSONObject();o.put("id",id);o.put("name",name);o.put("file",dest.getName());
+     o.put("size",total);o.put("duration",dur);tracks.put(o);seen.add(sig);added++;}
+    catch(Exception e){dest.delete();skipped++;}}
+   if(added>0){savePlaylist(tracks);
+    sp().edit().putBoolean("custom_playlist_migrated",true).putString("bg_music","custom").apply();}
+   final int fa=added,fs=skipped;
+   handler.post(()->{playlistImporting=false;toast(fa>0?t("🎵 Playlist-এ ","🎵 Added ")+num(fa)
+     +t("টি গান যোগ হয়েছে"," song(s) to playlist")
+     +(fs>0?t(" • বাদ "," • skipped ")+num(fs):"")
+     :t("কোনো গান যোগ হয়নি — ফাইল বড়/নষ্ট বা আগেই আছে","No songs added — too large, unreadable, or already in playlist"));
+    if("sound".equals(screen))showSound();});
+  }).start();}
  // Related game sounds, synthesised on-device (no bundled audio): each event
  // has its own recognisable shape instead of one generic "tut" beep —
  // eating/coin pops upward, correct answers chime up, wrong answers
@@ -1720,20 +1892,53 @@ public class MainActivity extends Activity{
  void writeShortLE(OutputStream o,int v)throws Exception{o.write(v&0xff);o.write((v>>8)&0xff);}
  void stopBackgroundSong(){try{if(bgPlayer!=null){bgPlayer.stop();bgPlayer.release();}}catch(Exception ignored){}bgPlayer=null;bgLoadedKey="";}
  void applyMusicVolume(){try{if(bgPlayer!=null){float v=musicVolume()/100f;bgPlayer.setVolume(v,v);}}catch(Exception ignored){}}
+ void advancePlaylist(boolean fromCompletion){
+  JSONArray tracks=playlistTracks();if(tracks.length()==0)return;
+  int cur=playlistIndex(tracks),next=cur;
+  String repeat=sp().getString("custom_playlist_repeat","all");
+  if(sp().getBoolean("custom_playlist_shuffle",false)&&tracks.length()>1){
+   do{next=(int)(Math.random()*tracks.length());}while(next==cur);}
+  else if(cur+1<tracks.length())next=cur+1;
+  else if("all".equals(repeat))next=0;
+  else {sp().edit().putInt("custom_playlist_index",0).apply();stopBackgroundSong();return;}
+  sp().edit().putInt("custom_playlist_index",next).apply();
+  stopBackgroundSong();if(isGameScreen())startBackgroundSong();}
  void startBackgroundSong(){String mode=sp().getString("bg_music","off");
   if(!unlocked||!isGameScreen()){pauseBackgroundSong();return;}
   if("off".equals(mode)||musicVolume()==0){stopBackgroundSong();return;}
-  File f="custom".equals(mode)?bgSongFile():builtInSongFile(mode);
-  if("custom".equals(mode)&&!f.exists())return;
-  if(!"custom".equals(mode)&&!ensureBuiltInSong(mode))return;
-  String key=mode+":"+f.length()+":"+f.lastModified();
-  try{if(bgPlayer!=null&&key.equals(bgLoadedKey)){applyMusicVolume();if(!bgPlayer.isPlaying())bgPlayer.start();return;}
+  File f;String key;boolean loop;
+  if("custom".equals(mode)){
+   JSONArray tracks=playlistTracks();if(tracks.length()==0)return;
+   JSONObject track=tracks.optJSONObject(playlistIndex(tracks));if(track==null)return;
+   f=playlistFile(track);if(!f.exists()){advancePlaylist(false);return;}
+   key="custom:"+track.optString("id",track.optString("file"))+":"+f.length()+":"+f.lastModified();
+   String repeat=sp().getString("custom_playlist_repeat","all");
+   loop="one".equals(repeat)||(tracks.length()==1&&"all".equals(repeat));}
+  else{
+   if(!ensureBuiltInSong(mode))return;
+   f=builtInSongFile(mode);key=mode+":"+f.length()+":"+f.lastModified();loop=true;}
+  try{if(bgPlayer!=null&&key.equals(bgLoadedKey)){applyMusicVolume();
+     try{bgPlayer.setLooping(loop);}catch(Exception ignored){}
+     if(!bgPlayer.isPlaying())bgPlayer.start();return;}
    stopBackgroundSong();bgPlayer=new MediaPlayer();
    bgPlayer.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
-   bgPlayer.setDataSource(f.getAbsolutePath());bgPlayer.setLooping(true);
-   float v=musicVolume()/100f;bgPlayer.setVolume(v,v);bgPlayer.prepare();bgPlayer.start();bgLoadedKey=key;
-  }catch(Exception e){stopBackgroundSong();toast(t("Background Song বাজানো যায়নি","Could not play background song"));}}
+   bgPlayer.setDataSource(f.getAbsolutePath());bgPlayer.setLooping(loop);
+   float v=musicVolume()/100f;bgPlayer.setVolume(v,v);
+   final MediaPlayer player=bgPlayer;final String loadedKey=key;
+   bgPlayer.setOnCompletionListener(mp->{if(bgPlayer!=player||!loadedKey.equals(bgLoadedKey))return;
+    if("custom".equals(sp().getString("bg_music","")))advancePlaylist(true);});
+   bgPlayer.setOnErrorListener((mp,what,extra)->{
+    if(bgPlayer==player&&"custom".equals(sp().getString("bg_music",""))){
+     JSONArray tracks=playlistTracks();bgFailCount++;
+     if(bgFailCount<Math.max(1,tracks.length())){advancePlaylist(false);return true;}}
+    stopBackgroundSong();return true;});
+   bgPlayer.prepare();bgPlayer.start();bgLoadedKey=key;bgFailCount=0;
+  }catch(Exception e){
+   if("custom".equals(mode)){JSONArray tracks=playlistTracks();bgFailCount++;
+    stopBackgroundSong();
+    if(bgFailCount<Math.max(1,tracks.length())){advancePlaylist(false);return;}}
+   stopBackgroundSong();toast(t("Background Song বাজানো যায়নি","Could not play background song"));}}
  void pauseBackgroundSong(){try{if(bgPlayer!=null&&bgPlayer.isPlaying())bgPlayer.pause();}catch(Exception ignored){}}
  // Leaving a game (or the app) cuts any effect still playing, so no game
  // sound spills onto Home/Settings/etc.
@@ -2336,7 +2541,7 @@ public class MainActivity extends Activity{
     {t("🎁 Reward — Spin, Login, Weekly","🎁 Rewards — Spin, Login, Weekly"),
      t("প্রতিদিন 🎡 Spin Wheel, ৭ দিনের Login Reward, Weekly Challenge, 🏆 Leaderboard, Level Up উদ্‌যাপন ও 🎖️ VIP Medal","Daily 🎡 Spin Wheel, 7-day login reward, Weekly Challenge, 🏆 Leaderboard, Level Up celebration and 🎖️ VIP Medal"),yes},
     {t("📸 Score Share ও 🎵 নিজের Music","📸 Score share & 🎵 your music"),
-     t("Score-এর ছবি বানিয়ে Share; নিজের গান Background Music হিসেবে (শুধু গেমে)","Share your score as an image; your own song as background music (in-game only)"),yes},
+     t("Score-এর ছবি বানিয়ে Share; Sound পেজে ▶ শুনুন Preview; একসঙ্গে অনেক গান যোগ করে নিজের Playlist (Shuffle/Repeatসহ) Background Music হিসেবে শুধু গেমে","Share your score as an image; ▶ Preview on the Sound page; add many songs at once into your own playlist (with shuffle/repeat) as in-game background music"),yes},
     {t("🏆 Badge / Achievement","🏆 Badges / achievements"),
      t("৫৩টি Badge, ৮টি Category — লক্ষ্য কঠিন, খেলে আনলক","53 badges in 8 categories — hard goals, unlock by playing"),
      t("👑 সব Badge +\nGold Member Badge ও Lifetime Badge","👑 All badges +\nGold Member badge & Lifetime badge")}},
@@ -2943,7 +3148,7 @@ public class MainActivity extends Activity{
   handler.removeCallbacks(quizTick);handler.removeCallbacks(racingTick);
   stopTiltSensor();tttMoveGen++;tttBusy=false;
   handler.removeCallbacks(quizBankTick);
-  pauseBackgroundSong();stopGameSounds();}
+  pauseBackgroundSong();stopPreview();stopGameSounds();}
  protected void onResume(){super.onResume();activityResumed=true;
   // Welcome splash is showing: just resume its progress line. All
   // normal resume work (auto-lock, dialogs, update check) runs via
@@ -3032,7 +3237,7 @@ public class MainActivity extends Activity{
  protected void onDestroy(){stopBackgroundSong();
   try{if(splashAnimator!=null)splashAnimator.cancel();}catch(Exception ignored){}
   try{if(splashPulse!=null)splashPulse.cancel();}catch(Exception ignored){}
-  try{if(effectPlayer!=null)effectPlayer.release();}catch(Exception ignored){}
+  try{if(effectPlayer!=null)effectPlayer.release();}catch(Exception ignored){}stopPreview();
   super.onDestroy();}
  public void onBackPressed(){
   // Lock/intro can never be bypassed with Back (stale backTo included).
@@ -3255,7 +3460,7 @@ public class MainActivity extends Activity{
    if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
    if(racingBoard!=null)racingBoard.invalidate();
   }catch(Exception ex){clearSavedGame(g);openGameFresh(g);}}
- void stopTimers(){stopTiltSensor();stopEngineSound();handler.removeCallbacks(snakeTick);handler.removeCallbacks(quizTick);handler.removeCallbacks(racingTick);sRunning=false;rRunning=false;clearRaceControls();}
+ void stopTimers(){stopPreview();stopTiltSensor();stopEngineSound();handler.removeCallbacks(snakeTick);handler.removeCallbacks(quizTick);handler.removeCallbacks(racingTick);sRunning=false;rRunning=false;clearRaceControls();}
  // ---------- scaffold ----------
  Bitmap cachedProfile=null;long cachedProfileMtime=-1;
  Bitmap profileBitmap(){try{File f=new File(getFilesDir(),"profile.jpg");
@@ -9113,19 +9318,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void showSound(String from){
   if(from!=null)soundReturnScreen=from;
   else if(!"sound".equals(screen))soundReturnScreen=screen;
-  stopTimers();screen="sound";backTo=()->returnToScreen(soundReturnScreen);
+  stopTimers();previewButtons.clear();screen="sound";backTo=()->returnToScreen(soundReturnScreen);
+  premiumSoundId("coin.wav");premiumSoundId("win.wav");
   palette();LinearLayout l=col();
   pageTitle(l,t("🔊 Sound ও Vibration","🔊 Sound & Vibration"),
    ()->returnToScreen(soundReturnScreen));
   LinearLayout c=card();
-  switchRow(c,"🔊 Sound",t("শুধু গেমের ভেতরে ঘটনা অনুযায়ী শব্দ — গাড়ি Cross করলে Whoosh, Engine-এর শব্দ, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুর/ফড়িংয়ের ডাক, খাওয়া/ঘোরা, Tic Tac Toe X/O, জয়/হার/ড্র। App-এর অন্য কোথাও Click-এ কোনো শব্দ হবে না","Related event sounds only inside games — overtaking whoosh, engine, coin, crash, snake hiss, frog/mouse/grasshopper calls, eat/turn, Tic Tac Toe X/O, win/lose/draw. Taps elsewhere stay silent"),sp().getBoolean("sound",true),
+  switchRow(c,"🔊 Sound",t("শুধু গেমের ভেতরে ঘটনা অনুযায়ী শব্দ — গাড়ি Cross করলে Whoosh, Engine-এর শব্দ, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুর/ফড়িংয়ের ডাক, খাওয়া/ঘোরা, Tic Tac Toe X/O, জয়/হার/ড্র। App-এর অন্য কোথাও Click-এ কোনো শব্দ হবে না; শুধু এই পেজের ▶ শুনুন বোতামে পরীক্ষামূলক Preview বাজবে","Related event sounds only inside games — overtaking whoosh, engine, coin, crash, snake hiss, frog/mouse/grasshopper calls, eat/turn, Tic Tac Toe X/O, win/lose/draw. Taps elsewhere stay silent; only the ▶ Preview buttons on this page play a test sound"),sp().getBoolean("sound",true),
    v->sp().edit().putBoolean("sound",v).apply());
   switchRow(c,"📳 Vibration",t("গেমে হালকা কাঁপন","Light vibration in games"),sp().getBoolean("vibration",true),
    v->{sp().edit().putBoolean("vibration",v).apply();if(v)vibrate(60);});
   volumeRow(c,t("🔊 Effect Volume","🔊 Effect volume"),effectVolume(),
-   v->{sp().edit().putInt("effect_volume",v).apply();});
+   v->{sp().edit().putInt("effect_volume",v).apply();applyPreviewVolume();});
   volumeRow(c,t("🎵 Song Volume","🎵 Song volume"),musicVolume(),
-   v->{sp().edit().putInt("music_volume",v).apply();applyMusicVolume();
+   v->{sp().edit().putInt("music_volume",v).apply();applyMusicVolume();applyPreviewVolume();
     if(v>0)startBackgroundSong();else pauseBackgroundSong();});
   l.addView(c);
   section(l,t("🎼 Game Sound বাছুন","🎼 Choose Game Sound"));
@@ -9139,7 +9345,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      :t("এখনো বাছা হয়নি — নিচে বাছুন","Not chosen yet — pick below")}};
   String curStyle=sp().getString("sound_style","classic");
   for(String[] st:styles){final String key=st[0];
-   menuRow(l,"🎼",st[1],(key.equals(curStyle)?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")+st[2],
+   boolean canPreview=!"custom".equals(key)||customSoundFile().exists();
+   soundOptionRow(l,"🎼",st[1],(key.equals(curStyle)?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")+st[2],
+    canPreview?"style:"+key:null,canPreview?()->previewSoundStyle(key):null,
     ()->{if("custom".equals(key)&&!customSoundFile().exists()){pickAudio(105);return;}
      sp().edit().putString("sound_style",key).apply();showSound();});}
   LinearLayout customCard=card();
@@ -9152,6 +9360,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Button pickCustom=btn(t("📁 Audio বাছুন","📁 Choose Audio"),true);pickCustom.setLayoutParams(weight());
   pickCustom.setOnClickListener(v->pickAudio(105));cr.addView(pickCustom);
   if(customSoundFile().exists()){View g2=new View(this);g2.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));cr.addView(g2);
+   Button prevCustom=btn(t("▶ শুনুন","▶ Preview"),false);prevCustom.setLayoutParams(weight());
+   prevCustom.setOnClickListener(v->previewSoundStyle("custom"));
+   registerPreviewButton("style:custom",prevCustom);cr.addView(prevCustom);
+   View g3=new View(this);g3.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));cr.addView(g3);
    Button delCustom=btn(t("🗑 মুছুন","🗑 Remove"),false);delCustom.setLayoutParams(weight());
    delCustom.setOnClickListener(v->{customSoundFile().delete();
     if("custom".equals(sp().getString("sound_style","")))sp().edit().putString("sound_style","classic").apply();
@@ -9159,38 +9371,137 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   customCard.addView(cr);l.addView(customCard);
   section(l,t("🎶 Background Song (শুধু গেমে বাজবে)","🎶 Background Song (plays only in games)"));
   String curBg=sp().getString("bg_music","off");
+  JSONArray tracks=playlistTracks();int curTrack=playlistIndex(tracks);
   String[][] bgModes={{"off",t("বন্ধ (Off)","Off"),t("গেমেও কোনো গান নয়","No music in games either")},
    {"calm",t("🌿 Calm (Built-in)","🌿 Calm (built-in)"),t("শান্ত সুর, App-এর ভেতরেই তৈরি","Calm loop, made inside the app")},
    {"arcade",t("🕹 Arcade (Built-in)","🕹 Arcade (built-in)"),t("মজার Arcade সুর","Fun arcade loop")},
    {"focus",t("🎯 Focus (Built-in)","🎯 Focus (built-in)"),t("গভীর, মনোযোগের সুর","Deep focus loop")},
-   {"custom",t("🎵 আমার গান (Gallery/File)","🎵 My Song (Gallery/File)"),
-    bgSongFile().exists()?t("আপনার বাছা গান Loop হয়ে বাজবে","Your chosen song loops")
-     :t("এখনো বাছা হয়নি — নিচে বাছুন","Not chosen yet — pick below")}};
+   {"custom",t("🎵 আমার Playlist","🎵 My Playlist"),
+    tracks.length()>0?t("Playlist-এ ","")+num(tracks.length())+t("টি গান — গেমে একটার পর একটা বাজবে"," song(s) — they play one after another in games")
+     :t("এখনো গান নেই — নিচে একসঙ্গে অনেক গান যোগ করুন","No songs yet — add many songs at once below")}};
   for(String[] bm:bgModes){final String key=bm[0];
-   menuRow(l,"🎶",bm[1],(key.equals(curBg)?t("✅ বাছাই করা আছে • গেমে বাজবে • ","✅ Selected • plays in games • "):"")+bm[2],
-    ()->{if("custom".equals(key)&&!bgSongFile().exists()){pickAudio(106);return;}
-     sp().edit().putString("bg_music",key).apply();
-     if("off".equals(key))stopBackgroundSong();else startBackgroundSong();
+   boolean canPreview=!"off".equals(key)&&(!"custom".equals(key)||tracks.length()>0);
+   Runnable preview=null;
+   if(canPreview&&"custom".equals(key)){JSONObject ct=tracks.optJSONObject(curTrack);
+    if(ct!=null){String tid=ct.optString("id",ct.optString("file"));File tf=playlistFile(ct);
+     preview=()->previewFile("track:"+tid,tf,musicVolume(),20000);}}
+   else if(canPreview)preview=()->previewBackground(key);
+   soundOptionRow(l,"🎶",bm[1],(key.equals(curBg)?t("✅ বাছাই করা আছে • গেমে বাজবে • ","✅ Selected • plays in games • "):"")+bm[2],
+    preview==null?null:("custom".equals(key)?"track:"+tracks.optJSONObject(curTrack).optString("id",tracks.optJSONObject(curTrack).optString("file")):"bg:"+key),
+    preview,
+    ()->{if("custom".equals(key)&&playlistTracks().length()==0){pickAudioMultiple();return;}
+     sp().edit().putString("bg_music",key).apply();stopBackgroundSong();
+     if(!"off".equals(key))startBackgroundSong();
      showSound();});}
   LinearLayout bgCard=card();
-  bgCard.addView(tv(t("🎵 নিজের গান বাছুন","🎵 Choose Your Own Song"),15,TEXT,true));
-  bgCard.addView(tv(bgSongFile().exists()
-   ?t("গান বাছা আছে ✅ — Background Song-এ \"আমার গান\" বাছলে শুধু গেমের ভেতরে Loop বাজবে।","Song chosen ✅ — pick \"My Song\" above and it loops only inside games.")
-   :t("Gallery/File থেকে পছন্দের গান বাছুন (সর্বোচ্চ ২৫ MB)। শুধু গেমের ভেতরে Loop হয়ে বাজবে।","Pick a song from Gallery/File (max 25 MB). It loops only inside games."),12.5f,MUTED));
+  bgCard.addView(tv(t("🎵 আমার Playlist","🎵 My Playlist"),15,TEXT,true));
+  long totalDur=0;for(int i=0;i<tracks.length();i++)totalDur+=tracks.optJSONObject(i).optLong("duration");
+  bgCard.addView(tv(tracks.length()>0
+   ?num(tracks.length())+t("টি গান • মোট "," song(s) • total ")+formatDuration(totalDur)
+    +t(" — গেমে একটার পর একটা বাজবে। গানের নামে চাপ দিলে সেটা থেকে শুরু হবে, ▶ শুনুন-এ এই পেজেই Preview শোনা যাবে।",
+      " — they play one after another in games. Tap a song to start from it; ▶ Preview plays it right here.")
+   :t("একসঙ্গে অনেক গান বেছে Playlist বানান (সর্বোচ্চ ৫০টি, প্রতিটি সর্বোচ্চ ২৫ MB)। গেমে একটার পর একটা বাজবে।",
+      "Pick many songs at once to build your playlist (max 50 songs, 25 MB each). They play one after another in games."),12.5f,MUTED));
   addGap(bgCard,8);
   LinearLayout br=row();
-  Button pickBg=btn(t("📁 গান বাছুন","📁 Choose Song"),true);pickBg.setLayoutParams(weight());
-  pickBg.setOnClickListener(v->pickAudio(106));br.addView(pickBg);
-  if(bgSongFile().exists()){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));br.addView(g);
-   Button delBg=btn(t("🗑 মুছুন","🗑 Remove"),false);delBg.setLayoutParams(weight());
-   delBg.setOnClickListener(v->{stopBackgroundSong();bgSongFile().delete();
-    if("custom".equals(sp().getString("bg_music","")))sp().edit().putString("bg_music","off").apply();
-    toast(t("গান মুছে ফেলা হয়েছে","Song removed"));showSound();});br.addView(delBg);}
-  bgCard.addView(br);l.addView(bgCard);
+  Button pickBg=btn(t("📁 গান যোগ করুন (একসঙ্গে অনেক)","📁 Add Songs (many at once)"),true);
+  pickBg.setLayoutParams(weight());pickBg.setOnClickListener(v->pickAudioMultiple());br.addView(pickBg);
+  bgCard.addView(br);addGap(bgCard,7);
+  LinearLayout optRow=row();
+  boolean shuffle=sp().getBoolean("custom_playlist_shuffle",false);
+  String repeat=sp().getString("custom_playlist_repeat","all");
+  Button shBtn=btn((shuffle?"✅ ":"")+t("🔀 Shuffle","🔀 Shuffle"),shuffle);shBtn.setLayoutParams(weight());
+  compactBtn(shBtn,44,12.5f);
+  shBtn.setOnClickListener(v->{sp().edit().putBoolean("custom_playlist_shuffle",!shuffle).apply();showSound();});
+  optRow.addView(shBtn);addHGap(optRow,7);
+  Button repBtn=btn(t("🔁 Repeat: ","🔁 Repeat: ")+("one".equals(repeat)?t("এক গান","One")
+   :"off".equals(repeat)?t("বন্ধ","Off"):t("সব গান","All")),!"off".equals(repeat));
+  repBtn.setLayoutParams(weight());compactBtn(repBtn,44,12.5f);
+  repBtn.setOnClickListener(v->{String next="all".equals(repeat)?"one":"one".equals(repeat)?"off":"all";
+   sp().edit().putString("custom_playlist_repeat",next).apply();stopBackgroundSong();showSound();});
+  optRow.addView(repBtn);bgCard.addView(optRow);
+  for(int i=0;i<tracks.length();i++){final int idx=i;JSONObject tr=tracks.optJSONObject(i);
+   if(tr==null)continue;String tid=tr.optString("id",tr.optString("file"));File tf=playlistFile(tr);
+   addGap(bgCard,7);
+   LinearLayout trRow=row();trRow.setPadding(dp(8),dp(6),dp(8),dp(6));
+   trRow.setBackground(bg(idx==curTrack?blend(CARD2,ACCENT,0.22f):CARD2,14,idx==curTrack?2:1,
+    idx==curTrack?ACCENT:LINE));
+   LinearLayout tt=col();tt.setLayoutParams(weight());
+   tt.addView(tv((idx==curTrack?"▶ ":"")+num(idx+1)+". "+tr.optString("name",t("আমার গান","My Song")),13.5f,TEXT,true));
+   tt.addView(tv(formatDuration(tr.optLong("duration"))+" • "
+    +String.format(Locale.US,"%.1f MB",tr.optLong("size")/1048576.0)
+    +(idx==curTrack?t(" • এখনকার গান"," • current song"):""),11.5f,MUTED));
+   trRow.addView(tt);
+   Button pv=btn(t("▶ শুনুন","▶ Preview"),false);
+   pv.setLayoutParams(new LinearLayout.LayoutParams(dp(82),dp(42)));compactBtn(pv,42,12);
+   pv.setOnClickListener(v->previewFile("track:"+tid,tf,musicVolume(),20000));
+   registerPreviewButton("track:"+tid,pv);trRow.addView(pv);addHGap(trRow,5);
+   Button up=btn("↑",false);up.setLayoutParams(new LinearLayout.LayoutParams(dp(38),dp(42)));
+   compactBtn(up,42,15);up.setContentDescription(t("উপরে নিন","Move up"));
+   up.setEnabled(idx>0);up.setAlpha(idx>0?1f:0.35f);
+   up.setOnClickListener(v->{JSONArray a=playlistTracks();if(idx<=0||idx>=a.length())return;
+    try{JSONObject cur=a.optJSONObject(playlistIndex(a));JSONObject tmp=a.getJSONObject(idx-1);
+     a.put(idx-1,a.getJSONObject(idx));a.put(idx,tmp);savePlaylist(a);
+     for(int j=0;j<a.length();j++)if(a.optJSONObject(j)!=null&&cur!=null
+      &&a.optJSONObject(j).optString("id").equals(cur.optString("id")))
+      sp().edit().putInt("custom_playlist_index",j).apply();
+    }catch(Exception ignored){}showSound();});
+   trRow.addView(up);addHGap(trRow,5);
+   Button down=btn("↓",false);down.setLayoutParams(new LinearLayout.LayoutParams(dp(38),dp(42)));
+   compactBtn(down,42,15);down.setContentDescription(t("নিচে নিন","Move down"));
+   down.setEnabled(idx<tracks.length()-1);down.setAlpha(idx<tracks.length()-1?1f:0.35f);
+   down.setOnClickListener(v->{JSONArray a=playlistTracks();if(idx<0||idx>=a.length()-1)return;
+    try{JSONObject cur=a.optJSONObject(playlistIndex(a));JSONObject tmp=a.getJSONObject(idx+1);
+     a.put(idx+1,a.getJSONObject(idx));a.put(idx,tmp);savePlaylist(a);
+     for(int j=0;j<a.length();j++)if(a.optJSONObject(j)!=null&&cur!=null
+      &&a.optJSONObject(j).optString("id").equals(cur.optString("id")))
+      sp().edit().putInt("custom_playlist_index",j).apply();
+    }catch(Exception ignored){}showSound();});
+   trRow.addView(down);addHGap(trRow,5);
+   Button del=btn("🗑",false);del.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(42)));
+   compactBtn(del,42,14);del.setContentDescription(t("গান মুছুন","Remove song"));
+   del.setOnClickListener(v->confirm(t("🗑 গান মুছবেন?","🗑 Remove this song?"),
+    tr.optString("name",t("আমার গান","My Song")),()->{
+     if(("track:"+tid).equals(previewKey))stopPreview();
+     JSONArray a=playlistTracks();JSONArray na=new JSONArray();int newIdx=0;
+     String curId=null;JSONObject cur=a.optJSONObject(playlistIndex(a));
+     if(cur!=null)curId=cur.optString("id");
+     for(int j=0;j<a.length();j++){JSONObject o=a.optJSONObject(j);if(o==null)continue;
+      if(o.optString("id").equals(tid)){playlistFile(o).delete();continue;}
+      if(o.optString("id").equals(curId))newIdx=na.length();na.put(o);}
+     savePlaylist(na);stopBackgroundSong();
+     sp().edit().putInt("custom_playlist_index",Math.min(newIdx,Math.max(0,na.length()-1))).apply();
+     if(na.length()==0&&"custom".equals(sp().getString("bg_music","")))
+      sp().edit().putString("bg_music","off").apply();
+     toast(t("গান মুছে ফেলা হয়েছে","Song removed"));showSound();}));
+   trRow.addView(del);
+   trRow.setClickable(true);trRow.setFocusable(true);
+   trRow.setContentDescription(tr.optString("name",""));
+   trRow.setOnClickListener(v->{sp().edit().putInt("custom_playlist_index",idx)
+     .putString("bg_music","custom").apply();stopBackgroundSong();showSound();
+    toast(t("🎵 এই গান থেকে Playlist শুরু হবে","🎵 Playlist will start from this song"));});
+   bgCard.addView(trRow);}
+  if(tracks.length()>0){addGap(bgCard,8);
+   Button clear=btn(t("🗑 পুরো Playlist মুছুন","🗑 Clear Whole Playlist"),false);
+   clear.setOnClickListener(v->confirm(t("🗑 পুরো Playlist মুছবেন?","🗑 Clear whole playlist?"),
+    num(playlistTracks().length())+t("টি গান মুছে যাবে।"," song(s) will be removed."),()->{
+     stopPreview();stopBackgroundSong();JSONArray a=playlistTracks();
+     for(int j=0;j<a.length();j++){JSONObject o=a.optJSONObject(j);if(o!=null)playlistFile(o).delete();}
+     savePlaylist(new JSONArray());
+     sp().edit().putInt("custom_playlist_index",0).apply();
+     if("custom".equals(sp().getString("bg_music","")))sp().edit().putString("bg_music","off").apply();
+     toast(t("Playlist মুছে ফেলা হয়েছে","Playlist cleared"));showSound();}));
+   bgCard.addView(clear);}
+  l.addView(bgCard);refreshPreviewButtons();
   scaffold(l,"settings");}
  void pickAudio(int req){externalLaunch=true;
   try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
    i.setType("audio/*");startActivityForResult(i,req);}
+  catch(Exception e){externalLaunch=false;toast(t("Audio বাছা খোলা যায়নি","Could not open audio picker"));}}
+ void pickAudioMultiple(){externalLaunch=true;
+  try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
+   i.setType("audio/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+   startActivityForResult(i,107);}
   catch(Exception e){externalLaunch=false;toast(t("Audio বাছা খোলা যায়নি","Could not open audio picker"));}}
  void showNotifications(){stopTimers();screen="notifications";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🔔 Notification","🔔 Notifications"),()->showSettings());
@@ -9355,7 +9666,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   clean.remove("intro_done");clean.remove("lock_setup_done");
   // Custom audio files are not inside the backup: don't point at missing files.
   if("custom".equals(clean.get("sound_style"))&&!customSoundFile().exists())clean.put("sound_style","classic");
-  if("custom".equals(clean.get("bg_music"))&&!bgSongFile().exists())clean.put("bg_music","off");
+  if("custom".equals(clean.get("bg_music"))&&playlistTracks().length()==0)clean.put("bg_music","off");
   // Decode photo fully first; write to temp, swap only after prefs commit.
   File photoTmp=null;String b64=root.optString("profile_photo_base64","");
   if(!b64.isEmpty()){
@@ -9658,9 +9969,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(res!=RESULT_OK||data==null){if(req==101){pendingPhoto=false;
    new File(getFilesDir(),"profile_pending.jpg").delete();}return;}
   try{
-   if((req==105||req==106)&&data.getData()!=null){ // custom sound / background song
-    boolean isSong=req==106;long limit=isSong?25L*1024*1024:10L*1024*1024;
-    File dest=isSong?bgSongFile():customSoundFile();
+   if(req==106||req==107){ // custom-music playlist (many songs at once)
+    List<Uri> uris=new ArrayList<>();
+    if(data.getClipData()!=null)for(int i=0;i<data.getClipData().getItemCount();i++){
+     Uri u=data.getClipData().getItemAt(i).getUri();if(u!=null)uris.add(u);}
+    if(uris.isEmpty()&&data.getData()!=null)uris.add(data.getData());
+    importPlaylistUris(uris);
+   }else if(req==105&&data.getData()!=null){ // custom sound
+    boolean isSong=false;long limit=10L*1024*1024;
+    File dest=customSoundFile();
     File tmp=new File(getFilesDir(),dest.getName()+".tmp");long total=0;boolean tooBig=false;
     try(InputStream in=getContentResolver().openInputStream(data.getData());
         OutputStream out=new FileOutputStream(tmp)){
