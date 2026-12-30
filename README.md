@@ -1,6 +1,6 @@
 # My Gaming App
 
-৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Fruit Catch, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
+৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
 - **Version:** 2.7 (versionCode 18)
 - **Package:** `com.mashrafe.mygamingapp`
@@ -16,7 +16,7 @@
 - **❌⭕ Tic Tac Toe:** Computer-এর বিপক্ষে Easy/Normal/Hard/Extreme
   বা এক ফোনে ২ জন; প্রথম চাল Default পালা করে (এই Round Computer,
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
-- **🍎 Fruit Catch:** ঝুড়ি সরিয়ে পড়ন্ত ফল ধরা, ⭐ বোনাস, 💣 এড়ানো,
+- **🏎️ Car Racing:** Road-এ গাড়ি চালিয়ে Traffic এড়ানো, 🪙 Coin নেওয়া,
   Combo বোনাস, ৪৫ সেকেন্ড, ৩ জীবন, সাধারণ/দ্রুত/Turbo⭐ Speed
   (খেলার মাঝে Speed বদলালেও খেলা থাকে)
 
@@ -52,7 +52,7 @@ Code = সব Feature); v1.3-এর আগে চালু করা Membership 
 | মেয়াদ | যা যা খুলবে (আগের মেয়াদের সবসহ) |
 |---|---|
 | ১ মাস | Extra Quiz Category/প্রশ্ন, Puzzle-এ Unlimited Hint, Gold Badge |
-| ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, Fruit Catch Turbo |
+| ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, Car Racing Extreme |
 | ৬ মাস | + Quiz Hard Mode (দ্বিগুণ Points), Neon Teal Accent |
 | ১ বছর | + Royal Purple Theme, Royal Gold Accent |
 | Lifetime | + Ocean Theme, Hot Pink Accent, Lifetime Badge — সব আজীবন | ধাপ ১: Profile-এর Username (যেমন user123)
@@ -117,14 +117,14 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 ২. একই ধরনের লেখা-চাপা পড়া সমস্যা Home Points, Gold Card, Member
    Card ও Accent বাছাই থেকেও সরানো হয়েছে
 ৩. Achievements-এ প্রতিটি গেমের আলাদা Section (Snake/Puzzle/Quiz/
-   Fruit Catch/সাধারণ/Gold), Section অনুযায়ী আনলক সংখ্যাসহ
+   Car Racing/সাধারণ/Gold), Section অনুযায়ী আনলক সংখ্যাসহ
 ৪. সব Screen-এ ফাঁকা জায়গা Audit — Welcome/Developer-এর বড় ছবি
    Compact করা হয়েছে
 
 ## v1.7 Changelog (বাংলা)
 
 ১. সব Game Screen এক Screen-এই — Scroll ছাড়াই সব Control দেখা যাবে
-২. Snake/Puzzle/Fruit Catch Board Screen অনুযায়ী নিজে ছোট-বড় হয়
+২. Snake/Puzzle/Car Racing Board Screen অনুযায়ী নিজে ছোট-বড় হয়
 ৩. Quiz Category ছোট Chip Grid-এ, বড় বড় Option বাদ
 ৪. Games List-ও Compact, এক Screen-এ ৪টি গেম
 ৫. শুধু "tut" Beep নয় — খাওয়া/ধরা/সঠিক/ভুল/বোমা/জয়, প্রতিটি
@@ -155,7 +155,7 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 ৮. Gold ছোট মেয়াদের Code দিয়ে Downgrade আটকানো (Code খরচ হয় না),
    Email-এর Tier Duplicate ঠিক, ধাপ ২ শুধু Email পাঠানো নিশ্চিত হলেই
 ৯. Backup Validation + Atomic Auto Backup; Snake U-turn/Scroll ঠিক,
-   Puzzle-এ আসল Hint ও Pause, Fruit Speed বদলালে খেলা থাকে,
+   Puzzle-এ আসল Hint ও Pause, Car Racing Mode বদলালে খেলা থাকে,
    Toast Flood বন্ধ, Stats Graph-এর Label স্পষ্ট
 
 ## Build
