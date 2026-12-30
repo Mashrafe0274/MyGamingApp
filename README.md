@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 3.5 (versionCode 26)
+- **Version:** 5.7 (versionCode 48)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -17,7 +17,7 @@
   বা এক ফোনে ২ জন; প্রথম চাল Default পালা করে (এই Round Computer,
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
 - **🏎️ Car Racing:** Realistic গাড়ি/Truck/Motorcycle, Traffic এড়ানো,
-  🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই Points), Easy/Normal/Hard/Extreme⭐ Mode,
+  🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই +৫ Points, Overtake-এ +২ Points), Easy/Normal/Hard/Extreme⭐ Mode,
   Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)।
   v3.1 Physics: Steering Inertia ও Braking feel, Traffic staggered
   wave-এ আসে (traffic braking-সহ)। v3.3: ৫ Lane-এর Road, আরো ছোট
@@ -58,7 +58,7 @@ Code = সব Feature); v1.3-এর আগে চালু করা Membership 
 
 | মেয়াদ | যা যা খুলবে (আগের মেয়াদের সবসহ) |
 |---|---|
-| ১ মাস | Extra Quiz Category/প্রশ্ন, Puzzle-এ Unlimited Hint, সব গেমে Premium Revive (Game Over হলে ওইখান থেকে আবার শুরু; Normal/Free-তে নেই), Gold Badge |
+| ১ মাস | Extra Quiz Category/প্রশ্ন, Puzzle-এ Unlimited Hint, সব গেমে Unlimited Life (Game Over হলে ওইখান থেকে বারবার আবার শুরু; Normal/Free-তে প্রতি খেলায় ১টি Life), Gold Badge |
 | ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, Car Racing Extreme |
 | ৬ মাস | + Quiz Hard Mode (দ্বিগুণ Points), Neon Teal Accent |
 | ১ বছর | + Royal Purple Theme, Royal Gold Accent |

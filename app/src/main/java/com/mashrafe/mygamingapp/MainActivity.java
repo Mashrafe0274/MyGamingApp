@@ -58,7 +58,7 @@ public class MainActivity extends Activity{
  // on-device synth AudioTracks were not reliably audible on phone.
  long sNextHissAtMs=0,sNextPreyCallAtMs=0;Random sSoundRandom=new Random();
  long sNextTickAtMs=0,sLastEatAtMs=0,sCrashAtMs=0;int sLastGrowSeg=0;String sOverReason="";Point sCrashCell=null;
- long sReviveGraceUntilMs=0;int sRevives=0; // Premium Revive (Gold only)
+ long sLifeGraceUntilMs=0;int sLivesUsed=0; // Life: Normal 1/run, Premium unlimited
  final Paint snakePaint=new Paint(Paint.ANTI_ALIAS_FLAG);final Path snakePath=new Path();
  int sDir=1,sNextDir=1,sScore=0,sSpeed=1;Deque<Integer> sDirQueue=new ArrayDeque<>();Button snakeStartBtn;boolean sRunning=false,sPaused=false,sOver=false,sRecorded=false;int sPartialBase=0,qPartialBase=0,rPartialBase=0,pPartialBase=0;
  TextView snakeScoreTv;Button snakePauseBtn;View snakeBoard,snakePad;
@@ -77,13 +77,13 @@ public class MainActivity extends Activity{
  int pSize=3,pMoves=0,pSecs=0,pHintIdx=-1,pHintDest=-1;
  java.util.List<Long> pSolStates=new ArrayList<>();java.util.List<Integer> pSolTiles=new ArrayList<>();boolean pPaused=false,pAnimating=false,pAwaitStart=true;
  Button[] pBtns=new Button[0];int[] pTiles=new int[9];boolean pWon=false,pRecorded=false,pStarted=false;TextView puzzleInfoTv;GridLayout puzzleGrid;
- java.util.List<Long> pUndoStack=new ArrayList<>();Button puzzleReviveBtn; // Premium Revive = undo last move (Puzzle has no game over)
+ java.util.List<Long> pUndoStack=new ArrayList<>();Button puzzleLifeBtn;int pLivesUsed=0; // Life = undo last move (Puzzle has no game over)
  Runnable puzzleTick=new Runnable(){public void run(){if(pWon||pPaused||!"puzzle".equals(screen))return;pSecs++;updatePuzzleInfo();handler.postDelayed(this,1000);}};
  int pLevel=1;int pGen=0;
  // tic tac toe (replaced Quiz in v2.4; Quiz bank preserved in repo)
  int[] ttt=new int[9];int tttTurn=1,tttMode=0,tttDiff=1,tttWinner=0,tttWinLine=-1,tttHint=-1;
  boolean tttOver=false,tttRecorded=false,tttBusy=false,tttAwaitStart=true;long tttHintUntil=0;
- java.util.List<Integer> tttMoveHistory=new ArrayList<>();int tttPartialBase=0,tttDeathPoints=0,tttRevives=0; // Premium Revive
+ java.util.List<Integer> tttMoveHistory=new ArrayList<>();int tttPartialBase=0,tttDeathPoints=0,tttLivesUsed=0; // Life
  // Who holds X (X always moves first): 1 = You/Player 1, 2 = Computer/Player 2.
  int tttXSide=1,tttMoveGen=0;Random tttRandom=new Random();
  long[] tttAnim=new long[9];TextView tttInfoTv;View tttBoard;Button tttHintBtn;
@@ -229,7 +229,7 @@ public class MainActivity extends Activity{
  float rDistance=0,carX=0.5f,carTargetX=0.5f,roadOffset=0,rRamp=0;
  float carVelX=0,rSpeedFrac=0; // physics: lateral velocity + longitudinal speed fraction (inertia/braking)
  boolean rRunning=false,rPaused=false,rOver=false,rRecorded=false;
- long rReviveGraceUntilMs=0;int rRevives=0; // Premium Revive (Gold only)
+ long rLifeGraceUntilMs=0;int rLivesUsed=0;float rOvertakePan=0f; // Life + passing-car stereo side
  int rControlMode=0; // 0 arrows, 1 steering wheel, 2 tilt sensor
  float wheelAngle=0,tiltSteer=0,tiltBase=0,tiltFiltered=0;boolean wheelTouching=false,rCamHigh=false,tiltCalibrated=false;
  final List<TrafficCar> raceSorted=new ArrayList<>();
@@ -530,12 +530,18 @@ public class MainActivity extends Activity{
    int id=premiumSoundId(file);
    if(id==0||!premiumLoaded.contains(id))return false;
    float v=effectVolume()/100f;
+   float left=v,right=v;
+   if(event.equals("overtake")){
+    // Passing car: clearly quieter than before (about -9 dB), with
+    // the sound placed toward the side the car actually passes on.
+    v*=0.36f;left=v;right=v;
+    if(rOvertakePan<0)right*=0.55f;else if(rOvertakePan>0)left*=0.55f;}
    // Animal calls must be clearly heard over background music while
    // still respecting a low user volume setting proportionally.
    if(event.equals("snakeHiss")||event.equals("frogCroak")
     ||event.equals("mouseSqueak")||event.equals("insectChirp"))
-    v=Math.min(1f,v*1.3f);
-   return premiumPool.play(id,v,v,2,0,1f)!=0;
+    v=Math.min(1f,v*1.3f);left=v;right=v;
+   return premiumPool.play(id,left,right,2,0,1f)!=0;
   }catch(Throwable e){return false;}}
  void preloadSnakeSounds(){
   // Start loading before play begins so the first hiss/prey call is
@@ -641,6 +647,7 @@ public class MainActivity extends Activity{
   double gain=("soft".equals(style)?0.62:"alert".equals(style)?1.0:0.88)*(volume/100.0);
   // Ambient animal sounds must be clearly audible over music on a
   // phone speaker, not buried 6-12dB below the eat sound.
+  if(event.equals("overtake"))gain*=0.36; // quieter pass-by in every style
   if(event.equals("snakeHiss"))gain*=1.85;
   else if(event.equals("frogCroak"))gain*=1.75;
   else if(event.equals("mouseSqueak"))gain*=2.15;
@@ -661,16 +668,16 @@ public class MainActivity extends Activity{
      // band-passed air rush: filter opens as it nears, closes after
      double alpha=0.02+(0.16+0.40*spd)*env;
      lp+=alpha*(white-lp);lp2+=0.05*(lp-lp2);
-     double rush=(lp-lp2)*(2.2+2.4*spd); // louder/fuller at speed
+     double rush=(lp-lp2)*(1.35+1.35*spd); // smooth air rush, fuller at speed
      // other car's engine+tyre tone: doppler from high to low
      double f=((1500+700*spd)-(900+500*spd)*u)*pitch;
      phase+=2*Math.PI*f/rate;
-     double tone=Math.sin(phase)*(0.05+0.10*spd)
-      +Math.sin(phase*0.5)*(0.10+0.14*spd); // low engine body
+     double tone=Math.sin(phase)*(0.025+0.05*spd)
+      +Math.sin(phase*0.5)*(0.055+0.075*spd); // low engine body
      // deep rumble of the passing body + high tyre hiss
      phase2+=2*Math.PI*(72+55*spd)*(1-0.35*u)/rate;
-     double rumble=Math.sin(phase2)*0.34;
-     double hiss=(white-lp)*0.16*spd;
+     double rumble=Math.sin(phase2)*0.16;
+     double hiss=(white-lp)*0.065*spd;
      v=(rush+tone+rumble+hiss)*env;break;}
     case "engineRev":{ // starter rev: pitch climbs, blips, settles
      double f=(58+150*Math.sin(Math.PI*Math.min(1,u*1.15))*(0.75+0.25*Math.sin(u*22)))*pitch;
@@ -1460,8 +1467,8 @@ public class MainActivity extends Activity{
     t("সাধারণ Level","Normal levels"),t("Tic Tac Toe সহজ/সাধারণ/কঠিন/Extreme, Car Racing সহজ/সাধারণ/কঠিন, Snake ধীর/সাধারণ/দ্রুত, Puzzle Level ধাপে ধাপে কঠিন","Tic Tac Toe Easy/Normal/Hard/Extreme, Car Racing Easy/Normal/Hard, Snake Slow/Normal/Fast, Puzzle levels get harder")},
    {"🆘",t("♾️ Unlimited Hint — Puzzle ও Tic Tac Toe","♾️ Unlimited hints — Puzzle & Tic Tac Toe"),t("Puzzle ও Tic Tac Toe-তে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। প্রতিবার Hint চাপলে board-এর ভেতরে একটা visual clue (glow/arrow) দেখা যাবে, নিজে move করলে clue মুছে যাবে, পরের clue-র জন্য আবার Hint চাপতে হবে","Completely unlimited ∞ hints in Puzzle & Tic Tac Toe — no limit at all, every Gold duration. Each Hint tap shows one visual clue (glow/arrow) inside the board; it clears after your move — tap again for the next clue"),
     t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),t("Free Limit: Puzzle/Tic Tac Toe Hint দিনে ৩টি করে (Snake/Car Racing-এ Hint নেই) — বাকি সংখ্যা গেমেই দেখা যায়, Restart করে বাড়ানো যায় না","Free limits: Puzzle/Tic Tac Toe hints 3/day each (no hints in Snake/Car Racing) — remaining count shown in game, restarting cannot farm more")},
-   {"👑",t("Premium Revive — সব গেমে","Premium Revive — every game"),t("Game Over হলে ওইখান থেকেই আবার শুরু — একই Score, Coin ও Level থেকে, Restart নয়। Snake/Car Racing-এ ধাক্কার জায়গা থেকে, Tic Tac Toe-তে হার/ড্র থেকে, Puzzle-এ শেষ Move Undo করে। সব Gold মেয়াদেই","Game over? Continue from exactly there — same score, coins and level, no restart. From the crash in Snake/Car Racing, from a loss/draw in Tic Tac Toe, undo the last move in Puzzle. Every Gold duration"),
-    t("Revive নেই","No revive"),t("Normal/Free-তে Revive নেই — Game Over হলে নতুন করে শুরু করতে হবে","No revive in Normal/Free — game over means starting again")},
+   {"👑",t("Unlimited Life — সব গেমে","Unlimited Life — every game"),t("Game Over হলে ওইখান থেকেই আবার শুরু — একই Score, Coin ও Level থেকে, Restart নয়। Snake/Car Racing-এ ধাক্কার জায়গা থেকে, Tic Tac Toe-তে হার/ড্র থেকে, Puzzle-এ শেষ Move Undo করে। Premium-এ Life Unlimited, সব Gold মেয়াদেই","Game over? Continue from exactly there — same score, coins and level, no restart. From the crash in Snake/Car Racing, from a loss/draw in Tic Tac Toe, undo the last move in Puzzle. Premium Life is unlimited, in every Gold duration"),
+    t("❤️ Life — প্রতি খেলায় ১টি","❤️ Life — 1 per game"),t("Normal/Free-তে প্রতি খেলা/Run-এ ১টি Life — Game Over হলে একবার ওইখান থেকেই আবার শুরু করা যাবে; Life শেষ হলে নতুন করে শুরু করতে হবে","Normal/Free gets 1 Life in every game/run — continue once from game over; after that Life is used, start again")},
    {"🎨",t("Gold Theme ও Accent","Gold themes & accents"),t("৬ মাসে Neon Accent, ১ বছরে Royal Purple Theme + Royal Gold Accent, Lifetime-এ Ocean Theme + Hot Pink Accent","6 months: Neon accent; 1 year: Royal Purple theme + Royal Gold accent; Lifetime: Ocean theme + Hot Pink accent"),
     t("সাধারণ Theme ও Accent","Normal themes & accents"),t("Dark, Mid, Light + ৬টি Accent Color","Dark, Mid, Light + 6 accent colours")},
    {"👑",t("Exclusive Gold Badge","Exclusive Gold badges"),t("Gold Member Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member badge (from 1 month) + Lifetime badge (Lifetime only)"),
@@ -1495,10 +1502,10 @@ public class MainActivity extends Activity{
     t("Puzzle ও Tic Tac Toe-তে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। প্রতিবার Hint চাপলে board-এর ভেতরে একটা visual clue (glow/arrow) দেখা যাবে, নিজে move করলে clue মুছে যাবে, পরের clue-র জন্য আবার Hint চাপতে হবে","Completely unlimited ∞ hints in Puzzle & Tic Tac Toe — no limit at all, every Gold duration. Each Hint tap shows one visual clue (glow/arrow) inside the board; it clears after your move — tap again for the next clue"),
     t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),
     t("Free Limit: Puzzle/Tic Tac Toe Hint দিনে ৩টি করে (Snake/Car Racing-এ Hint নেই) — বাকি সংখ্যা গেমেই দেখা যায়, Restart করে বাড়ানো যায় না","Free limits: Puzzle/Tic Tac Toe hints 3/day each (no hints in Snake/Car Racing) — remaining count shown in game, restarting cannot farm more")},
-   {"👑",t("Premium Revive — সব গেমে","Premium Revive — every game"),
-    t("Game Over হলেই Premium Revive — ওইখান থেকেই আবার শুরু, একই Score, Coin, দূরত্ব ও Level থেকে, Restart নয়। Snake-এ ধাক্কার জায়গা থেকে সাপ আবার চলবে, Car Racing-এ Crash-এর পর একই Race চলতে থাকবে, Tic Tac Toe-তে হার/ড্র হলে শেষ চাল ফিরিয়ে আবার সুযোগ, Puzzle-এ শেষ Move Undo করা যাবে। সব Gold মেয়াদেই (১ মাস থেকে Lifetime)","Premium Revive at game over — continue from exactly there with the same score, coins, distance and level, never a restart. The snake moves on from the crash spot, the same race continues after a crash, a Tic Tac Toe loss/draw takes back the last moves for another chance, and Puzzle can undo the last move. Every Gold duration, 1 month to Lifetime"),
-    t("Revive নেই","No revive"),
-    t("Normal/Free-তে Revive নেই — Game Over হলে নতুন করে শুরু করতে হবে, Puzzle-এ Move Undo-ও নেই","No revive in Normal/Free — game over means starting again, and no move undo in Puzzle")},
+   {"👑",t("Unlimited Life — সব গেমে","Unlimited Life — every game"),
+    t("Game Over হলেই Life ব্যবহার করে ওইখান থেকেই আবার শুরু, একই Score, Coin, দূরত্ব ও Level থেকে, Restart নয়। Snake-এ ধাক্কার জায়গা থেকে সাপ আবার চলবে, Car Racing-এ Crash-এর পর একই Race চলতে থাকবে, Tic Tac Toe-তে হার/ড্র হলে শেষ চাল ফিরিয়ে আবার সুযোগ, Puzzle-এ শেষ Move Undo করা যাবে। Premium/Gold-এ Life সম্পূর্ণ Unlimited — সব Gold মেয়াদেই (১ মাস থেকে Lifetime)","Unlimited Life at game over — continue from exactly there with the same score, coins, distance and level, never a restart. The snake moves on from the crash spot, the same race continues after a crash, a Tic Tac Toe loss/draw takes back the last moves for another chance, and Puzzle can undo the last move. Premium/Gold Life is completely unlimited in every Gold duration, 1 month to Lifetime"),
+    t("❤️ Life — প্রতি খেলায় ১টি","❤️ Life — 1 per game"),
+    t("Normal/Free-তে প্রতি খেলা/Run-এ ১টি Life — Snake/Car Racing-এ একবার Game Over থেকে, Tic Tac Toe-তে প্রতি Round-এ একবার হার/ড্র থেকে, Puzzle-এ প্রতি Level/Run-এ একবার শেষ Move Undo করে ওইখান থেকেই আবার শুরু করা যাবে। সেই ১টি Life শেষ হলে নতুন করে শুরু করতে হবে","Normal/Free gets 1 Life in every game/run — once from game over in Snake/Car Racing, once from a loss/draw in each Tic Tac Toe round, and one last-move undo in each Puzzle level/run. After that 1 Life is used, start again")},
    {"🐍",t("Snake ও Puzzle — সব সুবিধা","Snake & Puzzle — everything"),
     t("Normal-এর সবকিছু + Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint ও Snake Extreme Speed (৩ মাস থেকে)","Everything in Normal + unlimited ∞ hints in Puzzle & Tic Tac Toe & Snake Extreme speed (from 3 months)"),
     t("Snake ও Puzzle","Snake & Puzzle"),
@@ -1506,7 +1513,7 @@ public class MainActivity extends Activity{
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
     "Car Racing",
-    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, প্রতি ১ মিনিট পরপর আসা অন্য সব গাড়ির চেয়ে বড় ও আলাদা 🏦 Bangladesh Bank Truck (Minimap-এ বড় সোনালি Bank Icon, আসার ২০ সেকেন্ড আগে থেকে Screen-এ 🏦 দূরত্ব মিটারে দেখা যাবে) থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the 500-coin bag from the oversized, unmistakable 🏦 Bangladesh Bank Truck (big gold bank icon on the minimap, with its distance in metres on screen from 20 seconds before it arrives) that drops its bag every 1 minute — Easy/Normal/Hard modes, distance and score")},
+    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, প্রতি ১ মিনিট পরপর আসা অন্য সব গাড়ির চেয়ে বড় ও আলাদা 🏦 Bangladesh Bank Truck (Truck-এর উপরে ছোট লাল Arrow ওঠানামা করবে, Minimap-এ বড় সোনালি Bank Icon, আসার ২০ সেকেন্ড আগে থেকে Screen-এ 🏦 দূরত্ব মিটারে দেখা যাবে) থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the 500-coin bag from the oversized, unmistakable 🏦 Bangladesh Bank Truck (a small red arrow bouncing above the truck, a big gold bank icon on the minimap, and its distance in metres on screen from 20 seconds before it arrives) that drops its bag every 1 minute — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
@@ -1592,20 +1599,32 @@ public class MainActivity extends Activity{
   premiumDialog(t("⭐ Gold Member Feature","⭐ Gold Member Feature"),null,content,
    new String[]{t("⭐ Gold Member পেজ","⭐ Gold Member Page"),t("পরে","Later")},
    new int[]{0,2},new Runnable[]{()->{collectPartialPoints();showGold();},null},true);}
- // ---------- Premium Revive (Gold only, every game) ----------
- // Game over -> continue from exactly there (same score/coins/level),
- // never a restart. Normal/Free users only see the locked option and
- // tapping it opens the Gold gate — they do NOT get revive. Included
- // in every Gold duration (TIER_REVIVE=1). Points/stats recorded at
- // game over are rolled back on revive (partial base kept) so the
- // same run can never be paid or counted twice.
- boolean reviveUnlocked(){return hasTier(Gold.TIER_REVIVE);}
- String reviveLabel(){return reviveUnlocked()
-   ?t("👑 Premium Revive — ওইখান থেকে আবার শুরু","👑 Premium Revive — continue from there")
-   :t("🔒 👑 Premium Revive — ওইখান থেকে আবার শুরু (Gold)","🔒 👑 Premium Revive — continue from there (Gold)");}
- void reviveGate(){goldGate("Premium Revive — Game Over হলে ওইখান থেকেই আবার শুরু (সব গেমে; Normal/Free-তে নেই)",
-   "Premium Revive — continue from where the game ended, in every game (not in Normal/Free)",Gold.TIER_REVIVE);}
- void unrecordForRevive(String game,int score){
+ // ---------- Life (every game) ----------
+ // Game over -> use Life to continue from exactly there (same
+ // score/coins/level), never a restart. Normal/Free gets exactly
+ // 1 Life per game/run (per Tic Tac Toe round and Puzzle level/run);
+ // Premium/Gold gets unlimited Life in every Gold duration
+ // (TIER_LIFE=1). Points/stats recorded at game over are rolled back
+ // when Life is used (partial base kept) so the same run can never be
+ // paid or counted twice.
+ boolean lifeUnlimited(){return hasTier(Gold.TIER_LIFE);}
+ boolean canUseLife(int livesUsed){return lifeUnlimited()||livesUsed<1;}
+ String lifeLabel(int livesUsed){
+  if(lifeUnlimited())return t("👑 Unlimited Life — ওইখান থেকে আবার শুরু",
+   "👑 Unlimited Life — continue from there");
+  if(livesUsed<1)return t("❤️ Life (১টি বাকি) — ওইখান থেকে আবার শুরু",
+   "❤️ Life (1 left) — continue from there");
+  return t("🔒 👑 Unlimited Life — Normal Life শেষ (Gold)",
+   "🔒 👑 Unlimited Life — Normal Life used (Gold)");}
+ String lifeToast(String bn,String en){return lifeUnlimited()
+   ?t("👑 Unlimited Life! "+bn,"👑 Unlimited Life! "+en)
+   :t("❤️ Life! "+bn,"❤️ Life! "+en);}
+ void lifeGate(){goldGate("Unlimited Life — সব গেমে Game Over হলে ওইখান থেকেই বারবার আবার শুরু (Normal/Free-তে প্রতি খেলায় ১টি Life)",
+   "Unlimited Life — continue from game over again and again in every game (Normal/Free gets 1 Life per game)",Gold.TIER_LIFE);}
+ void recordLifeUse(){
+  int total=Math.max(sp().getInt("stat_lives",0),sp().getInt("stat_revives",0))+1;
+  sp().edit().putInt("stat_lives",total).remove("stat_revives").apply();}
+ void unrecordForLife(String game,int score){
   SharedPreferences.Editor e=sp().edit();
   e.putInt("played_"+game,Math.max(0,sp().getInt("played_"+game,0)-1));
   String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
@@ -1614,7 +1633,7 @@ public class MainActivity extends Activity{
   String hist=sp().getString("history","");
   if(hist.startsWith(game+":"+score+":")){
    int cut=hist.indexOf(';');e.putString("history",cut<0?"":hist.substring(cut+1));}
-  e.putInt("stat_revives",sp().getInt("stat_revives",0)+1);e.apply();}
+  e.apply();recordLifeUse();}
  void celebrate(String title,String msg,Runnable again){
   celebrate(title,msg,again,t("আবার খেলুন","Play Again"));}
  void celebrate(String title,String msg,Runnable again,String againLabel){if(suppressCelebrateSound)suppressCelebrateSound=false;else playGameSound("win");
@@ -1913,12 +1932,12 @@ public class MainActivity extends Activity{
   out.putInt("snake_food_kind",sFoodKind);out.putBoolean("snake_food_special",sFoodSpecial);
   out.putInt("snake_food_eaten",sFoodEaten);out.putInt("snake_since_special",sSinceSpecial);
   out.putInt("snake_next_special",sNextSpecialIn);out.putInt("snake_grow_pending",sGrowPending);
-  out.putBoolean("snake_over",sOver);out.putBoolean("snake_recorded",sRecorded);
+  out.putBoolean("snake_over",sOver);out.putBoolean("snake_recorded",sRecorded);out.putInt("snake_lives_used",sLivesUsed);
   // Puzzle
   out.putInt("puzzle_size",pSize);out.putIntArray("puzzle_tiles",pTiles.clone());
   out.putInt("puzzle_moves",pMoves);out.putInt("puzzle_secs",pSecs);
   out.putInt("puzzle_level",pLevel);out.putBoolean("puzzle_won",pWon);out.putBoolean("puzzle_started",pStarted);
-  out.putBoolean("puzzle_recorded",pRecorded);out.putBoolean("puzzle_paused",pPaused);
+  out.putBoolean("puzzle_recorded",pRecorded);out.putBoolean("puzzle_paused",pPaused);out.putInt("puzzle_lives_used",pLivesUsed);
   // Quiz (question text identifies it in the source pool)
   StringBuilder qb=new StringBuilder();for(QuizData.Q q:qRound)qb.append(q.qEn).append("\u0001");
   out.putString("quiz_questions",qb.toString());out.putString("quiz_category",qCategory);
@@ -1933,7 +1952,7 @@ public class MainActivity extends Activity{
   out.putInt("ttt_human",tttHuman);out.putInt("ttt_first",tttFirst);
   out.putInt("ttt_round",tttRound);out.putInt("ttt_xside",tttXSide);
   out.putBoolean("ttt_await",tttAwaitStart);
-  out.putBoolean("ttt_over",tttOver);
+  out.putBoolean("ttt_over",tttOver);out.putInt("ttt_lives_used",tttLivesUsed);
   // Car Racing
   out.putInt("racing_mode",rMode);out.putInt("racing_score",rScore);
   out.putInt("racing_coins",rCoins);out.putInt("racing_overtaken",rOvertaken);
@@ -1943,7 +1962,7 @@ public class MainActivity extends Activity{
   out.putLong("racing_next_bank_truck_at_ms",rNextBankTruckAtMs);
   out.putFloat("racing_offset",roadOffset);out.putFloat("racing_ramp",rRamp);
   out.putBoolean("racing_running",rRunning&&!rOver);
-  out.putBoolean("racing_over",rOver);out.putBoolean("racing_recorded",rRecorded);
+  out.putBoolean("racing_over",rOver);out.putBoolean("racing_recorded",rRecorded);out.putInt("racing_lives_used",rLivesUsed);
   StringBuilder fb=new StringBuilder();
   for(TrafficCar it:traffic)fb.append(it.x).append(",").append(it.y).append(",")
    .append(it.rel).append(",").append(it.color).append(",")
@@ -1978,6 +1997,7 @@ public class MainActivity extends Activity{
     sFoodEaten=b.getInt("snake_food_eaten",0);sSinceSpecial=b.getInt("snake_since_special",0);
     sNextSpecialIn=Math.max(3,Math.min(4,b.getInt("snake_next_special",3)));
     sGrowPending=Math.max(0,b.getInt("snake_grow_pending",0));
+    sLivesUsed=Math.max(0,b.getInt("snake_lives_used",0));sLifeGraceUntilMs=0;
     showSnakeKeep(false);sPaused=b.getBoolean("snake_running",false)&&!sOver;
     if(sPaused){sRunning=true;refreshSnakeToggle();
      if(snakeBoard!=null)snakeBoard.invalidate();}
@@ -1987,6 +2007,7 @@ public class MainActivity extends Activity{
     pTiles=tiles;pMoves=b.getInt("puzzle_moves",0);pSecs=b.getInt("puzzle_secs",0);
     pLevel=Math.max(1,b.getInt("puzzle_level",1));pWon=b.getBoolean("puzzle_won",false);pStarted=b.getBoolean("puzzle_started",true);
     pRecorded=b.getBoolean("puzzle_recorded",false);pPaused=b.getBoolean("puzzle_paused",false);
+    pLivesUsed=Math.max(0,b.getInt("puzzle_lives_used",0));pUndoStack.clear();
     showPuzzle();return true;}
    if("tictactoe".equals(scr)){String bd=b.getString("ttt_board","000000000");
     for(int i=0;i<9&&i<bd.length();i++)ttt[i]=Character.getNumericValue(bd.charAt(i));
@@ -1994,6 +2015,7 @@ public class MainActivity extends Activity{
     tttHuman=b.getInt("ttt_human",1);tttFirst=b.getInt("ttt_first",3);
     tttRound=Math.max(1,b.getInt("ttt_round",1));tttXSide=b.getInt("ttt_xside",tttHuman);
     tttOver=b.getBoolean("ttt_over",false);tttRecorded=tttOver;
+    tttLivesUsed=Math.max(0,b.getInt("ttt_lives_used",0));
     tttWinner=tttWinnerOf(ttt);tttWinLine=tttWinLineOf(ttt);
     tttBusy=false;tttMoveGen++;
     tttAwaitStart=(b.getBoolean("ttt_await",false)||tttMoves()>0)&&!tttOver;
@@ -2009,7 +2031,8 @@ public class MainActivity extends Activity{
     long savedNextBankDue=b.getLong(
      "racing_next_bank_truck_at_ms",0);
     rRamp=b.getFloat("racing_ramp",0);rOver=b.getBoolean("racing_over",false);
-    rRecorded=b.getBoolean("racing_recorded",false);traffic.clear();
+    rRecorded=b.getBoolean("racing_recorded",false);
+    rLivesUsed=Math.max(0,b.getInt("racing_lives_used",0));rLifeGraceUntilMs=0;traffic.clear();
     for(String part:b.getString("racing_traffic","").split(";")){if(part.isEmpty())continue;
      String[] f=part.split(",");if(f.length<6)continue;
      TrafficCar it=new TrafficCar(Float.parseFloat(f[0]),Float.parseFloat(f[1]),
@@ -2172,16 +2195,17 @@ public class MainActivity extends Activity{
     for(Point pt:snake)sb.append(pt.x).append(",").append(pt.y).append(";");
     e.putString("save_snake",sb+"|"+food.x+","+food.y+"|"+sDir+"|"+sNextDir+"|"
      +sScore+"|"+sSpeed+"|"+sPartialBase+"|"+sFoodKind+"|"+(sFoodSpecial?1:0)
-     +"|"+sFoodEaten+"|"+sSinceSpecial+"|"+sNextSpecialIn+"|"+sGrowPending);}
+     +"|"+sFoodEaten+"|"+sSinceSpecial+"|"+sNextSpecialIn+"|"+sGrowPending
+     +"|"+sLivesUsed);}
    else if("puzzle".equals(screen)&&!pWon&&pStarted&&pMoves>0){
     StringBuilder sb=new StringBuilder();
     for(int v:pTiles)sb.append(v).append(",");
     e.putString("save_puzzle",pSize+"|"+sb+"|"+pMoves+"|"+pSecs+"|"
-     +pPartialBase+"|"+pInitialCorrect+"|"+pLevel);}
+     +pPartialBase+"|"+pInitialCorrect+"|"+pLevel+"|"+pLivesUsed);}
    else if("tictactoe".equals(screen)&&!tttOver&&tttMoves()>0){
     StringBuilder sb=new StringBuilder();for(int v:ttt)sb.append(v);
     e.putString("save_tictactoe",sb+"|"+tttTurn+"|"+tttMode+"|"+tttDiff
-     +"|"+tttHuman+"|"+tttFirst+"|"+tttRound+"|"+tttXSide);}
+     +"|"+tttHuman+"|"+tttFirst+"|"+tttRound+"|"+tttXSide+"|"+tttLivesUsed);}
    else if("racing".equals(screen)&&!rOver&&(rScore>0||rDistance>30)){
     StringBuilder sb=new StringBuilder();
     for(TrafficCar it:traffic)sb.append(it.x).append(",").append(it.y).append(",")
@@ -2193,7 +2217,7 @@ public class MainActivity extends Activity{
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
      +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb+"|"+rElapsedMs+"|"
      +roadOffset+"|"+rSpeedFrac+"|"+rBankTruckMs
-     +"|"+rNextBankTruckAtMs);}
+     +"|"+rNextBankTruckAtMs+"|"+rLivesUsed);}
    else if("snake".equals(screen))e.remove("save_snake");
    else if("puzzle".equals(screen))e.remove("save_puzzle");
    else if("tictactoe".equals(screen))e.remove("save_tictactoe");
@@ -2265,6 +2289,7 @@ public class MainActivity extends Activity{
     sSinceSpecial=f.length>10?Integer.parseInt(f[10]):0;
     sNextSpecialIn=f.length>11?Math.max(3,Math.min(4,Integer.parseInt(f[11]))):3;
     sGrowPending=f.length>12?Math.max(0,Integer.parseInt(f[12])):0;
+    sLivesUsed=f.length>13?Math.max(0,Integer.parseInt(f[13])):0;sLifeGraceUntilMs=0;
     showSnakeKeep(false);sPaused=true;sRunning=true;refreshSnakeToggle();
     if(snakeBoard!=null)snakeBoard.invalidate();return;}
    if("puzzle".equals(g)){pSize=Integer.parseInt(f[0]);
@@ -2278,6 +2303,7 @@ public class MainActivity extends Activity{
     pMoves=Integer.parseInt(f[2]);pSecs=Integer.parseInt(f[3]);
     pPartialBase=Integer.parseInt(f[4]);pInitialCorrect=Integer.parseInt(f[5]);
     if(f.length>6)pLevel=Math.max(1,Integer.parseInt(f[6]));
+    pLivesUsed=f.length>7?Math.max(0,Integer.parseInt(f[7])):0;
     pWon=false;pStarted=true;pRecorded=false;pPaused=true;pUndoStack.clear();
     showPuzzle();return;}
    if("tictactoe".equals(g)){
@@ -2285,6 +2311,7 @@ public class MainActivity extends Activity{
     tttTurn=Integer.parseInt(f[1]);tttMode=Integer.parseInt(f[2]);tttDiff=Integer.parseInt(f[3]);
     if(f.length>6){tttHuman=Integer.parseInt(f[4]);tttFirst=Integer.parseInt(f[5]);tttRound=Integer.parseInt(f[6]);}
     tttXSide=f.length>7?Integer.parseInt(f[7]):tttHuman;
+    tttLivesUsed=f.length>8?Math.max(0,Integer.parseInt(f[8])):0;
     tttOver=false;tttRecorded=false;tttWinner=0;tttWinLine=-1;tttHint=-1;
     tttMoveHistory.clear();tttPartialBase=0;tttDeathPoints=0;
     tttAwaitStart=tttMoves()>0;tttBusy=false;tttMoveGen++;
@@ -2320,6 +2347,7 @@ public class MainActivity extends Activity{
    normalizeBankTruckSchedule(
     f.length>11?clampBankTruckDelay(Integer.parseInt(f[11])):-1,
     f.length>12?Math.max(0,Long.parseLong(f[12])):0);
+   rLivesUsed=f.length>13?Math.max(0,Integer.parseInt(f[13])):0;rLifeGraceUntilMs=0;
    rSpawnMs=600;rCoinMs=1400;clearRaceControls();carVelX=0;
    int keepMode=rMode;rRunning=true;rPaused=true;showRacing();
    rMode=keepMode;rRunMode=keepMode;rRunning=true;rPaused=true;
@@ -2501,17 +2529,17 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "/day, Premium/Gold unlimited ∞ (no limit). One tap shows one clue; after your move it clears — tap Hint again for the next clue. You make the move.");
   switch(game){
    case "snake":title=t("🐍 Snake — কীভাবে খেলবেন","🐍 Snake — How to play");
-    msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর, 🦗 ফড়িং আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।\n\n🔊 খেলার মাঝে মাঝে সাপের হিস্‌স শব্দ শোনা যাবে; ব্যাঙ, ইঁদুর বা ফড়িং থাকলে মাঝে মাঝে তাদের নিজের ডাকও শোনা যাবে।\n\n👑 Premium Revive (শুধু Gold): Game Over হলে ওইখান থেকেই একই Score ও লম্বা নিয়ে আবার শুরু করা যাবে। Normal/Free-তে Revive নেই।",
-      "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice, 🦗 grasshoppers and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.\n\n🔊 The snake hisses occasionally while playing, and a frog, mouse or grasshopper prey may call now and then.\n\n👑 Premium Revive (Gold only): at game over, continue from exactly there with the same score and length. No revive in Normal/Free.");break;
+    msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর, 🦗 ফড়িং আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।\n\n🔊 খেলার মাঝে মাঝে সাপের হিস্‌স শব্দ শোনা যাবে; ব্যাঙ, ইঁদুর বা ফড়িং থাকলে মাঝে মাঝে তাদের নিজের ডাকও শোনা যাবে।\n\n❤️ Life: Game Over হলে ওইখান থেকেই একই Score ও লম্বা নিয়ে আবার শুরু করা যাবে। Normal/Free-তে প্রতি খেলায় ১টি Life, Premium/Gold-এ Unlimited Life।",
+      "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice, 🦗 grasshoppers and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.\n\n🔊 The snake hisses occasionally while playing, and a frog, mouse or grasshopper prey may call now and then.\n\n❤️ Life: at game over, continue from exactly there with the same score and length. Normal/Free gets 1 Life per game; Premium/Gold Life is unlimited.");break;
    case "puzzle":title=t("🧩 Puzzle — কীভাবে খেলবেন","🧩 Puzzle — How to play");
-    msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n👑 Premium Revive (শুধু Gold): ↩️ বোতামে শেষ Move Undo করে ওইখান থেকে আবার খেলা যাবে। Normal/Free-তে Revive নেই।\n\n",
-      "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n👑 Premium Revive (Gold only): the ↩️ button undoes your last move so you continue from there. No revive in Normal/Free.\n\n")+hintFree;break;
+    msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n❤️ Life: ↩️ বোতামে শেষ Move Undo করে ওইখান থেকে আবার খেলা যাবে। Normal/Free-তে প্রতি Level/Run-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
+      "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n❤️ Life: the ↩️ button undoes your last move so you continue from there. Normal/Free gets 1 Life per level/run; Premium/Gold Life is unlimited.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা আপনার সামনে ধীরে চলতে চলতে পেছনের দরজা খুলবে, চোখের সামনে ৫০০ Coin-এর ব্যাগটা রাস্তায় পড়বে, তারপর Truck-টা জোরে টান দিয়ে পালিয়ে যাবে — পুরো দৃশ্যটাই দেখতে পাবেন, ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।\n\n👑 Premium Revive (শুধু Gold): Crash হলে ওইখান থেকেই একই Score, Coin ও দূরত্ব নিয়ে Race আবার চলবে। Normal/Free-তে Revive নেই।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — slows ahead of you, opens its rear door, and you watch the 500-coin bag fall onto the road before the truck pulls away fast; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.\n\n👑 Premium Revive (Gold only): after a crash, the same race continues from there with your score, coins and distance. No revive in Normal/Free.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon; Truck-এর উপরে ছোট লাল Arrow ওঠানামা করে Truck-টাকে দেখাবে), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা আপনার সামনে ধীরে চলতে চলতে পেছনের দরজা খুলবে, চোখের সামনে ৫০০ Coin-এর ব্যাগটা রাস্তায় পড়বে, তারপর Truck-টা জোরে টান দিয়ে পালিয়ে যাবে — পুরো দৃশ্যটাই দেখতে পাবেন, ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⭐ দূরত্বে Score বাড়বে, 🪙 Coin নিলে +৫ আর গাড়ি Overtake করলে +২ Score। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।\n\n❤️ Life: Crash হলে ওইখান থেকেই একই Score, Coin ও দূরত্ব নিয়ে Race আবার চলবে। Normal/Free-তে প্রতি Race-এ ১টি Life, Premium/Gold-এ Unlimited Life।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap and a small red arrow bouncing above the truck); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — slows ahead of you, opens its rear door, and you watch the 500-coin bag fall onto the road before the truck pulls away fast; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⭐ Distance raises your score; each 🪙 coin is +5 and each overtake is +2. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.\n\n❤️ Life: after a crash, the same race continues from there with your score, coins and distance. Normal/Free gets 1 Life per race; Premium/Gold Life is unlimited.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
-    msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n👑 Premium Revive (শুধু Gold): হার/ড্র হলে শেষ চাল ফিরিয়ে ওই Round-ই আবার খেলা যাবে। Normal/Free-তে Revive নেই।\n\n",
-      "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n👑 Premium Revive (Gold only): after a loss or draw, take back the last moves and keep playing the same round. No revive in Normal/Free.\n\n")+hintFree;}
+    msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n❤️ Life: হার/ড্র হলে শেষ চাল ফিরিয়ে ওই Round-ই আবার খেলা যাবে। Normal/Free-তে প্রতি Round-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
+      "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n❤️ Life: after a loss or draw, take back the last moves and keep playing the same round. Normal/Free gets 1 Life per round; Premium/Gold Life is unlimited.\n\n")+hintFree;}
   alert(title,msg);}
 
  // ---------- Game setup screen (user design, all games) ----------
@@ -2818,20 +2846,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   goldCard.addView(tv(isGold()?t("👑 আপনি Gold Member ⭐","👑 You are a Gold Member ⭐"):t("👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি!","👑 Gold Member (Premium) — code is completely free!"),16,0xFFFFF8E7,true));
   goldCard.addView(tv(isGold()?(goldTier()>=5?t("⭐ Lifetime (আজীবন) চালু আছে — সব Feature খোলা","⭐ Lifetime active — all features unlocked")
     :tierDurationLabel(goldTier())+t(" • বাকি "," • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন • মেয়াদ শেষ: "," days left • Expires: ")+Gold.expiryIso(this))
-   :t("কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। সব গেমে Premium Revive, Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint, Hard Level, Royal Theme আনলক করুন।","No money, admin makes no profit. Unlock Premium Revive in every game, unlimited ∞ hints in Puzzle & Tic Tac Toe, hard levels, royal themes."),13,0xFFE8DCC0));
+   :t("কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। সব গেমে Unlimited Life, Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint, Hard Level, Royal Theme আনলক করুন।","No money, admin makes no profit. Unlock Unlimited Life in every game, unlimited ∞ hints in Puzzle & Tic Tac Toe, hard levels, royal themes."),13,0xFFE8DCC0));
   addGap(goldCard,7);
   LinearLayout gcRow=row();gcRow.setGravity(Gravity.TOP);gcRow.setBaselineAligned(false);
   LinearLayout gcGold=col();gcGold.setPadding(dp(9),dp(7),dp(9),dp(7));
   gcGold.setBackground(bg(0x66000000,12,1,0x88D4AF37));
   TextView gcGh=tv(t("👑 Premium / Gold","👑 Premium / Gold"),13,0xFFFFF8E7,true);gcGh.setSingleLine(false);gcGold.addView(gcGh);
-  TextView gcGb=tv(t("👑 Premium Revive — Game Over হলে ওইখান থেকে আবার শুরু (সব গেমে) • ♾️ Puzzle ও Tic Tac Toe-তে Unlimited Hint (কোনো Limit নেই) • Hard Level • Royal/Ocean Theme","👑 Premium Revive — continue from game over in every game • ♾️ Unlimited hints in Puzzle & Tic Tac Toe (no limit) • Hard levels • Royal/Ocean themes"),12,0xFFE8DCC0);
+  TextView gcGb=tv(t("👑 Unlimited Life — Game Over হলে ওইখান থেকে বারবার আবার শুরু (সব গেমে) • ♾️ Puzzle ও Tic Tac Toe-তে Unlimited Hint (কোনো Limit নেই) • Hard Level • Royal/Ocean Theme","👑 Unlimited Life — continue from game over again and again in every game • ♾️ Unlimited hints in Puzzle & Tic Tac Toe (no limit) • Hard levels • Royal/Ocean themes"),12,0xFFE8DCC0);
   gcGb.setSingleLine(false);gcGold.addView(gcGb);
   gcGold.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));gcRow.addView(gcGold);
   View gcGap=new View(this);gcGap.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));gcRow.addView(gcGap);
   LinearLayout gcFree=col();gcFree.setPadding(dp(9),dp(7),dp(9),dp(7));
   gcFree.setBackground(bg(0x66000000,12,1,0x55FFFFFF));
   TextView gcFh=tv(t("🆓 Normal / Free","🆓 Normal / Free"),13,0xFFFFF8E7,true);gcFh.setSingleLine(false);gcFree.addView(gcFh);
-  TextView gcFb=tv(t("Welcome Splash • ৪টি গেম • Revive নেই • Puzzle/Tic Tac Toe-তে সীমিত Hint (দিনে ৩টি করে) • Points, Level, Badge • Ad-free","Welcome splash • 4 games • No revive • Limited Puzzle/Tic Tac Toe hints (3/day each) • Points, levels, badges • Ad-free"),12,0xFFE8DCC0);
+  TextView gcFb=tv(t("Welcome Splash • ৪টি গেম • প্রতি খেলায় ১টি Life • Puzzle/Tic Tac Toe-তে সীমিত Hint (দিনে ৩টি করে) • Points, Level, Badge • Ad-free","Welcome splash • 4 games • 1 Life per game • Limited Puzzle/Tic Tac Toe hints (3/day each) • Points, levels, badges • Ad-free"),12,0xFFE8DCC0);
   gcFb.setSingleLine(false);gcFree.addView(gcFb);
   gcFree.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));gcRow.addView(gcFree);
   goldCard.addView(gcRow);
@@ -3895,7 +3923,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void resetSnake(){snake.clear();snake.add(new Point(10,10));snake.add(new Point(9,10));snake.add(new Point(8,10));
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();snakeFx.clear();
   sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;
-  sRevives=0;sReviveGraceUntilMs=0;
+  sLivesUsed=0;sLifeGraceUntilMs=0;
   sFoodEaten=0;sSinceSpecial=0;sGrowPending=0;
   sNextHissAtMs=0;sNextPreyCallAtMs=0;sOverReason="";sCrashCell=null;sLastGrowSeg=0;
   sNextSpecialIn=3+new Random().nextInt(2); // special after 3 or 4 normal foods
@@ -3926,9 +3954,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void stepSnake(){maybePlaySnakeAmbientSounds();
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();
-  // Premium Revive grace: for a few seconds after reviving, steer
+  // Life grace: for a few seconds after using Life, steer
   // away from an immediate second crash instead of dying at once.
-  if(System.currentTimeMillis()<sReviveGraceUntilMs&&!snake.isEmpty()){
+  if(System.currentTimeMillis()<sLifeGraceUntilMs&&!snake.isEmpty()){
    Point h0=snake.getFirst();int[][] dd={{0,-1},{1,0},{0,1},{-1,0}};
    if(snakeBlocked(h0.x+dd[sDir][0],h0.y+dd[sDir][1])){
     int sd=snakeSafeDir();if(sd>=0)sDir=sd;}}
@@ -3992,13 +4020,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(sOverReason.startsWith("🏆"))celebrate(t("🏆 আপনি জিতেছেন!","🏆 You Win!"),msg,()->showGameSetup("snake"));
    else premiumDialog(sScore>0&&sScore>=sp().getInt("best_snake",0)
      ?t("🏆 নতুন সেরা Score!","🏆 New Best Score!"):t("🐍 Game Over!","🐍 Game Over!"),msg,
-    new String[]{reviveLabel(),t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
-    new int[]{0,1,1},new Runnable[]{()->reviveSnake(),()->showGameSetup("snake"),()->showHome()},false);};
+    new String[]{lifeLabel(sLivesUsed),t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
+    new int[]{0,1,1},new Runnable[]{()->useSnakeLife(),()->showGameSetup("snake"),()->showHome()},false);};
   handler.postDelayed(showResult,750);}
- void reviveSnake(){
-  if(!reviveUnlocked()){reviveGate();return;} // Normal/Free: no revive
+ void useSnakeLife(){
   if(!sOver||sOverReason.startsWith("🏆"))return;
-  unrecordForRevive("snake",sScore);
+  if(!canUseLife(sLivesUsed)){lifeGate();return;} // Normal Life used: Premium is unlimited
+  unrecordForLife("snake",sScore);
   sp().edit().putInt("stat_snake_food",
    Math.max(0,sp().getInt("stat_snake_food",0)-sFoodEaten)).apply();
   sPartialBase=sScore/5+(sScore>0?5:0); // already paid: never twice
@@ -4008,12 +4036,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   while(sd<0&&snake.size()>3){snake.removeLast();sd=snakeSafeDir();}
   if(sd>=0){sDir=sd;sNextDir=sd;}
   prevSnake=new LinkedList<>(snake);
-  sReviveGraceUntilMs=System.currentTimeMillis()+3000;sRevives++;
+  sLifeGraceUntilMs=System.currentTimeMillis()+3000;sLivesUsed++;
   playGameSound("sparkle");
-  toast(t("👑 Premium Revive! ওইখান থেকেই আবার শুরু","👑 Premium Revive! Continuing from there"));
+  toast(lifeToast("ওইখান থেকেই আবার শুরু","Continuing from there"));
   if(animOn()&&!snake.isEmpty())snakeFx.add(new Fx(
    (snake.getFirst().x+0.5f)/GRID,(snake.getFirst().y+0.5f)/GRID,
-   "👑 Revive!",0xFFFFD700,0));
+   lifeUnlimited()?"👑 Life!":"❤️ Life!",0xFFFFD700,0));
   scheduleSnakeAmbientSounds(false);
   sLastStepMs=System.currentTimeMillis();
   sNextTickAtMs=sLastStepMs+SNAKE_MS[sSpeed];
@@ -4098,17 +4126,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    setBigStart("",false);});
   addOptionsOverlay(boardWrap,"puzzle");
   puzzleHintBtn=addHintOverlay(boardWrap,"puzzle",()->usePuzzleHint());
-  // Premium Revive (Gold only): undo the last move, continue from
-  // there. Normal/Free see the locked button; tapping opens Gold gate.
-  puzzleReviveBtn=btn(reviveUnlocked()?"👑 ↩️":"🔒 ↩️",false);
+  // Life: undo the last move and continue from there. Normal/Free
+  // gets 1 per Puzzle level/run; Premium/Gold is unlimited.
+  puzzleLifeBtn=btn("↩️",false);
   FrameLayout.LayoutParams rlp2=new FrameLayout.LayoutParams(dp(66),dp(36),Gravity.TOP|Gravity.END);
-  rlp2.setMargins(0,dp(102),dp(6),0);puzzleReviveBtn.setLayoutParams(rlp2);
-  compactBtn(puzzleReviveBtn,36,13);puzzleReviveBtn.setElevation(dp(21));
-  puzzleReviveBtn.setContentDescription(reviveUnlocked()
-   ?t("Premium Revive — শেষ Move Undo করুন","Premium Revive — undo last move")
-   :t("Premium Revive — শুধু Gold Member-দের জন্য","Premium Revive — Gold Members only"));
-  puzzleReviveBtn.setOnClickListener(v->usePuzzleRevive());
-  boardWrap.addView(puzzleReviveBtn);
+  rlp2.setMargins(0,dp(102),dp(6),0);puzzleLifeBtn.setLayoutParams(rlp2);
+  compactBtn(puzzleLifeBtn,36,13);puzzleLifeBtn.setElevation(dp(21));
+  puzzleLifeBtn.setOnClickListener(v->usePuzzleLife());
+  boardWrap.addView(puzzleLifeBtn);refreshPuzzleLifeBtn();
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));l.addView(boardWrap);
   scaffold(l,"games",true);
   if(!pStarted||pTiles.length!=pSize*pSize)startPuzzle();
@@ -4230,7 +4255,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void startPuzzle(){pGen++;pStarted=true;pSize=puzzleLevelSize(pLevel);
   sp().edit().putInt("puzzle_level",pLevel).apply();
   int n=pSize*pSize;pTiles=new int[n];for(int i=0;i<n;i++)pTiles[i]=(i+1)%n;
-  pMoves=0;pSecs=0;pWon=false;pRecorded=false;pPaused=false;pHintIdx=-1;pHintDest=-1;pAnimating=false;pPartialBase=0;pSolStates.clear();pSolTiles.clear();pUndoStack.clear();
+  pMoves=0;pSecs=0;pWon=false;pRecorded=false;pPaused=false;pHintIdx=-1;pHintDest=-1;pAnimating=false;pPartialBase=0;pLivesUsed=0;pSolStates.clear();pSolTiles.clear();pUndoStack.clear();
   Random r=new Random();int blank=n-1,prev=-1;
   int shuffles=puzzleLevelShuffles(pLevel);
   for(int s=0;s<shuffles;s++){List<Integer> opts=new ArrayList<>();
@@ -4327,7 +4352,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Runnable applyMove=()->{if(applied[0])return;applied[0]=true;pAnimating=false;
    if(gen!=pGen||!"puzzle".equals(screen))return; // stale animation: board changed/left
    if(pTiles[idx]==0||pTiles[fBlank]!=0)return; // stale tap: never count
-   pUndoStack.add(encodeTiles(pTiles)); // Premium Revive undo history
+   pUndoStack.add(encodeTiles(pTiles)); // Life undo history
    if(pUndoStack.size()>200)pUndoStack.remove(0);
    pTiles[fBlank]=pTiles[idx];pTiles[idx]=0;pMoves++;pHintIdx=-1;pHintDest=-1;
    // Walk the cached solution if this was its next move; any other
@@ -4350,8 +4375,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     .setDuration(180).setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
     .withEndAction(applyMove).start();}
   else applyMove.run();}
- void usePuzzleRevive(){
-  if(!reviveUnlocked()){reviveGate();return;} // Normal/Free: no revive
+ void refreshPuzzleLifeBtn(){
+  if(puzzleLifeBtn==null)return;
+  puzzleLifeBtn.setText(lifeUnlimited()?"👑 ↩️":pLivesUsed<1?"❤️ ↩️":"🔒 ↩️");
+  puzzleLifeBtn.setContentDescription(lifeUnlimited()
+   ?t("Unlimited Life — শেষ Move Undo করুন","Unlimited Life — undo last move")
+   :pLivesUsed<1?t("Life (১টি বাকি) — শেষ Move Undo করুন","Life (1 left) — undo last move")
+   :t("Unlimited Life — Normal Life শেষ, Gold Member-দের জন্য","Unlimited Life — Normal Life used, for Gold Members"));}
+ void usePuzzleLife(){
+  if(!canUseLife(pLivesUsed)){lifeGate();return;} // Normal Life used: Premium is unlimited
   if(pWon||pPaused||pAnimating||pUndoStack.isEmpty()){
    shakeView(puzzleGrid);
    if(pUndoStack.isEmpty()&&!pWon&&!pPaused)
@@ -4360,9 +4392,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   long code=pUndoStack.remove(pUndoStack.size()-1);
   for(int i=0;i<pTiles.length;i++)pTiles[i]=(int)((code>>(4*i))&15);
   pHintIdx=-1;pHintDest=-1;pSolStates.clear();pSolTiles.clear();
-  sp().edit().putInt("stat_revives",sp().getInt("stat_revives",0)+1).apply();
-  playGameSound("slide");vibrate(12);renderPuzzle();updatePuzzleInfo();
-  toast(t("👑 Premium Revive! শেষ Move ফিরিয়ে নেওয়া হয়েছে","👑 Premium Revive! Last move undone"));
+  pLivesUsed++;recordLifeUse();
+  playGameSound("slide");vibrate(12);renderPuzzle();updatePuzzleInfo();refreshPuzzleLifeBtn();
+  toast(lifeToast("শেষ Move ফিরিয়ে নেওয়া হয়েছে","Last move undone"));
   saveCurrentGame();}
  void checkPuzzleWin(){
   if(isPuzzleSolved()){clearSavedGame("puzzle");pWon=true;pPaused=false;pAwaitStart=false;handler.removeCallbacks(puzzleTick);refreshPuzzleToggle();vibrate(60);
@@ -4461,7 +4493,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   tttFirst=sp().getInt("ttt_first",3);startTttRound(true);showTicTacToeKeep();}
  void startTttRound(boolean resetRound){
   Arrays.fill(ttt,0);Arrays.fill(tttAnim,0);tttOver=false;tttRecorded=false;
-  tttMoveHistory.clear();tttPartialBase=0;tttDeathPoints=0;tttRevives=0;
+  tttMoveHistory.clear();tttPartialBase=0;tttDeathPoints=0;tttLivesUsed=0;
   tttWinner=0;tttWinLine=-1;tttHint=-1;tttBusy=false;tttMoveGen++; // stale computer moves die
   if(resetRound)tttRound=1;
   int starter; // side holding X: 1 = You/Player 1, 2 = Computer/Player 2
@@ -4631,17 +4663,17 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      t("▶ পরের Round","▶ Next Round"));}
    else{feedbackEvent(w==0?"draw":"lose",w==0);
     premiumDialog(w==0?t("🤝 ড্র!","🤝 Draw!"):t("🤖 Computer জিতেছে","🤖 Computer wins"),msg,
-     new String[]{reviveLabel(),t("▶ পরের Round","▶ Next Round"),t("🏠 হোম","🏠 Home")},
+     new String[]{lifeLabel(tttLivesUsed),t("▶ পরের Round","▶ Next Round"),t("🏠 হোম","🏠 Home")},
      new int[]{0,1,1},
-     new Runnable[]{()->reviveTtt(),
+     new Runnable[]{()->useTttLife(),
       ()->{tttRound++;startTttRound(false);showTicTacToeKeep();beginTttRound();},
       ()->showHome()},false);}}
   return true;}
- void reviveTtt(){
-  if(!reviveUnlocked()){reviveGate();return;} // Normal/Free: no revive
+ void useTttLife(){
   if(!tttOver)return;
-  if(tttMode==0&&tttWinner==tttHuman)return; // already won: nothing to revive
-  unrecordForRevive("tictactoe",tttDeathPoints);
+  if(tttMode==0&&tttWinner==tttHuman)return; // already won: no Life needed
+  if(!canUseLife(tttLivesUsed)){lifeGate();return;} // Normal Life used: Premium is unlimited
+  unrecordForLife("tictactoe",tttDeathPoints);
   SharedPreferences.Editor e=sp().edit();
   if(tttMode==1)e.putInt("ttt_2p_games",Math.max(0,sp().getInt("ttt_2p_games",0)-1));
   else if(tttWinner==0)e.putInt("ttt_draws",Math.max(0,sp().getInt("ttt_draws",0)-1));
@@ -4667,9 +4699,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     for(int i=8;i>=0;i--)if(ttt[i]==tttHuman){ttt[i]=0;break;}
    tttTurn=tttHuman;}
   tttOver=false;tttWinner=0;tttWinLine=-1;tttHint=-1;tttBusy=false;
-  tttAwaitStart=false;tttMoveGen++;tttRevives++;
+  tttAwaitStart=false;tttMoveGen++;tttLivesUsed++;
   playGameSound("sparkle");
-  toast(t("👑 Premium Revive! একই Round আবার খেলুন","👑 Premium Revive! Same round continues"));
+  toast(lifeToast("একই Round আবার খেলুন","Same round continues"));
   setBigStart("",false);refreshTttToggle();
   if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());
   if(tttBoard!=null)tttBoard.invalidate();
@@ -4919,7 +4951,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   +"\n🏁 "+num((int)rDistance)+t(" মিটার"," m")
   +"  •  "+(rThrottle>0?"⚡ ":"")+num(raceKmh())+" km/h";}
  int racingScoreNow(){
-  int base=(int)(rDistance/8)+rCoins*25+rOvertaken*10;
+  int base=(int)(rDistance/8)+rCoins*5+rOvertaken*2; // Coin +5, Overtake +2
   return (int)(base*(1f+rRunMode*0.25f));} // snapshot: mid-run mode change can't inflate score
  // ---- Realistic top-down vehicles (v3.0) ----
  // Drawn with real proportions (car length ~2.05x width), layered
@@ -6161,19 +6193,27 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
        it.hornUntil>now?it.hornDir:0,blink,doorOpen);
       if(it.type==3&&it.y>-0.17f){
-       // Clear label from far away, above the taller vault roof.
-       String bl="🏦 Bangladesh Bank • "+num(500)+" 🪙";
-       p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
-       p.setTextSize(Math.max(dp(10.5f),Math.min(dp(15),vw*0.16f)));
-       float bw2=p.measureText(bl)+dp(16),bh2=dp(24);
-       float bx2=Math.max(bw2/2+dp(4),Math.min(W-bw2/2-dp(4),sx));
-       float by2=Math.max(bh2/2+dp(4),sy-vw*0.84f);
-       p.setColor(0xF204120B);
-       cv.drawRoundRect(bx2-bw2/2,by2-bh2/2,bx2+bw2/2,by2+bh2/2,dp(12),dp(12),p);
-       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
-       cv.drawRoundRect(bx2-bw2/2,by2-bh2/2,bx2+bw2/2,by2+bh2/2,dp(12),dp(12),p);
-       p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFF8E7);
-       cv.drawText(bl,bx2,by2+dp(5),p);p.setTypeface(Typeface.DEFAULT);}}
+       // No big floating label over the truck. A small red arrow
+       // bounces above the roof and points down at the bank truck.
+       float aw=Math.max(dp(13),Math.min(dp(24),vw*0.24f));
+       float ah=aw*0.92f;
+       float bounce=animOn()?(float)Math.abs(Math.sin(now/230.0))*dp(6):dp(3);
+       float tipY=Math.max(ah+dp(4),sy-vw*0.58f-bounce);
+       float ax=Math.max(aw/2+dp(3),Math.min(W-aw/2-dp(3),sx));
+       Path arrow=racePath;arrow.reset();
+       arrow.moveTo(ax-aw*0.20f,tipY-ah);
+       arrow.lineTo(ax+aw*0.20f,tipY-ah);
+       arrow.lineTo(ax+aw*0.20f,tipY-ah*0.42f);
+       arrow.lineTo(ax+aw*0.50f,tipY-ah*0.42f);
+       arrow.lineTo(ax,tipY);
+       arrow.lineTo(ax-aw*0.50f,tipY-ah*0.42f);
+       arrow.lineTo(ax-aw*0.20f,tipY-ah*0.42f);
+       arrow.close();
+       p.setStyle(Paint.Style.FILL);p.setColor(0xFFE11D2E);
+       cv.drawPath(arrow,p);
+       p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);
+       p.setStrokeWidth(Math.max(1.2f,dp(1.6f)));p.setColor(0xFFFFFFFF);
+       cv.drawPath(arrow,p);p.setStyle(Paint.Style.FILL);}}
      }catch(Throwable ignored){}} // one vehicle must not blank the rest
     // Overhead sign gantries (v4.9): two, spaced far apart so they
     // do not cover the screen every few seconds. The sign stays
@@ -6590,7 +6630,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rNextBankTruckAtMs=BANK_TRUCK_INTERVAL_MS;
   rBankTruckMs=BANK_TRUCK_INTERVAL_MS;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
-  rRevives=0;rReviveGraceUntilMs=0;
+  rLivesUsed=0;rLifeGraceUntilMs=0;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
   if(racingBoard!=null)racingBoard.invalidate();
@@ -6961,7 +7001,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        toast(t("💰 Bank Bag! +৫০০ Coin","💰 Bank Bag! +500 coins"));
        if(animOn())racingFx.add(new Fx(car.x,playerY-0.08f,
         "+"+num(500)+" 🪙 BANK BAG",0xFFFFD700,0));}
-      else if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+"+num(25)+" 🪙 Coin",0xFFFFD700,0));
+      else if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+"+num(5)+" 🪙 Coin",0xFFFFD700,0));
       continue;}
      if(car.y>1.45f){it.remove();continue;} // fully below board
     }else{
@@ -6969,15 +7009,17 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      float hy=(playerHalfH()+vehHalfH(car))*0.99f;
      if(sweptHit(car.x-prevCarX,prevY-playerY,
         car.x-carX,car.y-playerY,hx,hy)){
-      // Premium Revive grace: no instant second crash after reviving
-      if(System.currentTimeMillis()>=rReviveGraceUntilMs){
+      // Life grace: no instant second crash after using Life
+      if(System.currentTimeMillis()>=rLifeGraceUntilMs){
        // stop exactly at contact, then crash
        finishRacing();return;}}
      if(!car.counted&&prevY<playerY&&car.y>=playerY){
       // crossing moment: whoosh as the car sweeps past
-      car.counted=true;rOvertaken++;feedbackEvent("overtake",true);
+      car.counted=true;rOvertaken++;
+      rOvertakePan=car.x<carX?-1f:car.x>carX?1f:0f;
+      feedbackEvent("overtake",true);
       if(animOn())racingFx.add(new Fx(car.x,playerY,
-       "+"+num(10)+" Overtake",0xFF6EE7B7,0));}
+       "+"+num(2)+" Overtake",0xFF6EE7B7,0));}
      if(car.type==3&&car.droppedBag&&car.y<-0.65f){
       it.remove();continue;} // escaped beyond horizon: free the next cycle
      if(car.type==3&&!car.droppedBag&&car.y>1.20f){
@@ -7023,13 +7065,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   premiumDialog(rScore>=300||rScore>=sp().getInt("best_racing",0)&&rScore>0
     ?t("🏎️ Car Racing শেষ!","🏎️ Car Racing Finished!")
     :t("💥 Crash! Car Racing শেষ","💥 Crash! Race Over"),msg,
-   new String[]{reviveLabel(),t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
+   new String[]{lifeLabel(rLivesUsed),t("↻ আবার খেলুন","↻ Play Again"),t("🏠 হোম","🏠 Home")},
    new int[]{0,1,1},
-   new Runnable[]{()->reviveRacing(),()->showGameSetup("racing"),()->showHome()},false);}
- void reviveRacing(){
-  if(!reviveUnlocked()){reviveGate();return;} // Normal/Free: no revive
+   new Runnable[]{()->useRacingLife(),()->showGameSetup("racing"),()->showHome()},false);}
+ void useRacingLife(){
   if(!rOver)return;
-  unrecordForRevive("racing",rScore);
+  if(!canUseLife(rLivesUsed)){lifeGate();return;} // Normal Life used: Premium is unlimited
+  unrecordForLife("racing",rScore);
   sp().edit().putInt("stat_racing_coins",
    Math.max(0,sp().getInt("stat_racing_coins",0)-rCoins)).apply();
   rPartialBase=rScore/10+(rDistance>100?5:0); // already paid: never twice
@@ -7041,10 +7083,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   clearRaceControls();carVelX=0;carTargetX=carX;
   rSpeedFrac=Math.min(rSpeedFrac,
    RACE_KMH[rRunMode]/(float)RACE_MAX_KMH[rRunMode]*0.6f);
-  rReviveGraceUntilMs=System.currentTimeMillis()+3000;rRevives++;
+  rLifeGraceUntilMs=System.currentTimeMillis()+3000;rLivesUsed++;
   playGameSound("sparkle");
-  toast(t("👑 Premium Revive! একই Race আবার চলছে","👑 Premium Revive! Same race continues"));
-  if(animOn())racingFx.add(new Fx(carX,0.74f,"👑 Revive!",0xFFFFD700,0));
+  toast(lifeToast("একই Race আবার চলছে","Same race continues"));
+  if(animOn())racingFx.add(new Fx(carX,0.74f,lifeUnlimited()?"👑 Life!":"❤️ Life!",0xFFFFD700,0));
   setBigStart("",false);refreshRacingToggle();saveCurrentGame();
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
   if(racingBoard!=null)racingBoard.invalidate();
@@ -7061,14 +7103,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  int durationTier(String key){switch(key){case "1m":return 1;case "3m":return 2;
   case "6m":return 3;case "1y":return 4;default:return 5;}}
  String durationSummary(String key){switch(key){
-  case "1m":return t("👑 সব গেমে Premium Revive • ♾️ Puzzle ও Tic Tac Toe-তে Unlimited Hint • Gold Badge","👑 Premium Revive in every game • ♾️ Unlimited Puzzle & Tic Tac Toe hints • Gold badge");
-  case "3m":return t("১ মাসের সব (Premium Reviveসহ) + Snake Extreme • Car Racing Extreme","All of 1 month (incl. Premium Revive) + Snake Extreme • Car Racing Extreme");
+  case "1m":return t("👑 সব গেমে Unlimited Life • ♾️ Puzzle ও Tic Tac Toe-তে Unlimited Hint • Gold Badge","👑 Unlimited Life in every game • ♾️ Unlimited Puzzle & Tic Tac Toe hints • Gold badge");
+  case "3m":return t("১ মাসের সব (Unlimited Lifeসহ) + Snake Extreme • Car Racing Extreme","All of 1 month (incl. Unlimited Life) + Snake Extreme • Car Racing Extreme");
   case "6m":return t("৩ মাসের সব + Neon Teal Accent","All of 3 months + Neon Teal accent");
   case "1y":return t("৬ মাসের সব + Royal Purple Theme • Royal Gold Accent","All of 6 months + Royal Purple theme • Royal Gold accent");
   default:return t("সব Feature আজীবন + Ocean Theme • Hot Pink Accent • Lifetime Badge","All features for life + Ocean theme • Hot Pink accent • Lifetime badge");}}
  String durationFeatures(String key){switch(key){
-  case "1m":return t("✓ Normal/Free-এর সব Feature\n✓ 👑 Premium Revive — সব গেমে Game Over হলে ওইখান থেকেই আবার শুরু, একই Score/Coin/Level থেকে (Normal/Free-তে নেই)\n✓ ♾️ Puzzle ও Tic Tac Toe-তে Unlimited Hint — কোনো Limit নেই, খেলা শেষ না হওয়া পর্যন্ত বারবার নেওয়া যাবে (board-এ visual clue)\n✓ Gold Member Badge\n✓ Ad-free, গেম Offline","✓ All Normal/Free features\n✓ 👑 Premium Revive — continue from game over in every game with the same score/coins/level (not in Normal/Free)\n✓ ♾️ Unlimited hints in Puzzle & Tic Tac Toe — no limit, keep taking hints until the game ends (visual clue in board)\n✓ Gold Member badge\n✓ Ad-free, games offline");
-  case "3m":return t("✓ ১ মাসের সব Feature (👑 Premium Revive ও Puzzle/Tic Tac Toe-তে ♾️ Unlimited Hintসহ)\n✓ Snake Extreme Speed\n✓ Car Racing Extreme Mode","✓ All 1-month features (incl. 👑 Premium Revive & ♾️ unlimited Puzzle & Tic Tac Toe hints)\n✓ Snake Extreme speed\n✓ Car Racing Extreme mode");
+  case "1m":return t("✓ Normal/Free-এর সব Feature\n✓ 👑 Unlimited Life — সব গেমে Game Over হলে ওইখান থেকেই বারবার আবার শুরু, একই Score/Coin/Level থেকে (Normal/Free-তে প্রতি খেলায় ১টি Life)\n✓ ♾️ Puzzle ও Tic Tac Toe-তে Unlimited Hint — কোনো Limit নেই, খেলা শেষ না হওয়া পর্যন্ত বারবার নেওয়া যাবে (board-এ visual clue)\n✓ Gold Member Badge\n✓ Ad-free, গেম Offline","✓ All Normal/Free features\n✓ 👑 Unlimited Life — continue from game over again and again in every game with the same score/coins/level (Normal/Free gets 1 Life per game)\n✓ ♾️ Unlimited hints in Puzzle & Tic Tac Toe — no limit, keep taking hints until the game ends (visual clue in board)\n✓ Gold Member badge\n✓ Ad-free, games offline");
+  case "3m":return t("✓ ১ মাসের সব Feature (👑 Unlimited Life ও Puzzle/Tic Tac Toe-তে ♾️ Unlimited Hintসহ)\n✓ Snake Extreme Speed\n✓ Car Racing Extreme Mode","✓ All 1-month features (incl. 👑 Unlimited Life & ♾️ unlimited Puzzle & Tic Tac Toe hints)\n✓ Snake Extreme speed\n✓ Car Racing Extreme mode");
   case "6m":return t("✓ ৩ মাসের সব Feature\n✓ Neon Teal Accent Color","✓ All 3-month features\n✓ Neon Teal accent colour");
   case "1y":return t("✓ ৬ মাসের সব Feature\n✓ Royal Purple Theme\n✓ Royal Gold Accent Color","✓ All 6-month features\n✓ Royal Purple theme\n✓ Royal Gold accent colour");
   default:return t("✓ ১ বছরের সব Feature — আজীবন\n✓ Ocean Theme\n✓ Hot Pink Accent Color\n✓ Exclusive Lifetime Badge\n✓ মেয়াদ শেষ হওয়ার চিন্তা নেই","✓ All 1-year features — for life\n✓ Ocean theme\n✓ Hot Pink accent colour\n✓ Exclusive Lifetime badge\n✓ No expiry to worry about");}}
