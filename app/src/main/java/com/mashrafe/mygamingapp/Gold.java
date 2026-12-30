@@ -39,7 +39,7 @@ public class Gold{
   for(int i=0;i<4;i++){int idx=ALPHABET.indexOf(code.charAt(i));if(idx<0)return -1;v=v*32+idx;}return v;}
  // Feature tier thresholds (cumulative).
  public static final int TIER_QUIZ_EXTRA=1;      // 1 month: extra quiz categories/questions
- public static final int TIER_PUZZLE_HINT=1;     // 1 month: unlimited Puzzle hints
+ public static final int TIER_TTT_HINT=1;     // 1 month: unlimited Tic Tac Toe hints
  public static final int TIER_LIFE=1;          // 1 month: Unlimited Life in every game (Normal/Free: 1 Life per game/run)
  public static final int TIER_LIFELINE=2;        // 3 months: unlimited 50/50 lifelines
  public static final int TIER_SNAKE_EXTREME=2;   // 3 months: Snake Extreme speed

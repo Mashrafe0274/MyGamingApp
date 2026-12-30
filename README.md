@@ -1,8 +1,8 @@
 # My Gaming App
 
-৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
+৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 6.2 (versionCode 53)
+- **Version:** 6.3 (versionCode 54)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -11,8 +11,6 @@
 
 - **🐍 Snake:** Canvas Board, Swipe + On-screen বোতাম, ৪টি Speed (Extreme = Gold ⭐),
   Score/High Score, Pause/Resume, Game Over / নতুন সেরা Score-এ Confetti
-- **🧩 Puzzle:** Sliding Tile 3×3 ও 4×4, Move Count, Timer, সবসময় সমাধানযোগ্য Shuffle,
-  Hint (Free দিনে ৩টি, Gold-এ Unlimited ⭐), সেরা সময়/Move
 - **❌⭕ Tic Tac Toe:** Computer-এর বিপক্ষে Easy/Normal/Hard/Extreme
   বা এক ফোনে ২ জন; প্রথম চাল Default পালা করে (এই Round Computer,
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
@@ -30,7 +28,7 @@
   wave-এ আসে (traffic braking-সহ)। v3.3: ৫ Lane-এর Road, আরো ছোট
   গাড়ি, Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রাখে — যাওয়ার জায়গা
   সবসময় থাকবে; ~60fps (16ms tick) smooth চলাচল
-- Hint শুধু Puzzle ও Tic Tac Toe-তে (Snake/Car Racing-এ Hint নেই);
+- Hint শুধু Tic Tac Toe-তে (Snake/Car Racing-এ Hint নেই);
   Points/Score সব গেমের HUD-এ বড় ও স্পষ্ট
   (খেলার মাঝে Speed বদলালেও খেলা থাকে)
 
@@ -65,7 +63,7 @@ Code = সব Feature); v1.3-এর আগে চালু করা Membership 
 
 | মেয়াদ | যা যা খুলবে (আগের মেয়াদের সবসহ) |
 |---|---|
-| ১ মাস | Extra Quiz Category/প্রশ্ন, Puzzle-এ Unlimited Hint, সব গেমে Unlimited Life (Game Over হলে ওইখান থেকে বারবার আবার শুরু; Normal/Free-তে প্রতি খেলায় ১টি Life), Gold Badge |
+| ১ মাস | Tic Tac Toe-তে Unlimited Hint, Coin Shop-এ ৫০% ছাড়, সব গেমে Unlimited Life (Game Over হলে ওইখান থেকে বারবার আবার শুরু; Normal/Free-তে প্রতি খেলায় ১টি Life), Gold Badge |
 | ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, Car Racing Extreme |
 | ৬ মাস | + Quiz Hard Mode (দ্বিগুণ Points), Neon Teal Accent |
 | ১ বছর | + Royal Purple Theme, Royal Gold Accent |
@@ -82,8 +80,7 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 
 **Feature পেজ (v5.9-এ নতুন করে সাজানো):** সব Feature পেজ, Gold Member
 পেজ ও Welcome Intro-র শেষ পেজে Feature-গুলো Category অনুযায়ী সাজানো
-(গেমসমূহ, Life ও Hint, Car Racing-এর Fuel/Bangladesh Bank Truck, Snake/
-Puzzle/Tic Tac Toe, Points/Badge, Theme/Profile, App-এর সুবিধা, Membership)।
+(গেমসমূহ, Life ও Hint, Car Racing-এর Fuel/Bangladesh Bank Truck, Snake/Tic Tac Toe, Points/Badge, Theme/Profile, App-এর সুবিধা, Membership)।
 প্রতিটি সারিতে Feature-এর নাম, **🆓 Normal/Free**-তে কেমন আর
 **👑 Premium/Gold**-এ কেমন — ছোট করে পাশাপাশি; ✅ মানে আছে, 👑 মানে
 শুধু Premium-এ বাড়তি (সোনালি করে চিহ্নিত)। উপরে "সহজ কথায়"
@@ -97,8 +94,8 @@ Puzzle/Tic Tac Toe, Points/Badge, Theme/Profile, App-এর সুবিধা, 
 - **Game Sound (v3.3):** প্রতিটি গেমে ঘটনা অনুযায়ী আসল শব্দ —
   Car Racing-এ Engine-এর চলমান শব্দ (Speed অনুযায়ী Pitch বদলায়),
   গাড়ি Cross/Overtake করলে Whoosh, Coin, Crash, জোরে Steering-এ
-  Tyre-এর শব্দ; Snake-এ খাওয়া ও ঘোরার শব্দ, Game Over; Puzzle-এ
-  Tile সরার শব্দ ও জয়ের সুর; Tic Tac Toe-তে X/O, জয়/হার/ড্র —
+  Tyre-এর শব্দ; Snake-এ হিস্‌স, ব্যাঙ/ইঁদুর/ফড়িংয়ের ডাক, খাওয়া ও
+  ঘোরার শব্দ, Game Over; Tic Tac Toe-তে X/O, জয়/হার/ড্র —
   Sound শুধু গেমের ভেতরে, Effect/Song Volume Settings-এ আলাদা।
   সব গেম আরো Smooth: Racing ~60fps, Snake ধাপের মাঝে Glide করে
 - **Welcome Splash (v3.2):** প্রতিবার App খুললেই প্রথমে Logo, App-এর নাম
@@ -294,4 +291,23 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
 - **❌⭕ Tic Tac Toe:** Tournament, 5×5 Board, ১৫ সেকেন্ডের Move Timer,
   Streak Fire, Champion Badge, Freeze/Shield/Double/Mystery Power, X/O Theme,
   Night/Rain। Online Multiplayer Offline App-এ সম্ভব নয় (Server লাগবে)
-- Puzzle-এ নতুন Feature যোগ হয়নি (আগের মতোই)
+
+## v6.3 — Puzzle বাদ, Premium Home, Shop Preview ও Full Bug Fix
+
+- 🧩 Puzzle গেম পুরো App থেকে বাদ — এখন ৩টি গেম: Car Racing, Snake,
+  Tic Tac Toe (৫৩টি Badge, ৮টি Category)। পুরোনো Points/Level কমবে না
+- 🛒 Coin Shop/Garage/সব Setup Screen এখন পুরো Scroll হয়, Option ছোট
+  Compact — এক পেজে ধরানোর মতো; নিচের Button আর কেটে যায় না
+- 🚗 Coin Shop/Garage-এ গাড়ির আসল Preview + দাম সবসময় দেখা যায়;
+  ৬টি আলাদা Car Type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup) —
+  Type বদলালে খেলার গাড়িও বদলায়। Snake Skin/X/O Theme-এর পাশেও
+  Coin Shop বোতাম, দামসহ
+- 🛒 কেনার আগে Yes/No Confirmation — দাম, ছাড়, Coin ও কেনার পরের
+  Coin দেখে তবেই কিনবেন; Premium/Gold-এ ৫০% ছাড়
+- 🏠 Home নতুন Premium Design — Level/Points/Button আর কাটে না;
+  নিচের Navigation Button সব Screen-এ একই Size
+- 🐛 Full Audit Fix: Life-এ Mission/Weekly দ্বিগুণ নয়, Race Finish-এর
+  পর Life নয়, Save/Continue-এ Police/Rival/Pickup থাকে, Snake Life
+  Reset নয়, Tic Tac Toe Freeze একবারই ও Timer Dialog-এ থামে,
+  Backup Restore-এ Garage/Shop/Mission Data থাকে, Back Navigation,
+  Rotation-এ লেখা থাকে, Birthday তারিখ বসানো যায়
