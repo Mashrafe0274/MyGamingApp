@@ -46,13 +46,16 @@ public class MainActivity extends Activity{
  boolean suppressCelebrateSound=false;LinkedList<Point> prevSnake=new LinkedList<>();long sLastStepMs=0;
  // snake
  static final int GRID=20;LinkedList<Point> snake=new LinkedList<>();Point food=new Point(14,10);
- // v4.4 food a real snake eats: 0=frog 1=mouse 2=egg; every 3-4 normal
+ // food a real snake eats: 0=frog 1=mouse 2=egg 3=grasshopper;
+ // every 3-4 normal
  // foods the next one is a SPECIAL golden egg that grows the snake by
  // TWO segments (normal food = one segment).
  int sFoodKind=0,sFoodEaten=0,sSinceSpecial=0,sNextSpecialIn=3,sGrowPending=0;
  boolean sFoodSpecial=false;
- // v4.5 ambient life: the snake hisses now and then, and a living
- // frog/mouse prey calls occasionally (eggs stay silent).
+ // Ambient life: the snake hisses now and then, and living prey
+ // (frog / mouse / grasshopper) calls occasionally; eggs stay silent.
+ // v5.0: these are bundled WAVs played through SoundPool — the old
+ // on-device synth AudioTracks were not reliably audible on phone.
  long sNextHissAtMs=0,sNextPreyCallAtMs=0;Random sSoundRandom=new Random();
  long sNextTickAtMs=0,sLastEatAtMs=0,sCrashAtMs=0;int sLastGrowSeg=0;String sOverReason="";Point sCrashCell=null;
  final Paint snakePaint=new Paint(Paint.ANTI_ALIAS_FLAG);final Path snakePath=new Path();
@@ -89,7 +92,10 @@ public class MainActivity extends Activity{
   if(qTime<=0){answerQuiz(-1,null);return;}handler.postDelayed(this,250);}};
  // car racing (replaced Fruit Catch in v2.8)
  static class TrafficCar{float x,y,rel,curRel,targetX=-1;long hornUntil=0;int hornDir=0;int color,type,variant;boolean coin,counted;
-  // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast)
+  // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast),
+  // 3 = rare BANK truck: rear door opens, drops a 500-coin bag
+  int coinValue=1;boolean bag=false,droppedBag=false,announced=false;
+  long doorStartMs=0;
   TrafficCar(float x,float y,float rel,int color,boolean coin){
    this.x=x;this.y=y;this.rel=rel;this.curRel=rel;this.color=color;this.coin=coin;}}
  // Real drawn sizes (board fractions). Player car is drawn carW x carH
@@ -100,11 +106,11 @@ public class MainActivity extends Activity{
  float raceCarWpx(){float W=rBoardW>0?rBoardW:dp(360);
   return Math.min(W*0.104f,dp(46));} // v3.3 even smaller cars, 5 lanes
  float raceCarHpx(){return raceCarWpx()*2.05f;}
- float vehScaleW(TrafficCar v){return v.coin?0:v.type==1?1.02f:v.type==2?0.62f:v.variant==2?1.02f:0.96f;}
- float vehScaleH(TrafficCar v){return v.coin?0:v.type==1?1.40f:v.type==2?0.92f:v.variant==1?0.90f:v.variant==2?1.04f:0.96f;}
+ float vehScaleW(TrafficCar v){return v.coin?0:v.type==3?1.08f:v.type==1?1.02f:v.type==2?0.62f:v.variant==2?1.02f:0.96f;}
+ float vehScaleH(TrafficCar v){return v.coin?0:v.type==3?1.44f:v.type==1?1.40f:v.type==2?0.92f:v.variant==1?0.90f:v.variant==2?1.04f:0.96f;}
  float vehHalfW(TrafficCar v){
   // logical half-width matching the drawn rear-view body (v4.9)
-  return v.coin?0.030f:0.068f*vehScaleW(v)/0.96f;}
+  return v.coin?(v.bag?0.048f:0.030f):0.068f*vehScaleW(v)/0.96f;}
  float vehHalfH(TrafficCar v){float H=rBoardH>0?rBoardH:dp(520);
   return v.coin?dp(11)/H:raceCarHpx()*vehScaleH(v)/2f/H;}
  float playerHalfW(){return 0.068f;} // matches drawn player body
@@ -122,7 +128,7 @@ public class MainActivity extends Activity{
  static final int[] RACE_MAX_KMH={180,200,220,240};
  static final int[] RACE_KMH={65,95,130,160}; // cruising km/h per mode
  static final float RACE_MAX_REL=0.98f; // v3.9 board speed at 180 km/h (240 -> 1.31 heights/s, speed feel matches km/h)
- int rMode=0,rRunMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
+ int rMode=0,rRunMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rBankTruckMs=0,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
  boolean rLeftHeld=false,rRightHeld=false,rBrakeHeld=false,rSpeedHeld=false; // multi-touch state
  void syncRaceControls(){rSteerDir=rLeftHeld&&!rRightHeld?-1:rRightHeld&&!rLeftHeld?1:0;
   rThrottle=rBrakeHeld?-1:rSpeedHeld?1:0;} // brake wins if both pedals held
@@ -417,6 +423,10 @@ public class MainActivity extends Activity{
    case "engineRev":file="engine_rev.wav";break;
    case "horn":file="horn.wav";break;
    case "eat":file="eat.wav";break;
+   case "snakeHiss":file="snake_hiss.wav";break;
+   case "frogCroak":file="frog_croak.wav";break;
+   case "mouseSqueak":file="mouse_squeak.wav";break;
+   case "insectChirp":file="insect_chirp.wav";break;
    case "slide":file="slide.wav";break;
    case "tttX":file="ttt_x.wav";break;
    case "tttO":file="ttt_o.wav";break;
@@ -426,28 +436,48 @@ public class MainActivity extends Activity{
    int id=premiumSoundId(file);
    if(id==0||!premiumLoaded.contains(id))return false;
    float v=effectVolume()/100f;
-   return premiumPool.play(id,v,v,1,0,1f)!=0;
+   // Animal calls must be clearly heard over background music while
+   // still respecting a low user volume setting proportionally.
+   if(event.equals("snakeHiss")||event.equals("frogCroak")
+    ||event.equals("mouseSqueak")||event.equals("insectChirp"))
+    v=Math.min(1f,v*1.3f);
+   return premiumPool.play(id,v,v,2,0,1f)!=0;
   }catch(Throwable e){return false;}}
- void playGameSound(String event){
-  if(!soundAllowedHere(event)||!sp().getBoolean("sound",true)||effectVolume()==0)return;
+ void preloadSnakeSounds(){
+  // Start loading before play begins so the first hiss/prey call is
+  // not lost while SoundPool decodes the WAV files.
+  premiumSoundId("snake_hiss.wav");premiumSoundId("frog_croak.wav");
+  premiumSoundId("mouse_squeak.wav");premiumSoundId("insect_chirp.wav");
+  premiumSoundId("eat.wav");}
+ boolean isSnakeAmbientSound(String event){
+  return event.equals("snakeHiss")||event.equals("frogCroak")
+   ||event.equals("mouseSqueak")||event.equals("insectChirp");}
+ boolean playGameSound(String event){
+  if(!soundAllowedHere(event)||!sp().getBoolean("sound",true)||effectVolume()==0)return false;
   long nowMs=System.currentTimeMillis();
-  if(event.equals("turn")){if(nowMs-lastTurnSoundMs<110)return;lastTurnSoundMs=nowMs;}
-  if(event.equals("steer")){if(nowMs-lastSteerSoundMs<500)return;lastSteerSoundMs=nowMs;}
-  if(event.equals("snakeHiss")&&nowMs-lastSnakeHissSoundMs<2500)return;
-  if(event.equals("snakeHiss"))lastSnakeHissSoundMs=nowMs;
-  if((event.equals("frogCroak")||event.equals("mouseSqueak"))
-   &&nowMs-lastPreySoundMs<2500)return;
-  if(event.equals("frogCroak")||event.equals("mouseSqueak"))lastPreySoundMs=nowMs;
+  if(event.equals("turn")){if(nowMs-lastTurnSoundMs<110)return false;lastTurnSoundMs=nowMs;}
+  if(event.equals("steer")){if(nowMs-lastSteerSoundMs<500)return false;lastSteerSoundMs=nowMs;}
+  if(event.equals("snakeHiss")&&nowMs-lastSnakeHissSoundMs<2500)return false;
+  if((event.equals("frogCroak")||event.equals("mouseSqueak")
+   ||event.equals("insectChirp"))&&nowMs-lastPreySoundMs<2500)return false;
+  if(isSnakeAmbientSound(event)){
+   // Real bundled animal sound in EVERY sound style. If SoundPool is
+   // still loading, report failure so the scheduler retries shortly
+   // instead of silently swallowing the call (the v4.9 bug).
+   preloadSnakeSounds();
+   if(!playBundledSound(event))return false;
+   if(event.equals("snakeHiss"))lastSnakeHissSoundMs=nowMs;
+   else lastPreySoundMs=nowMs;
+   return true;}
   String style=sp().getString("sound_style","classic");
   // Custom audio only replaces the generic start/win moments; every
   // game event keeps its own related sound (overtake whoosh, coin,
   // crash, eat, slide, X/O...) so gameplay always sounds like itself.
   if("custom".equals(style)&&customSoundFile().exists()
    &&(event.equals("start")||event.equals("win")||event.equals("unlock")
-    ||event.equals("correct"))){playEffectFile(customSoundFile());return;}
-  if("classic".equals(style)&&playBundledSound(event))return;
-  boolean ambientSound=event.equals("snakeHiss")||event.equals("frogCroak")||event.equals("mouseSqueak");
-  synchronized(activeTracks){if(activeTracks.size()>=(ambientSound?7:4))return;}
+    ||event.equals("correct"))){playEffectFile(customSoundFile());return true;}
+  if("classic".equals(style)&&playBundledSound(event))return true;
+  synchronized(activeTracks){if(activeTracks.size()>=4)return false;}
   final int volume=effectVolume();final String atScreen=screen;
   new Thread(()->{
    try{
@@ -472,6 +502,7 @@ public class MainActivity extends Activity{
      try{track.release();}catch(Throwable ignored){}},totalMs+140);
    }catch(Throwable ignored){}
   }).start();
+  return true;
  }
  // On-device synthesis of recognisable, event-related sounds (no
  // bundled audio): filtered-noise whoosh for overtaking, engine rev,
@@ -1375,7 +1406,7 @@ public class MainActivity extends Activity{
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
     "Car Racing",
-    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins — Easy/Normal/Hard modes, distance and score")},
+    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, বিরল 🏦 Bangladesh Bank Truck-এর পেছনের দরজা থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the rare 🏦 Bangladesh Bank Truck 500-coin bag — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
@@ -1395,7 +1426,7 @@ public class MainActivity extends Activity{
    {"👤",t("Profile, ভাষা ও Sound","Profile, language & sound"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Profile, ভাষা ও Sound","Profile, language & sound"),
-    t("Member Card (চাপ দিলে Flip হয়ে গেম অনুযায়ী Points), নাম, Bio, Gallery ছবি — খালি থাকলে লুকানো থাকে; বাংলা/English; গেম অনুযায়ী আসল শব্দ (Engine, Overtake Whoosh, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুরের ডাক, খাওয়া/ঘোরা, Puzzle Tile, X/O) + ৫টি Built-in Style, Custom Sound, Background Song, আলাদা Volume — Sound শুধু গেমের ভেতরে, App-এর অন্য কোথাও Click-এ কোনো শব্দ নয়","Member Card (tap to flip for points by game), name, bio, gallery photo — empty fields stay hidden; Bangla/English; related in-game sounds (engine, overtaking whoosh, coin, crash, snake hiss, frog/mouse calls, eat/turn, puzzle tile, X/O) + 5 built-in styles, custom sound, background song, separate volumes — sound only inside games, taps elsewhere are silent")},
+    t("Member Card (চাপ দিলে Flip হয়ে গেম অনুযায়ী Points), নাম, Bio, Gallery ছবি — খালি থাকলে লুকানো থাকে; বাংলা/English; গেম অনুযায়ী আসল শব্দ (Engine, Overtake Whoosh, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুর/ফড়িংয়ের ডাক, খাওয়া/ঘোরা, Puzzle Tile, X/O) + ৫টি Built-in Style, Custom Sound, Background Song, আলাদা Volume — Sound শুধু গেমের ভেতরে, App-এর অন্য কোথাও Click-এ কোনো শব্দ নয়","Member Card (tap to flip for points by game), name, bio, gallery photo — empty fields stay hidden; Bangla/English; related in-game sounds (engine, overtaking whoosh, coin, crash, snake hiss, frog/mouse/grasshopper calls, eat/turn, puzzle tile, X/O) + 5 built-in styles, custom sound, background song, separate volumes — sound only inside games, taps elsewhere are silent")},
    {"🔒",t("Lock, Backup ও Update","Lock, backup & updates"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Lock, Backup ও Update","Lock, backup & updates"),
@@ -1790,7 +1821,9 @@ public class MainActivity extends Activity{
   StringBuilder fb=new StringBuilder();
   for(TrafficCar it:traffic)fb.append(it.x).append(",").append(it.y).append(",")
    .append(it.rel).append(",").append(it.color).append(",")
-   .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type).append(";");
+   .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type)
+     .append(",").append(it.bag?1:0).append(",").append(it.coinValue)
+     .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0).append(";");
   out.putString("racing_traffic",fb.toString());}
  boolean restoreInstanceState(Bundle b){
   memberCardFlipped=b.getBoolean("member_flipped",false);
@@ -1813,7 +1846,7 @@ public class MainActivity extends Activity{
     sDir=b.getInt("snake_dir",1);sNextDir=b.getInt("snake_next",sDir);sScore=b.getInt("snake_score",0);
     sSpeed=Math.max(0,Math.min(3,b.getInt("snake_speed",1)));sOver=b.getBoolean("snake_over",false);
     sRecorded=b.getBoolean("snake_recorded",false);sPaused=true;sRunning=false;
-    sFoodKind=Math.max(0,Math.min(2,b.getInt("snake_food_kind",0)));
+    sFoodKind=Math.max(0,Math.min(3,b.getInt("snake_food_kind",0)));
     sFoodSpecial=b.getBoolean("snake_food_special",false);
     sFoodEaten=b.getInt("snake_food_eaten",0);sSinceSpecial=b.getInt("snake_since_special",0);
     sNextSpecialIn=Math.max(3,Math.min(4,b.getInt("snake_next_special",3)));
@@ -1849,7 +1882,13 @@ public class MainActivity extends Activity{
      String[] f=part.split(",");if(f.length<6)continue;
      TrafficCar it=new TrafficCar(Float.parseFloat(f[0]),Float.parseFloat(f[1]),
       Float.parseFloat(f[2]),Integer.parseInt(f[3]),"1".equals(f[4]));
-     it.counted="1".equals(f[5]);if(f.length>6)it.type=Integer.parseInt(f[6]);traffic.add(it);}
+     it.counted="1".equals(f[5]);
+     if(f.length>6)it.type=Math.max(0,Math.min(3,Integer.parseInt(f[6])));
+     if(f.length>10){it.bag="1".equals(f[7]);
+      it.coinValue=Math.max(1,Integer.parseInt(f[8]));
+      it.droppedBag="1".equals(f[9]);it.announced="1".equals(f[10]);
+      if(it.droppedBag)it.doorStartMs=1;}
+     traffic.add(it);}
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
     int keepRMode=rMode;showRacing();rMode=keepRMode;rRunMode=keepRMode;
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
@@ -2013,7 +2052,9 @@ public class MainActivity extends Activity{
     StringBuilder sb=new StringBuilder();
     for(TrafficCar it:traffic)sb.append(it.x).append(",").append(it.y).append(",")
      .append(it.rel).append(",").append(it.color).append(",")
-     .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type).append(";");
+     .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type)
+     .append(",").append(it.bag?1:0).append(",").append(it.coinValue)
+     .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0).append(";");
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
      +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb+"|"+rElapsedMs+"|"
      +roadOffset+"|"+rSpeedFrac);}
@@ -2082,7 +2123,7 @@ public class MainActivity extends Activity{
     if(snake.isEmpty())throw new IllegalStateException("empty snake");
     sDir=Math.max(0,Math.min(3,sDir));sNextDir=Math.max(0,Math.min(3,sNextDir));
     sPartialBase=Integer.parseInt(f[6]);sOver=false;sRecorded=false;
-    sFoodKind=f.length>7?Math.max(0,Math.min(2,Integer.parseInt(f[7]))):0;
+    sFoodKind=f.length>7?Math.max(0,Math.min(3,Integer.parseInt(f[7]))):0;
     sFoodSpecial=f.length>8&&"1".equals(f[8]);
     sFoodEaten=f.length>9?Integer.parseInt(f[9]):sScore/10;
     sSinceSpecial=f.length>10?Integer.parseInt(f[10]):0;
@@ -2123,7 +2164,11 @@ public class MainActivity extends Activity{
     TrafficCar tc=new TrafficCar(Float.parseFloat(it[0]),Float.parseFloat(it[1]),
      Float.parseFloat(it[2]),Integer.parseInt(it[3]),"1".equals(it[4]));
     tc.counted="1".equals(it[5]);
-    if(it.length>6)tc.type=Math.max(0,Math.min(2,Integer.parseInt(it[6])));
+    if(it.length>6)tc.type=Math.max(0,Math.min(3,Integer.parseInt(it[6])));
+    if(it.length>10){tc.bag="1".equals(it[7]);
+     tc.coinValue=Math.max(1,Integer.parseInt(it[8]));
+     tc.droppedBag="1".equals(it[9]);tc.announced="1".equals(it[10]);
+     if(tc.droppedBag)tc.doorStartMs=1;}
     tc.variant=tc.type==0?Math.abs(tc.color)%4:0;traffic.add(tc);}
    // v4.6: restore clock/road/speed too (old saves: cruising speed,
    // fresh road) so Continue never starts frozen at 0 km/h.
@@ -2312,14 +2357,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "/day, Premium/Gold unlimited ∞ (no limit). One tap shows one clue; after your move it clears — tap Hint again for the next clue. You make the move.");
   switch(game){
    case "snake":title=t("🐍 Snake — কীভাবে খেলবেন","🐍 Snake — How to play");
-    msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।\n\n🔊 খেলার মাঝে মাঝে সাপের হিস্‌স শব্দ শোনা যাবে; ব্যাঙ বা ইঁদুর থাকলে মাঝে মাঝে তাদের ডাকও শোনা যাবে।",
-      "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.\n\n🔊 The snake hisses occasionally while playing, and a frog or mouse prey may call now and then.");break;
+    msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর, 🦗 ফড়িং আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।\n\n🔊 খেলার মাঝে মাঝে সাপের হিস্‌স শব্দ শোনা যাবে; ব্যাঙ, ইঁদুর বা ফড়িং থাকলে মাঝে মাঝে তাদের নিজের ডাকও শোনা যাবে।",
+      "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice, 🦗 grasshoppers and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.\n\n🔊 The snake hisses occasionally while playing, and a frog, mouse or grasshopper prey may call now and then.");break;
    case "puzzle":title=t("🧩 Puzzle — কীভাবে খেলবেন","🧩 Puzzle — How to play");
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 অনেকক্ষণ চালালে মাঝে মাঝে (প্রথমবার ২–৩ মিনিট পর, তারপর ৪–৬ মিনিট পরপর) সুন্দর Bangladesh Bank Truck আসবে — পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে, ব্যাগটা তুলে নিলেই ৫০০ Coin!\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 Drive long enough and a beautiful Bangladesh Bank Truck appears now and then (first after 2–3 minutes, then every 4–6 minutes) — its rear door opens and drops a 500-coin bag; collect the bag for 500 coins!\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n")+hintFree;}
@@ -2559,7 +2604,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void addGameCards(LinearLayout l){
   gameCard(l,"❌⭕","Tic Tac Toe","",
    "⭐ "+t("Tic Tac Toe Points: ","Tic Tac Toe points: ")+num(gamePoints("tictactoe"))+"  •  "+t("জয়: ","Wins: ")+num(sp().getInt("ttt_wins",0)),()->enterGame("tictactoe"));
-  gameCard(l,"🐍","Snake",t("ব্যাঙ, ইঁদুর, ডিম খেয়ে লম্বা হোন — Special সোনালি ডিমে ২ ভাগ বড়! বামে ◀ ▶, ডানে ▲ ▼।","Eat frogs, mice & eggs to grow — special golden egg = +2 segments! ◀ ▶ left, ▲ ▼ right."),
+  gameCard(l,"🐍","Snake",t("ব্যাঙ, ইঁদুর, ফড়িং, ডিম খেয়ে লম্বা হোন — Special সোনালি ডিমে ২ ভাগ বড়! বামে ◀ ▶, ডানে ▲ ▼।","Eat frogs, mice, grasshoppers & eggs to grow — special golden egg = +2 segments! ◀ ▶ left, ▲ ▼ right."),
    "⭐ "+t("Snake Points: ","Snake points: ")+num(gamePoints("snake"))+"  •  "+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0)),()->enterGame("snake"));
   gameCard(l,"🧩",t("Puzzle (স্লাইডিং ধাঁধা)","Sliding Puzzle"),t("টাইল সাজিয়ে ১, ২, ৩… ক্রম মেলান। 3×3 ও 4×4 দুটোই আছে।","Slide tiles into 1, 2, 3… order. 3×3 and 4×4."),
    "⭐ "+t("Puzzle Points: ","Puzzle points: ")+num(gamePoints("puzzle"))+(sp().getInt("best_puzzle_time3",0)>0?"  •  "+t("সেরা সময় (3×3): ","Best time (3×3): ")+num(sp().getInt("best_puzzle_time3",0))+t(" সেকেন্ড"," sec"):t("  •  এখনো খেলা হয়নি","  •  Not played yet")),()->enterGame("puzzle"));
@@ -3143,55 +3188,58 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
    cv.drawRoundRect(dp(2),dp(2),getWidth()-dp(2),getHeight()-dp(2),dp(18),dp(18),p);
    p.setStyle(Paint.Style.FILL);
-   // food a real snake eats (v4.4): frog / mouse / egg, drawn in code
+   // food a real snake eats: frog / mouse / egg / grasshopper, drawn in code
    // with shadow + outline so it pops on the dark board. Every 3-4
    // normal foods the next is a SPECIAL golden egg (glow + sparkles)
    // that grows the snake by TWO segments instead of one.
    long now=System.currentTimeMillis();
    float fx=(food.x+0.5f)*cell,fy=(food.y+0.5f)*cell;
    float bob=animOn()?cell*0.03f*(float)Math.sin(now/260.0):0;
-   p.setColor(0x55000000);cv.drawOval(fx-cell*0.36f,fy+cell*0.30f,fx+cell*0.36f,fy+cell*0.47f,p);
+   p.setColor(0x55000000);cv.drawOval(fx-cell*0.27f,fy+cell*0.24f,fx+cell*0.27f,fy+cell*0.38f,p);
    if(animOn()){float ring=((now%1100)/1100f);
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(sFoodSpecial?2.2f:1.5f));
     p.setColor(sFoodSpecial?Color.argb((int)(220*(1-ring)),0xFF,0xD7,0x00)
      :Color.argb((int)(140*(1-ring)),0xFB,0x71,0x85));
-    cv.drawCircle(fx,fy+bob,cell*(0.42f+0.42f*ring),p);p.setStyle(Paint.Style.FILL);}
-   // Food is drawn 1.45 cells wide with a bright halo so frog /
-   // mouse / egg are unmistakable at phone size (v4.9).
-   p.setColor(sFoodSpecial?0x66FFD700:0x44FEF9C3);
-   cv.drawCircle(fx,fy+bob,cell*0.82f,p);
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.6f,cell*0.07f));
-   p.setColor(sFoodSpecial?0xFFFFD700:0xAAFEF9C3);
-   cv.drawCircle(fx,fy+bob,cell*0.82f,p);p.setStyle(Paint.Style.FILL);
+    cv.drawCircle(fx,fy+bob,cell*(0.34f+0.30f*ring),p);p.setStyle(Paint.Style.FILL);}
+   // Food is a NORMAL size (v5.0): about 0.92 cell wide, clear from
+   // its outline/label but never bigger than the snake's head area.
+   // The v4.9 1.45-cell food was oversized (user feedback).
+   p.setColor(sFoodSpecial?0x55FFD700:0x33FEF9C3);
+   cv.drawCircle(fx,fy+bob,cell*0.54f,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.3f,cell*0.05f));
+   p.setColor(sFoodSpecial?0xFFFFD700:0x88FEF9C3);
+   cv.drawCircle(fx,fy+bob,cell*0.54f,p);p.setStyle(Paint.Style.FILL);
    if(sFoodSpecial){
-    p.setShader(new RadialGradient(fx,fy+bob,cell*0.95f,
-     new int[]{0xAAFFD700,0x44FFD700,0x00FFD700},null,Shader.TileMode.CLAMP));
-    cv.drawCircle(fx,fy+bob,cell*0.95f,p);p.setShader(null);
-    drawEgg(cv,p,fx,fy+bob,cell*1.55f,true,now);
+    p.setShader(new RadialGradient(fx,fy+bob,cell*0.68f,
+     new int[]{0x88FFD700,0x33FFD700,0x00FFD700},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(fx,fy+bob,cell*0.68f,p);p.setShader(null);
+    drawEgg(cv,p,fx,fy+bob,cell*1.02f,true,now);
     // twinkling sparkles around it
     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
     for(int i=0;i<4;i++){double a=i*Math.PI/2+now/700.0;
-     float sxp=fx+(float)Math.cos(a)*cell*0.58f,syp=fy+bob+(float)Math.sin(a)*cell*0.52f;
-     float r=cell*(0.10f+0.05f*(float)Math.sin(now/180.0+i*1.7));
+     float sxp=fx+(float)Math.cos(a)*cell*0.44f,syp=fy+bob+(float)Math.sin(a)*cell*0.40f;
+     float r=cell*(0.07f+0.035f*(float)Math.sin(now/180.0+i*1.7));
      p.setColor(0xFFFFE082);p.setStrokeWidth(Math.max(1.4f,cell*0.05f));
      cv.drawLine(sxp-r,syp,sxp+r,syp,p);cv.drawLine(sxp,syp-r,sxp,syp+r,p);}
     p.setStyle(Paint.Style.FILL);
-   }else if(sFoodKind==0)drawFrog(cv,p,fx,fy+bob,cell*1.45f,now);
-   else if(sFoodKind==1)drawMouse(cv,p,fx,fy+bob,cell*1.45f,now);
-   else drawEgg(cv,p,fx,fy+bob,cell*1.45f,false,now);
+   }else if(sFoodKind==0)drawFrog(cv,p,fx,fy+bob,cell*0.92f,now);
+   else if(sFoodKind==1)drawMouse(cv,p,fx,fy+bob,cell*0.92f,now);
+   else if(sFoodKind==3)drawGrasshopper(cv,p,fx,fy+bob,cell*0.92f,now);
+   else drawEgg(cv,p,fx,fy+bob,cell*0.92f,false,now);
    // clear growth label above food
-   {String fl=sFoodSpecial?"⭐ +২":sFoodKind==0?"🐸 +১":sFoodKind==1?"🐭 +১":"🥚 +১";
+   {String fl=sFoodSpecial?"⭐ +২":sFoodKind==0?"🐸 +১":sFoodKind==1?"🐭 +১"
+     :sFoodKind==3?"🦗 +১":"🥚 +১";
     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
-    p.setTextSize(Math.max(dp(11),cell*0.62f));
-    float fw=p.measureText(fl)+dp(12),fh=dp(20);
+    p.setTextSize(Math.max(dp(10),cell*0.48f));
+    float fw=p.measureText(fl)+dp(10),fh=dp(18);
     float lx=Math.max(fw/2+dp(3),Math.min(getWidth()-fw/2-dp(3),fx));
-    float ly=Math.max(fh/2+dp(3),fy-cell*1.05f+bob);
+    float ly=Math.max(fh/2+dp(3),fy-cell*0.78f+bob);
     p.setColor(sFoodSpecial?0xFFFFD700:0xFF04120B);
     cv.drawRoundRect(lx-fw/2,ly-fh/2,lx+fw/2,ly+fh/2,dp(10),dp(10),p);
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
     p.setColor(0xFFFFD700);cv.drawRoundRect(lx-fw/2,ly-fh/2,lx+fw/2,ly+fh/2,dp(10),dp(10),p);
     p.setStyle(Paint.Style.FILL);p.setColor(sFoodSpecial?0xFF1A1405:0xFFFFF8E7);
-    cv.drawText(fl,lx,ly+dp(4.5f),p);p.setTypeface(Typeface.DEFAULT);}
+    cv.drawText(fl,lx,ly+dp(4),p);p.setTypeface(Typeface.DEFAULT);}
    // ---- realistic snake: smooth tapered body along interpolated spine,
    // scale arcs + dorsal stripe, oriented head, eyes, flicking forked tongue
    float sFrac=(!animOn()||sPaused||sOver||!sRunning||prevSnake.isEmpty())?1f
@@ -3479,6 +3527,50 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setStyle(Paint.Style.FILL);p.setColor(0xFFF9A8D4);
   cv.drawOval(fx-cell*0.30f,fy+cell*0.36f,fx-cell*0.10f,fy+cell*0.46f,p);
   cv.drawOval(fx+cell*0.08f,fy+cell*0.36f,fx+cell*0.28f,fy+cell*0.46f,p);}
+ void drawGrasshopper(Canvas cv,Paint p,float fx,float fy,float cell,long now){
+  float hop=animOn()?Math.abs((float)Math.sin(now/380.0))*cell*0.04f:0;
+  fy-=hop;
+  // long folded hind legs (the unmistakable grasshopper silhouette)
+  p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+  p.setStrokeWidth(Math.max(2f,cell*0.10f));p.setColor(0xFF3F6212);
+  cv.drawLine(fx-cell*0.05f,fy+cell*0.05f,fx-cell*0.42f,fy-cell*0.28f,p);
+  cv.drawLine(fx-cell*0.42f,fy-cell*0.28f,fx-cell*0.30f,fy+cell*0.38f,p);
+  cv.drawLine(fx+cell*0.02f,fy+cell*0.10f,fx-cell*0.30f,fy-cell*0.18f,p);
+  cv.drawLine(fx-cell*0.30f,fy-cell*0.18f,fx-cell*0.16f,fy+cell*0.40f,p);
+  // small front legs
+  p.setStrokeWidth(Math.max(1.5f,cell*0.06f));p.setColor(0xFF65A30D);
+  cv.drawLine(fx+cell*0.22f,fy+cell*0.16f,fx+cell*0.34f,fy+cell*0.38f,p);
+  cv.drawLine(fx+cell*0.08f,fy+cell*0.18f,fx+cell*0.12f,fy+cell*0.40f,p);
+  p.setStyle(Paint.Style.FILL);
+  // segmented body, tail low-left to head right
+  p.setShader(new LinearGradient(fx-cell*0.45f,fy,fx+cell*0.45f,fy,
+   new int[]{0xFF365314,0xFF84CC16,0xFFBEF264},null,Shader.TileMode.CLAMP));
+  Path body=new Path();
+  body.moveTo(fx-cell*0.46f,fy+cell*0.20f);
+  body.quadTo(fx-cell*0.10f,fy-cell*0.30f,fx+cell*0.30f,fy-cell*0.22f);
+  body.quadTo(fx+cell*0.50f,fy-cell*0.10f,fx+cell*0.46f,fy+cell*0.10f);
+  body.quadTo(fx+cell*0.10f,fy+cell*0.30f,fx-cell*0.30f,fy+cell*0.30f);
+  body.quadTo(fx-cell*0.48f,fy+cell*0.28f,fx-cell*0.46f,fy+cell*0.20f);
+  body.close();cv.drawPath(body,p);p.setShader(null);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,cell*0.05f));
+  p.setColor(0xFF1A2E05);cv.drawPath(body,p);
+  // wing line + body segments
+  p.setColor(0xAA365314);p.setStrokeWidth(Math.max(1.2f,cell*0.04f));
+  cv.drawLine(fx-cell*0.40f,fy+cell*0.16f,fx+cell*0.30f,fy-cell*0.14f,p);
+  for(int i=0;i<3;i++){float xx=fx-cell*(0.22f-i*0.16f);
+   cv.drawLine(xx,fy-cell*0.16f,xx-cell*0.05f,fy+cell*0.24f,p);}
+  p.setStyle(Paint.Style.FILL);
+  // head, big eye, long antennae
+  p.setColor(0xFF65A30D);cv.drawCircle(fx+cell*0.38f,fy-cell*0.08f,cell*0.17f,p);
+  p.setStyle(Paint.Style.STROKE);p.setColor(0xFF1A2E05);
+  cv.drawCircle(fx+cell*0.38f,fy-cell*0.08f,cell*0.17f,p);
+  p.setStrokeWidth(Math.max(1.4f,cell*0.045f));p.setColor(0xFF365314);
+  float sway=animOn()?(float)Math.sin(now/300.0)*cell*0.04f:0;
+  cv.drawLine(fx+cell*0.46f,fy-cell*0.20f,fx+cell*0.72f,fy-cell*0.52f+sway,p);
+  cv.drawLine(fx+cell*0.40f,fy-cell*0.23f,fx+cell*0.52f,fy-cell*0.58f-sway,p);
+  p.setStyle(Paint.Style.FILL);
+  p.setColor(0xFF111827);cv.drawCircle(fx+cell*0.42f,fy-cell*0.12f,cell*0.075f,p);
+  p.setColor(0xE6FFFFFF);cv.drawCircle(fx+cell*0.40f,fy-cell*0.15f,cell*0.028f,p);}
  void drawEgg(Canvas cv,Paint p,float fx,float fy,float cell,boolean golden,long now){
   float rock=animOn()?(float)Math.sin(now/500.0)*3f:0;
   cv.save();cv.translate(fx,fy);cv.rotate(rock);
@@ -3601,29 +3693,34 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void scheduleSnakeAmbientSounds(boolean freshStart){
   long now=System.currentTimeMillis();
   // First calls come soon enough to notice, then only occasionally.
-  sNextHissAtMs=now+(freshStart?1200+sSoundRandom.nextInt(900)
+  sNextHissAtMs=now+(freshStart?900+sSoundRandom.nextInt(800)
    :3200+sSoundRandom.nextInt(2600));
-  sNextPreyCallAtMs=now+(freshStart?2100+sSoundRandom.nextInt(1400)
+  sNextPreyCallAtMs=now+(freshStart?2000+sSoundRandom.nextInt(1200)
    :4200+sSoundRandom.nextInt(3200));}
  void maybePlaySnakeAmbientSounds(){
   if(!"snake".equals(screen)||!sRunning||sPaused||sOver||!activityResumed||!unlocked)return;
   long now=System.currentTimeMillis();
   if(sNextHissAtMs==0||sNextPreyCallAtMs==0){scheduleSnakeAmbientSounds(true);return;}
+  boolean soundOff=!sp().getBoolean("sound",true)||effectVolume()==0;
   if(now>=sNextHissAtMs){
-   playGameSound("snakeHiss");
+   if(soundOff){sNextHissAtMs=now+5000;return;}
+   if(!playGameSound("snakeHiss")){
+    sNextHissAtMs=now+700;return;} // pool still loading: retry, never lose it
    sNextHissAtMs=now+6000+sSoundRandom.nextInt(4500);
    // Keep animal calls separate so each one is recognisable.
    if(sNextPreyCallAtMs<now+1800)sNextPreyCallAtMs=now+1800+sSoundRandom.nextInt(1200);
    return;}
   if(now>=sNextPreyCallAtMs){
-   if(sFoodKind==0||sFoodKind==1){
-    playGameSound(sFoodKind==0?"frogCroak":"mouseSqueak");
+   if(sFoodKind==0||sFoodKind==1||sFoodKind==3){
+    if(soundOff){sNextPreyCallAtMs=now+5000;return;}
+    String call=sFoodKind==0?"frogCroak":sFoodKind==1?"mouseSqueak":"insectChirp";
+    if(!playGameSound(call)){sNextPreyCallAtMs=now+700;return;}
     sNextPreyCallAtMs=now+7000+sSoundRandom.nextInt(4500);}
-   else sNextPreyCallAtMs=now+2200; // egg: retry soon, do not lose a whole cycle
+   else sNextPreyCallAtMs=now+2200; // egg: silent, retry soon for next food
   }}
  void toggleSnakeStartPause(){
   if(sOver){showSnake();return;}
-  if(!sRunning){playGameSound("start");sRunning=true;sPaused=false;
+  if(!sRunning){preloadSnakeSounds();playGameSound("start");sRunning=true;sPaused=false;
    scheduleSnakeAmbientSounds(true);sLastStepMs=System.currentTimeMillis();
    sNextTickAtMs=sLastStepMs+SNAKE_MS[sSpeed];
    handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}
@@ -3661,11 +3758,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void placeFood(){if(snake.size()>=GRID*GRID)return;Random r=new Random();
   // after 3-4 normal foods the next food is the SPECIAL golden egg
   sFoodSpecial=sSinceSpecial>=sNextSpecialIn;
-  sFoodKind=sFoodSpecial?2:r.nextInt(3); // frog / mouse / egg
+  sFoodKind=sFoodSpecial?2:r.nextInt(4); // frog / mouse / egg / grasshopper
   do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));
-  if(sRunning&&!sPaused&&!sOver&&(sFoodKind==0||sFoodKind==1))
+  // A living prey announces itself soon after appearing, then only
+  // occasionally (see maybePlaySnakeAmbientSounds).
+  if(sRunning&&!sPaused&&!sOver&&sFoodKind!=2)
    sNextPreyCallAtMs=Math.min(sNextPreyCallAtMs==0?Long.MAX_VALUE:sNextPreyCallAtMs,
-    System.currentTimeMillis()+1500+sSoundRandom.nextInt(1500));}
+    System.currentTimeMillis()+1000+sSoundRandom.nextInt(1200));}
  void stepSnake(){maybePlaySnakeAmbientSounds();
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
@@ -3705,6 +3804,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  String snakeScoreText(){String foodLabel=sFoodSpecial?t("⭐ Special ডিম (+২ ভাগ)","⭐ Special egg (+2)")
    :sFoodKind==0?t("🐸 ব্যাঙ (+১ ভাগ)","🐸 Frog (+1)")
    :sFoodKind==1?t("🐭 ইঁদুর (+১ ভাগ)","🐭 Mouse (+1)")
+   :sFoodKind==3?t("🦗 ফড়িং (+১ ভাগ)","🦗 Grasshopper (+1)")
    :t("🥚 ডিম (+১ ভাগ)","🥚 Egg (+1)");
   int left=Math.max(0,sNextSpecialIn-sSinceSpecial);
   return t("🏆 স্কোর: ","🏆 Score: ")+num(sScore)+"  •  "+t("সেরা: ","Best: ")
@@ -3735,7 +3835,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    :!sRunning?t("▶ গেম শুরু করুন","▶ Start Game")
    :sPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ থামান","⏸ Pause"),
    !sRunning||sPaused||sOver);}
- void showSnake(){stopTimers();screen="snake";backTo=()->showGames();palette();if(sSpeed==3&&!hasTier(Gold.TIER_SNAKE_EXTREME))sSpeed=1;resetSnake();LinearLayout l=col();
+ void showSnake(){stopTimers();screen="snake";preloadSnakeSounds();backTo=()->showGames();palette();if(sSpeed==3&&!hasTier(Gold.TIER_SNAKE_EXTREME))sSpeed=1;resetSnake();LinearLayout l=col();
   compactTitle(l,"🐍 Snake",()->showGames());
   // Slim HUD only — score stays clear (Snake has no Hint).
   LinearLayout scoreCard=hudPanel(8,3);
@@ -5078,9 +5178,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  // light, plate, exhausts, mirrors, wheels — like the visualization.
  void drawRearVehicle(Canvas cv,float cx,float cy,float w,int color,
   boolean player,int type,int variant,int indDir,boolean indBlink){
+  drawRearVehicle(cv,cx,cy,w,color,player,type,variant,indDir,indBlink,0f);}
+ void drawRearVehicle(Canvas cv,float cx,float cy,float w,int color,
+  boolean player,int type,int variant,int indDir,boolean indBlink,float doorOpen){
   if(!(w>1f)||Float.isNaN(cx)||Float.isNaN(cy))return;
   Paint p=vehPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
-  float h=w*(type==1?0.92f:type==2?1.05f:0.66f);
+  float h=w*(type==3?0.98f:type==1?0.92f:type==2?1.05f:0.66f);
   // soft shadow
   p.setShader(new RadialGradient(cx,cy+h*0.46f,w*0.58f,
    new int[]{0x99000000,0x00000000},null,Shader.TileMode.CLAMP));
@@ -5105,6 +5208,89 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    cv.drawCircle(cx,cy-h*0.24f,w*0.27f,p);p.setShader(null);
    p.setColor(0xFFEF4444);
    cv.drawRoundRect(cx-w*0.13f,cy+h*0.30f,cx+w*0.13f,cy+h*0.40f,w*0.04f,w*0.04f,p);
+   drawRearIndicator(cv,cx,cy,w,h,indDir,indBlink);return;}
+  if(type==3){ // BANK truck: emerald + gold armoured rear, vault door
+   p.setColor(0xFF0B0F14);
+   cv.drawRoundRect(cx-w*0.52f,cy+h*0.28f,cx-w*0.35f,cy+h*0.54f,w*0.05f,w*0.05f,p);
+   cv.drawRoundRect(cx+w*0.35f,cy+h*0.28f,cx+w*0.52f,cy+h*0.54f,w*0.05f,w*0.05f,p);
+   // gold glow so it reads as special from far away
+   p.setColor(0x44FFD700);cv.drawCircle(cx,cy,w*0.72f,p);
+   p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
+    new int[]{0xFF022C22,0xFF047857,0xFF10B981,0xFF065F46,0xFF022C22},
+    new float[]{0f,0.28f,0.5f,0.74f,1f},Shader.TileMode.CLAMP));
+   cv.drawRoundRect(cx-w*0.52f,cy-h*0.52f,cx+w*0.52f,cy+h*0.44f,w*0.06f,w*0.06f,p);
+   p.setShader(null);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,w*0.028f));
+   p.setColor(0xFFFFD700);
+   cv.drawRoundRect(cx-w*0.52f,cy-h*0.52f,cx+w*0.52f,cy+h*0.44f,w*0.06f,w*0.06f,p);
+   cv.drawRoundRect(cx-w*0.45f,cy-h*0.45f,cx+w*0.45f,cy+h*0.37f,w*0.045f,w*0.045f,p);
+   p.setStyle(Paint.Style.FILL);
+   // BANK sign band
+   p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
+    new int[]{0xFFB8860B,0xFFFFD700,0xFFFFF3C4,0xFFB8860B},
+    new float[]{0f,0.35f,0.6f,1f},Shader.TileMode.CLAMP));
+   cv.drawRoundRect(cx-w*0.47f,cy-h*0.46f,cx+w*0.47f,cy-h*0.22f,w*0.035f,w*0.035f,p);
+   p.setShader(null);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.2f,w*0.018f));
+   p.setColor(0xFF92400E);
+   cv.drawRoundRect(cx-w*0.47f,cy-h*0.46f,cx+w*0.47f,cy-h*0.22f,w*0.035f,w*0.035f,p);
+   p.setStyle(Paint.Style.FILL);
+   p.setColor(0xFF1A1405);p.setTextAlign(Paint.Align.CENTER);
+   p.setTypeface(Typeface.DEFAULT_BOLD);
+   p.setTextSize(w*0.115f);
+   while(p.measureText("BANGLADESH BANK")>w*0.88f&&p.getTextSize()>4f)
+    p.setTextSize(p.getTextSize()*0.92f);
+   cv.drawText("BANGLADESH BANK",cx,cy-h*0.335f,p);
+   p.setTextSize(w*0.085f);p.setColor(0xFF065F46);
+   cv.drawText("🏦 বাংলাদেশ ব্যাংক",cx,cy-h*0.245f,p);
+   p.setTypeface(Typeface.DEFAULT);
+   float doorTop=cy-h*0.18f,doorBot=cy+h*0.34f,doorHalf=w*0.36f;
+   float open=Math.max(0f,Math.min(1f,doorOpen));
+   // dark vault interior + gold bags inside, revealed as doors open
+   p.setColor(0xFF120B02);
+   cv.drawRoundRect(cx-doorHalf,doorTop,cx+doorHalf,doorBot,w*0.03f,w*0.03f,p);
+   if(open>0.05f){
+    p.setColor(Color.argb((int)(200*open),255,215,0));
+    cv.drawRoundRect(cx-doorHalf*open,doorTop,cx+doorHalf*open,doorBot,w*0.03f,w*0.03f,p);
+    for(int i=-1;i<=1;i++){
+     float bx=cx+i*w*0.20f*open,by=cy+h*0.20f;
+     p.setShader(new RadialGradient(bx-w*0.03f,by-w*0.05f,w*0.16f,
+      new int[]{0xFFFFF3C4,0xFFFFD700,0xFFB45309},null,Shader.TileMode.CLAMP));
+     cv.drawOval(bx-w*0.11f,by-w*0.10f,bx+w*0.11f,by+w*0.13f,p);p.setShader(null);}}
+   // two rear doors swinging outward toward the viewer
+   for(int sd=-1;sd<=1;sd+=2){
+    float hingeX=cx+sd*doorHalf;
+    float freeX=cx+sd*doorHalf*(1f-open*1.55f); // free edge swings out past hinge
+    float lift=open*h*0.05f;
+    Path door=new Path();
+    door.moveTo(hingeX,doorTop);
+    door.lineTo(freeX,doorTop+lift);
+    door.lineTo(freeX,doorBot-lift*0.4f);
+    door.lineTo(hingeX,doorBot);door.close();
+    p.setShader(new LinearGradient(Math.min(hingeX,freeX),cy,
+     Math.max(hingeX,freeX)+1,cy,
+     new int[]{0xFF065F46,0xFF10B981,0xFF022C22},null,Shader.TileMode.CLAMP));
+    cv.drawPath(door,p);p.setShader(null);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.2f,w*0.02f));
+    p.setColor(0xFFFFD700);cv.drawPath(door,p);p.setStyle(Paint.Style.FILL);}
+   if(open<0.6f){ // round vault lock in the middle while closed
+    p.setShader(new RadialGradient(cx-w*0.03f,cy-w*0.03f,w*0.15f,
+     new int[]{0xFFFFF3C4,0xFFFFD700,0xFF92400E},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(cx,cy+h*0.06f,w*0.13f*(1f-open*0.5f),p);p.setShader(null);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.2f,w*0.02f));
+    p.setColor(0xFF92400E);
+    cv.drawCircle(cx,cy+h*0.06f,w*0.075f*(1f-open*0.5f),p);
+    for(int i=0;i<4;i++){double a=i*Math.PI/2+0.6;
+     cv.drawLine(cx,cy+h*0.06f,
+      cx+(float)Math.cos(a)*w*0.11f,cy+h*0.06f+(float)Math.sin(a)*w*0.11f,p);}
+    p.setStyle(Paint.Style.FILL);}
+   p.setColor(0xFFEF4444);
+   cv.drawRoundRect(cx-w*0.49f,cy+h*0.32f,cx-w*0.30f,cy+h*0.42f,w*0.03f,w*0.03f,p);
+   cv.drawRoundRect(cx+w*0.30f,cy+h*0.32f,cx+w*0.49f,cy+h*0.42f,w*0.03f,w*0.03f,p);
+   p.setColor(0xFF111827);cv.drawRect(cx-w*0.52f,cy+h*0.44f,cx+w*0.52f,cy+h*0.52f,p);
+   p.setColor(0xFFFFD700);p.setTextAlign(Paint.Align.CENTER);
+   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(w*0.10f);
+   cv.drawText("500 🪙",cx,cy+h*0.505f,p);p.setTypeface(Typeface.DEFAULT);
    drawRearIndicator(cv,cx,cy,w,h,indDir,indBlink);return;}
   if(type==1){ // truck container rear
    p.setColor(0xFF0B0F14);
@@ -5281,8 +5467,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(relY<-1f||relY>0.32f)continue;
    float tx=mapX+mapW*Math.max(0.04f,Math.min(0.96f,it.x));
    float ty=playerMapY+relY*mapH*0.72f;
-   if(it.coin){p.setColor(0xFFFFD700);cv.drawCircle(tx,ty,dp(2.6f),p);}
-   else{p.setColor(it.color);
+   if(it.coin){p.setColor(0xFFFFD700);
+    cv.drawCircle(tx,ty,it.bag?dp(4.5f):dp(2.6f),p);
+    if(it.bag){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.4f));
+     p.setColor(0xFFFFFFFF);cv.drawCircle(tx,ty,dp(6),p);
+     p.setStyle(Paint.Style.FILL);}}
+   else{p.setColor(it.type==3?0xFFFFD700:it.color);
     cv.drawRoundRect(tx-dp(3.5f),ty-dp(5),tx+dp(3.5f),ty+dp(5),dp(2),dp(2),p);
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
     p.setColor(0xCCFFFFFF);
@@ -5535,7 +5725,45 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      if(it.y<-0.20f)continue; // beyond horizon: not drawn, no pop-in cluster
      float sx=perspX(it.x,it.y,W),sy=perspY(it.y,H);
      float sc=perspScale(it.y);
-     if(it.coin){
+     if(it.coin&&it.bag){
+      // 500-coin bank bag: big golden sack, clearly labelled
+      float r=Math.max(dp(9),dp(26)*sc);
+      float pulse=animOn()?1f+0.10f*(float)Math.sin(now/160.0):1f;
+      p.setColor(0x66FFD700);cv.drawCircle(sx,sy,r*1.5f*pulse,p);
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,dp(3)*sc));
+      p.setColor(0xFFFFD700);cv.drawCircle(sx,sy,r*1.28f*pulse,p);
+      p.setStyle(Paint.Style.FILL);
+      // sack body with tied neck
+      p.setShader(new RadialGradient(sx-r*0.3f,sy-r*0.25f,r*1.5f,
+       new int[]{0xFFFFF3C4,0xFFF59E0B,0xFF92400E},null,Shader.TileMode.CLAMP));
+      Path sack=new Path();
+      sack.moveTo(sx-r*0.28f,sy-r*0.78f);
+      sack.quadTo(sx,sy-r*1.02f,sx+r*0.28f,sy-r*0.78f);
+      sack.quadTo(sx+r*0.95f,sy-r*0.05f,sx+r*0.82f,sy+r*0.62f);
+      sack.quadTo(sx+r*0.55f,sy+r*1.0f,sx,sy+r*1.0f);
+      sack.quadTo(sx-r*0.55f,sy+r*1.0f,sx-r*0.82f,sy+r*0.62f);
+      sack.quadTo(sx-r*0.95f,sy-r*0.05f,sx-r*0.28f,sy-r*0.78f);
+      sack.close();cv.drawPath(sack,p);p.setShader(null);
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,dp(2.5f)*sc));
+      p.setColor(0xFF92400E);cv.drawPath(sack,p);p.setStyle(Paint.Style.FILL);
+      p.setColor(0xFFB45309);
+      cv.drawRoundRect(sx-r*0.34f,sy-r*0.82f,sx+r*0.34f,sy-r*0.58f,r*0.10f,r*0.10f,p);
+      p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
+      p.setTextSize(r*0.78f);p.setColor(0xFF7C2D12);
+      cv.drawText("৳",sx,sy+r*0.34f,p);
+      // label pill above the bag
+      String bl="💰 "+num(500)+" 🪙";
+      p.setTextSize(Math.max(dp(11),dp(15)*sc));
+      float bw2=p.measureText(bl)+dp(16),bh2=dp(24);
+      float bx2=Math.max(bw2/2+dp(4),Math.min(W-bw2/2-dp(4),sx));
+      float by2=Math.max(bh2/2+dp(4),sy-r*1.55f);
+      p.setColor(0xF204120B);
+      cv.drawRoundRect(bx2-bw2/2,by2-bh2/2,bx2+bw2/2,by2+bh2/2,dp(12),dp(12),p);
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
+      cv.drawRoundRect(bx2-bw2/2,by2-bh2/2,bx2+bw2/2,by2+bh2/2,dp(12),dp(12),p);
+      p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFF8E7);
+      cv.drawText(bl,bx2,by2+dp(5),p);p.setTypeface(Typeface.DEFAULT);
+     }else if(it.coin){
       float r=Math.max(dp(4),dp(17)*sc);
       float pulse=animOn()?1f+0.12f*(float)Math.sin(now/140.0):1f;
       p.setColor(0x55FFD700);cv.drawCircle(sx,sy,r*1.45f*pulse,p);
@@ -5551,8 +5779,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      }else{
       float vw=W*0.148f*sc*vehScaleW(it)/0.96f;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
+      float doorOpen=it.type==3&&it.doorStartMs>0
+       ?Math.max(0f,Math.min(1f,(rElapsedMs-it.doorStartMs)/700f)):0f;
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
-       it.hornUntil>now?it.hornDir:0,blink);}
+       it.hornUntil>now?it.hornDir:0,blink,doorOpen);
+      if(it.type==3&&it.y>-0.04f){
+       // clear label above the bank truck
+       String bl="🏦 Bangladesh Bank • "+num(500)+" 🪙";
+       p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
+       p.setTextSize(Math.max(dp(10.5f),Math.min(dp(15),vw*0.16f)));
+       float bw2=p.measureText(bl)+dp(16),bh2=dp(24);
+       float bx2=Math.max(bw2/2+dp(4),Math.min(W-bw2/2-dp(4),sx));
+       float by2=Math.max(bh2/2+dp(4),sy-vw*0.72f);
+       p.setColor(0xF204120B);
+       cv.drawRoundRect(bx2-bw2/2,by2-bh2/2,bx2+bw2/2,by2+bh2/2,dp(12),dp(12),p);
+       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
+       cv.drawRoundRect(bx2-bw2/2,by2-bh2/2,bx2+bw2/2,by2+bh2/2,dp(12),dp(12),p);
+       p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFF8E7);
+       cv.drawText(bl,bx2,by2+dp(5),p);p.setTypeface(Typeface.DEFAULT);}}
      }catch(Throwable ignored){}} // one vehicle must not blank the rest
     // Overhead sign gantries (v4.9): two, spaced far apart so they
     // do not cover the screen every few seconds. The sign stays
@@ -5959,7 +6203,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void startRacing(){rRunMode=rMode;traffic.clear();racingFx.clear();
   rScore=0;rCoins=0;rOvertaken=0;rDistance=0;rElapsedMs=0;wheelAngle=0;tiltSteer=0;tiltCalibrated=false;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
   rMode=raceMode();rRunMode=rMode;
-  rSpawnMs=350;rCoinMs=1400;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
+  rSpawnMs=350;rCoinMs=1400;
+  // Rare BANK truck: first after 2-3 minutes of driving, then only
+  // every 4-6 minutes — a special event, never frequent (v5.0).
+  rBankTruckMs=120000+racingRandom.nextInt(60000);clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
@@ -6011,6 +6258,42 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    TrafficCar nv=new TrafficCar(RACE_LANES[lane],spawnY,rel,
     colors[racingRandom.nextInt(colors.length)],false);
    nv.type=type;nv.variant=type==0?racingRandom.nextInt(4):0;traffic.add(nv);}}
+ boolean spawnBankTruck(){
+  for(TrafficCar it:traffic){
+   if(it.type==3)return false; // only one bank truck at a time
+   if(!it.coin&&it.y<0.34f)return false;} // wait for a clear spawn zone
+  int lane=1+racingRandom.nextInt(3); // middle lanes: clearly visible
+  TrafficCar bank=new TrafficCar(RACE_LANES[lane],-0.44f,0.44f,0xFF065F46,false);
+  bank.type=3;traffic.add(bank);return true;}
+ void updateBankTruck(){
+  // Announce clearly, open the rear door as it gets close, then drop
+  // the 500-coin bag behind it for the player to collect.
+  List<TrafficCar> drops=new ArrayList<>();
+  for(TrafficCar car:traffic){
+   if(car.type!=3)continue;
+   if(!car.announced&&car.y>-0.02f){car.announced=true;
+    toast(t("🏦 Bangladesh Bank Truck এসেছে! পেছনের দরজা খুললে ৫০০ Coin-এর ব্যাগ পড়বে",
+     "🏦 Bangladesh Bank Truck! A 500-coin bag will drop from its rear door"));
+    if(animOn())racingFx.add(new Fx(car.x,Math.max(0.08f,car.y-0.10f),
+     "🏦 BANGLADESH BANK",0xFFFFD700,0));
+    playGameSound("star");}
+   if(car.doorStartMs==0){
+    // Speed-aware: at high player speed the door must open much
+    // earlier so the bag always drops well before the player
+    // reaches the truck (verified by simulation at 65-240 km/h).
+    float relNow=RACE_MAX_REL*raceKmh()/180f;
+    float closing=Math.max(0.05f,relNow*(1f-car.curRel));
+    if((car.y>-0.12f&&(0.84f-car.y)/closing<=2.0f)||car.y>=0.30f)
+     car.doorStartMs=rElapsedMs;}
+   if(car.doorStartMs>0&&!car.droppedBag
+    &&rElapsedMs-car.doorStartMs>=560){
+    car.droppedBag=true;
+    TrafficCar bag=new TrafficCar(car.x,car.y+vehHalfH(car)+0.060f,
+     1f,0xFFFFD700,true);
+    bag.bag=true;bag.coinValue=500;drops.add(bag);
+    toast(t("💰 ৫০০ Coin-এর ব্যাগ পড়েছে — তুলে নিন!",
+     "💰 A 500-coin bag dropped — collect it!"));}}
+  traffic.addAll(drops);}
  void spawnCoin(){
   // Coins only in clear space: no traffic car near the spawn point in
   // that lane, and no other coin there either.
@@ -6084,6 +6367,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    rSpawnMs=traffic.size()>before?spawnEvery:140;} // blocked: retry soon
   rCoinMs-=dtMs;
   if(rCoinMs<=0){spawnCoin();rCoinMs=1500+racingRandom.nextInt(900);}
+  rBankTruckMs-=dtMs;
+  if(rBankTruckMs<=0)
+   rBankTruckMs=spawnBankTruck()?240000+racingRandom.nextInt(120000):1500;
+  updateBankTruck();
   float playerY=0.84f;
   // Sub-step physics (max 8ms per step) + swept collision with
   // hitboxes matching the drawn vehicles: crash triggers as the
@@ -6134,6 +6421,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      // Front vehicle = smaller y (further up the road). A faster
      // vehicle behind brakes down to the front vehicle's speed.
      float want=car.rel;float floorY=-9f;
+     if(car.type==3){
+      // Bank truck behaviour: slows gradually as the player closes
+      // in, drops the bag well before the player reaches it, then
+      // accelerates hard away (curRel>1 = pulls forward, away from
+      // the player) so it cannot be caught or rammed from behind.
+      want=car.droppedBag?1.55f:car.y>=-0.10f?0.26f:0.44f;}
      for(TrafficCar front:traffic){
       if(front==car||front.coin||front.y>=car.y)continue;
       float gap=vehGap(car,front);
@@ -6141,9 +6434,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       boolean wallRow=!sameLane&&raceWallAt(front.y,
        vehHalfH(car)+vehHalfH(front)+0.04f,car);
       if((sameLane||wallRow)&&car.y-front.y<gap+0.18f){
-       want=Math.min(want,front.curRel); // brake to front speed
+       if(!(car.type==3&&car.droppedBag&&!sameLane))
+        want=Math.min(want,front.curRel); // brake to front speed
        floorY=Math.max(floorY,front.y+gap);}}
-     float tAccel=want>car.curRel?0.35f:1.6f; // braking stronger than accelerating
+     float tAccel=car.type==3?(car.droppedBag?1.9f:0.45f)
+      :want>car.curRel?0.35f:1.6f; // braking stronger than accelerating
      if(car.curRel<want)car.curRel=Math.min(want,car.curRel+tAccel*sdt);
      else car.curRel=Math.max(want,car.curRel-tAccel*sdt);
      float newY=car.y+rel*(1f-car.curRel)*sdt;
@@ -6160,7 +6455,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      // any visual overlap. No points either way; only the player
      // collecting it earns the coin.
      boolean touchesTraffic=false;
-     for(TrafficCar o:traffic){
+     // The bank bag drops right behind the truck on purpose: it must
+     // never be moved away or deleted by this separation rule.
+     if(!car.bag)for(TrafficCar o:traffic){
       if(o.coin)continue;
       if(Math.abs(o.x-car.x)<0.145f&&Math.abs(o.y-car.y)<0.175f)
        {touchesTraffic=true;break;}}
@@ -6179,8 +6476,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      float hy=(playerHalfH()+vehHalfH(car))*0.98f;
      if(sweptHit(car.x-prevCarX,prevY-playerY,
         car.x-carX,car.y-playerY,hx,hy)){
-      it.remove();rCoins++;feedbackEvent("coin",true);
-      if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+"+num(25)+" 🪙 Coin",0xFFFFD700,0));continue;}
+      it.remove();rCoins+=car.coinValue;feedbackEvent("coin",true);
+      if(car.bag){playGameSound("star");
+       toast(t("💰 Bank Bag! +৫০০ Coin","💰 Bank Bag! +500 coins"));
+       if(animOn())racingFx.add(new Fx(car.x,playerY-0.08f,
+        "+"+num(500)+" 🪙 BANK BAG",0xFFFFD700,0));}
+      else if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+"+num(25)+" 🪙 Coin",0xFFFFD700,0));
+      continue;}
      if(car.y>1.45f){it.remove();continue;} // fully below board
     }else{
      float hx=(playerHalfW()+vehHalfW(car))*0.99f;
@@ -6539,7 +6841,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void showSound(){stopTimers();screen="sound";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🔊 Sound ও Vibration","🔊 Sound & Vibration"),()->showSettings());
   LinearLayout c=card();
-  switchRow(c,"🔊 Sound",t("শুধু গেমের ভেতরে ঘটনা অনুযায়ী শব্দ — গাড়ি Cross করলে Whoosh, Engine-এর শব্দ, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুরের ডাক, খাওয়া/ঘোরা, Puzzle Tile সরা, Tic Tac Toe X/O, জয়/হার/ড্র। App-এর অন্য কোথাও Click-এ কোনো শব্দ হবে না","Related event sounds only inside games — overtaking whoosh, engine, coin, crash, snake hiss, frog/mouse calls, eat/turn, puzzle tile slide, Tic Tac Toe X/O, win/lose/draw. Taps elsewhere stay silent"),sp().getBoolean("sound",true),
+  switchRow(c,"🔊 Sound",t("শুধু গেমের ভেতরে ঘটনা অনুযায়ী শব্দ — গাড়ি Cross করলে Whoosh, Engine-এর শব্দ, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুর/ফড়িংয়ের ডাক, খাওয়া/ঘোরা, Puzzle Tile সরা, Tic Tac Toe X/O, জয়/হার/ড্র। App-এর অন্য কোথাও Click-এ কোনো শব্দ হবে না","Related event sounds only inside games — overtaking whoosh, engine, coin, crash, snake hiss, frog/mouse/grasshopper calls, eat/turn, puzzle tile slide, Tic Tac Toe X/O, win/lose/draw. Taps elsewhere stay silent"),sp().getBoolean("sound",true),
    v->sp().edit().putBoolean("sound",v).apply());
   switchRow(c,"📳 Vibration",t("গেমে হালকা কাঁপন","Light vibration in games"),sp().getBoolean("vibration",true),
    v->{sp().edit().putBoolean("vibration",v).apply();if(v)vibrate(60);});
