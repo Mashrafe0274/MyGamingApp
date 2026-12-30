@@ -16,8 +16,11 @@
 - **❌⭕ Tic Tac Toe:** Computer-এর বিপক্ষে Easy/Normal/Hard/Extreme
   বা এক ফোনে ২ জন; প্রথম চাল Default পালা করে (এই Round Computer,
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
-- **🏎️ Car Racing:** Road-এ গাড়ি চালিয়ে Traffic এড়ানো, 🪙 Coin নেওয়া,
-  Combo বোনাস, ৪৫ সেকেন্ড, ৩ জীবন, সাধারণ/দ্রুত/Turbo⭐ Speed
+- **🏎️ Car Racing:** Realistic গাড়ি/Truck/Motorcycle, Traffic এড়ানো,
+  🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই Points), Easy/Normal/Hard/Extreme⭐ Mode,
+  Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)
+- Hint শুধু Puzzle ও Tic Tac Toe-তে (Snake/Car Racing-এ Hint নেই);
+  Points/Score সব গেমের HUD-এ বড় ও স্পষ্ট
   (খেলার মাঝে Speed বদলালেও খেলা থাকে)
 
 ## Points, Level, Badges, Stats
