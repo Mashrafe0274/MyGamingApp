@@ -2,9 +2,9 @@
 
 ৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Number/Math, সঙ্গে Points, Level, Badges, Streak ও Gold Member (Premium)।
 
-- **Version:** 1.1 (versionCode 2)
+- **Version:** 1.2 (versionCode 3)
 - **Package:** `com.mashrafe.mygamingapp`
-- **Design:** Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
+- **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
 
 ## Games
@@ -13,8 +13,10 @@
   Score/High Score, Pause/Resume, Game Over / নতুন সেরা Score-এ Confetti
 - **🧩 Puzzle:** Sliding Tile 3×3 ও 4×4, Move Count, Timer, সবসময় সমাধানযোগ্য Shuffle,
   Hint (Free দিনে ৩টি, Gold-এ Unlimited ⭐), সেরা সময়/Move
-- **🧠 Quiz:** ৬৭টি বাংলা সাধারণ জ্ঞান প্রশ্ন, Category, প্রতি প্রশ্নে Timer,
+- **🧠 Quiz:** ১৪৭টি ফ্রি প্রশ্ন (সাম্প্রতিক বাংলাদেশ ৪০ + সাম্প্রতিক বিশ্ব ৪০সহ,
+  ২০২৫–২০২৬-এর সাম্প্রতিক তথ্য), Category, প্রতি প্রশ্নে Timer,
   50/50 Lifeline, Result Screen, High Score; Gold-এ আরও ২৪টি প্রশ্নের
+  (মোট ১৭১টি)
   Extra Category + Hard Mode (দ্বিগুণ Points, Unlimited Lifeline) ⭐
 - **🔢 Number:** ১–১০০ সংখ্যা অনুমান (বড়/ছোট Hint) + দ্রুত গণিত (+ − ×,
   সহজ/মাঝারি/কঠিন⭐ Level, Timer)
@@ -29,10 +31,13 @@ Confetti Celebration, Animated Score Counter, সোনালি Badge।
 ## 👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি
 
 **Gold Code-এর জন্য কোনো টাকা লাগবে না — এক টাকাও না। Admin-এর এতে কোনো লাভ নেই।**
-ধাপ ১: Username (যেমন user123) দিয়ে Email-এ (whyitworks.science@gmail.com)
-Code চান। ধাপ ২: পাওয়া Code App-এ বসিয়ে চালু করুন। Code-এর ভেতরেই
-মেয়াদ (Expiry) থাকে; App-এ বাকি দিন দেখা যায়, মেয়াদ শেষ হলে নতুন
-ফ্রি Code নিয়ে Renew করা যায় (Data থাকে)।
+Membership মেয়াদ: **১ মাস / ৩ মাস / ৬ মাস / ১ বছর / Lifetime** — সব
+মেয়াদেই একই সব Gold Feature। ধাপ ১: Profile-এর Username (যেমন user123)
+ও পছন্দের মেয়াদ বেছে Email-এ (whyitworks.science@gmail.com) Code চান।
+ধাপ ২: পাওয়া Code App-এ বসিয়ে চালু করুন। **প্রতিটি Code একবারই
+ব্যবহার করা যাবে** — চালু হলেই ব্যবহৃত হয়ে যায়, একই Code আবার চালু
+হয় না। App-এ বাকি দিন দেখা যায়, মেয়াদ শেষ হলে নতুন ফ্রি Code নিয়ে
+Renew করা যায় (Data থাকে)।
 
 Gold সুবিধা: Extra Quiz Category/প্রশ্ন, Hard Level (Quiz/Math/Snake),
 Royal Purple ও Ocean Theme + Neon/Royal/Hot Pink Accent,
