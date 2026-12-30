@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 5.7 (versionCode 48)
+- **Version:** 5.8 (versionCode 49)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -17,7 +17,13 @@
   বা এক ফোনে ২ জন; প্রথম চাল Default পালা করে (এই Round Computer,
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
 - **🏎️ Car Racing:** Realistic গাড়ি/Truck/Motorcycle, Traffic এড়ানো,
-  🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই +৫ Points, Overtake-এ +২ Points), Easy/Normal/Hard/Extreme⭐ Mode,
+  🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই +৫ Points, Overtake-এ +২ Points),
+  ⛽ Fuel System (v5.8): Full Tank-এ ৫০ সেকেন্ড, বাম পাশে Horn-এর
+  সমান উচ্চতায় উপর-নিচ Vertical Fuel Bar (সবুজ→হলুদ→লাল, ২৫%-এ
+  Warning), প্রতি ২০–২৫ সেকেন্ডে রাস্তায় লাল Fuel Bottle/Can
+  (উপরে ছোট করে পরের Bottle-এর দূরত্ব মিটারে) তুললে ৬০% Fuel,
+  Fuel শেষ হলে Game Over (Life-এ অর্ধেক Tank নিয়ে আবার চলবে),
+  Easy/Normal/Hard/Extreme⭐ Mode,
   Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)।
   v3.1 Physics: Steering Inertia ও Braking feel, Traffic staggered
   wave-এ আসে (traffic braking-সহ)। v3.3: ৫ Lane-এর Road, আরো ছোট
