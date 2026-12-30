@@ -1367,7 +1367,7 @@ public class MainActivity extends Activity{
    {"🏆",t("Exclusive Gold Badge","Exclusive Gold badges"),
     t("Gold Member Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member badge (from 1 month) + Lifetime badge (Lifetime only)"),
     t("সাধারণ Badges","Normal badges"),
-    t("৬৩টি Achievements/Badges — Tic Tac Toe, Snake, Puzzle, Car Racing, Points, Streak, Level, গেম খেলা ও Gold: ৯টি Category, প্রতিটি এক সারিতে; খেলে খেলে আনলক করুন, প্রতিটিতে একবার ২৫ Points বোনাস; Points Badge-এর ধাপ ১০,০০০ → ৫০,০০০ → ১,০০,০০০ → ২,০০,০০০ → ৫,০০,০০০ → ১০,০০,০০০ Points","63 achievements/badges in 9 categories (Tic Tac Toe, Snake, Puzzle, Car Racing, Points, Streak, Level, Games Played, Gold), each one sideways row; unlock by playing, one-time 25-point bonus each; points badge goals rise 10,000 → 50,000 → 100,000 → 200,000 → 500,000 → 1,000,000 points")},
+    t("৬৩টি Achievements/Badges — Tic Tac Toe, Snake, Puzzle, Car Racing, Points, Streak, Level, গেম খেলা ও Gold: ৯টি Category, প্রতিটি এক সারিতে; খেলে খেলে আনলক করুন, প্রতিটিতে একবার ২৫ Points বোনাস; Badge-এর লক্ষ্য এখন অনেক কঠিন; Points Badge-এর ধাপ ১৫,০০০ → ৬০,০০০ → ১,২০,০০০ → ২,৫০,০০০ → ৬,০০,০০০ → ১২,৫০,০০০ Points, প্রতি Level-এ ১,০০০ Points","63 achievements/badges in 9 categories (Tic Tac Toe, Snake, Puzzle, Car Racing, Points, Streak, Level, Games Played, Gold), each one sideways row; unlock by playing, one-time 25-point bonus each; badge goals are now much harder; points badge goals rise 15,000 → 60,000 → 120,000 → 250,000 → 600,000 → 1,250,000 points, 1,000 points per level")},
    {"🎨",t("Gold Theme ও Accent","Gold themes & accents"),
     t("৬ মাসে Neon Teal Accent; ১ বছরে Royal Purple Theme + Royal Gold Accent; Lifetime-এ Ocean Theme + Hot Pink Accent","6 months: Neon Teal accent; 1 year: Royal Purple theme + Royal Gold accent; Lifetime: Ocean theme + Hot Pink accent"),
     t("সাধারণ Theme ও Accent","Normal themes & accents"),
@@ -1466,7 +1466,22 @@ public class MainActivity extends Activity{
      .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
    return false;});}
  // ---------- scores / level / streak ----------
- int totalPoints(){return sp().getInt("total_points",0);}
+ boolean harderScaleChecked=false;
+ /** v4.8 one-time recalculation: existing earned points are
+     halved to the new harder scale (level now needs 1,000
+     points instead of 500, so level recalculates from the
+     reduced total). Runs once only; new earnings are untouched. */
+ void applyHarderPointsScale(){
+  if(harderScaleChecked)return;harderScaleChecked=true;
+  if(sp().getBoolean("points_harder_scale_v48",false))return;
+  SharedPreferences.Editor e=sp().edit();
+  for(String k:new ArrayList<>(sp().getAll().keySet()))
+   if(k.equals("total_points")||k.startsWith("points_")){
+    Object v=sp().getAll().get(k);
+    if(v instanceof Integer)e.putInt(k,Math.max(0,(Integer)v/2));}
+  e.putBoolean("points_harder_scale_v48",true);e.apply();}
+ int totalPoints(){applyHarderPointsScale();
+  return sp().getInt("total_points",0);}
  static final String[] POINT_GAMES={"snake","puzzle","quiz","racing","tictactoe"}; // quiz kept only so old earned points stay allocated in data
  /** One-time split of the old combined total into per-game points.
      Points always equalled the recorded score, so recent history
@@ -1517,9 +1532,11 @@ public class MainActivity extends Activity{
   migrateFruitToRacing();}
  int gamePoints(String game){ensurePerGamePoints();return sp().getInt("points_"+game,0);}
  int legacyPoints(){ensurePerGamePoints();return sp().getInt("points_legacy",0);}
- int level(){return 1+totalPoints()/500;}
- int levelProgressPct(){return (totalPoints()%500)*100/500;}
- String levelTitle(){int l=level();if(l>=10)return t("কিংবদন্তি","Legend");if(l>=7)return t("মাস্টার","Master");if(l>=5)return t("চ্যাম্পিয়ন","Champion");if(l>=3)return t("প্রো খেলোয়াড়","Pro Player");if(l>=2)return t("উদীয়মান তারকা","Rising Star");return t("নতুন খেলোয়াড়","New Player");}
+ static final int POINTS_PER_LEVEL=1000; // harder but balanced level targets (v4.8, was 500)
+ int level(){return 1+totalPoints()/POINTS_PER_LEVEL;}
+ int levelProgressPct(){return (totalPoints()%POINTS_PER_LEVEL)*100/POINTS_PER_LEVEL;}
+ int pointsToNextLevel(){return POINTS_PER_LEVEL-(totalPoints()%POINTS_PER_LEVEL);}
+ String levelTitle(){int l=level();if(l>=35)return t("কিংবদন্তি","Legend");if(l>=20)return t("মাস্টার","Master");if(l>=10)return t("চ্যাম্পিয়ন","Champion");if(l>=5)return t("প্রো খেলোয়াড়","Pro Player");if(l>=3)return t("উদীয়মান তারকা","Rising Star");return t("নতুন খেলোয়াড়","New Player");}
  int effectiveStreak(){String last=sp().getString("streak_last","");
   String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
   Calendar c=Calendar.getInstance();c.add(Calendar.DAY_OF_YEAR,-1);
@@ -2557,7 +2574,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   hr.addView(ht2);hero.addView(hr);addGap(hero,10);
   ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setProgress(levelProgressPct());
   pb.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);hero.addView(pb);
-  hero.addView(tv(t("পরের Level-এর জন্য আর ","")+num(500-(totalPoints()%500))+t(" Points লাগবে"," points to next level"),12,MUTED));
+  hero.addView(tv(t("পরের Level-এর জন্য আর ","")+num(pointsToNextLevel())+t(" Points লাগবে"," points to next level"),12,MUTED));
   addGap(hero,12);
   hero.addView(tv(t("🎮 গেম অনুযায়ী আলাদা Points","🎮 Points by game"),14.5f,TEXT,true));addGap(hero,6);
   String[][] pointRows={{"❌⭕ Tic Tac Toe","tictactoe"},{"🐍 Snake","snake"},
@@ -2633,83 +2650,86 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  static class Badge{String icon,titleBn,titleEn,descBn,descEn,group;boolean unlocked;String progress;
   Badge(String i,String tb,String te,String db,String de,boolean u,String p,String g){icon=i;titleBn=tb;titleEn=te;descBn=db;descEn=de;unlocked=u;progress=p;group=g;}}
  List<Badge> badges(){List<Badge> out=new ArrayList<>();
+  // v4.8: badge goals made much harder at the user's request —
+  // every gameplay target raised several-fold; level/points
+  // targets raised but kept balanced. Gold tiers unchanged.
   int pts=totalPoints(),played=playedTotal();
   java.util.function.BiFunction<Integer,Integer,String> prog=
    (v,g)->num(Math.min(v,g))+"/"+num(g);
   // Tic Tac Toe
-  out.add(new Badge("❌⭕","প্রথম জয়","First Win","Tic Tac Toe-তে একবার জিতুন","Win a Tic Tac Toe game",sp().getInt("ttt_wins",0)>=1,prog.apply(sp().getInt("ttt_wins",0),1),"tictactoe"));
-  out.add(new Badge("🏆","১০টি জয়","10 Wins","Tic Tac Toe-তে ১০টি জয়","Win 10 Tic Tac Toe games",sp().getInt("ttt_wins",0)>=10,prog.apply(sp().getInt("ttt_wins",0),10),"tictactoe"));
-  out.add(new Badge("👑","৫০টি জয়","50 Wins","Tic Tac Toe-তে ৫০টি জয়","Win 50 Tic Tac Toe games",sp().getInt("ttt_wins",0)>=50,prog.apply(sp().getInt("ttt_wins",0),50),"tictactoe"));
-  out.add(new Badge("🔥","কঠিন Computer হারান","Beat Hard Computer","কঠিন Level-এ Computer-কে হারান","Beat the computer on Hard",sp().getInt("ttt_hard_wins",0)>=1,prog.apply(sp().getInt("ttt_hard_wins",0),1),"tictactoe"));
-  out.add(new Badge("💎","কঠিনে ১০ জয়","10 Hard Wins","কঠিন Level-এ ১০টি জয়","Win 10 games on Hard",sp().getInt("ttt_hard_wins",0)>=10,prog.apply(sp().getInt("ttt_hard_wins",0),10),"tictactoe"));
-  out.add(new Badge("🤝","১০টি ড্র","10 Draws","Tic Tac Toe-তে ১০টি ড্র করুন","Draw 10 Tic Tac Toe games",sp().getInt("ttt_draws",0)>=10,prog.apply(sp().getInt("ttt_draws",0),10),"tictactoe"));
-  out.add(new Badge("👥","২ জনে খেলা","2-Player Game","২ জন খেলোয়াড় Mode-এ একবার খেলুন","Play a 2-player game",sp().getInt("ttt_2p_games",0)>=1,prog.apply(sp().getInt("ttt_2p_games",0),1),"tictactoe"));
+  out.add(new Badge("❌⭕","৫টি জয়","5 Wins","Tic Tac Toe-তে ৫টি জয়","Win 5 Tic Tac Toe games",sp().getInt("ttt_wins",0)>=5,prog.apply(sp().getInt("ttt_wins",0),5),"tictactoe"));
+  out.add(new Badge("🏆","২৫টি জয়","25 Wins","Tic Tac Toe-তে ২৫টি জয়","Win 25 Tic Tac Toe games",sp().getInt("ttt_wins",0)>=25,prog.apply(sp().getInt("ttt_wins",0),25),"tictactoe"));
+  out.add(new Badge("👑","১০০টি জয়","100 Wins","Tic Tac Toe-তে ১০০টি জয়","Win 100 Tic Tac Toe games",sp().getInt("ttt_wins",0)>=100,prog.apply(sp().getInt("ttt_wins",0),100),"tictactoe"));
+  out.add(new Badge("🔥","কঠিনে ৫ জয়","5 Hard Wins","কঠিন Level-এ Computer-কে ৫ বার হারান","Beat the computer on Hard 5 times",sp().getInt("ttt_hard_wins",0)>=5,prog.apply(sp().getInt("ttt_hard_wins",0),5),"tictactoe"));
+  out.add(new Badge("💎","কঠিনে ২৫ জয়","25 Hard Wins","কঠিন Level-এ ২৫টি জয়","Win 25 games on Hard",sp().getInt("ttt_hard_wins",0)>=25,prog.apply(sp().getInt("ttt_hard_wins",0),25),"tictactoe"));
+  out.add(new Badge("🤝","২৫টি ড্র","25 Draws","Tic Tac Toe-তে ২৫টি ড্র করুন","Draw 25 Tic Tac Toe games",sp().getInt("ttt_draws",0)>=25,prog.apply(sp().getInt("ttt_draws",0),25),"tictactoe"));
+  out.add(new Badge("👥","২ জনে ১০ খেলা","10 2-Player Games","২ জন খেলোয়াড় Mode-এ ১০ বার খেলুন","Play 10 2-player games",sp().getInt("ttt_2p_games",0)>=10,prog.apply(sp().getInt("ttt_2p_games",0),10),"tictactoe"));
   // Snake
-  out.add(new Badge("🐍","Snake স্টার","Snake Star","Snake-এ Score ১০০+","Score 100+ in Snake",sp().getInt("best_snake",0)>=100,prog.apply(sp().getInt("best_snake",0),100),"snake"));
-  out.add(new Badge("🐲","Snake ড্রাগন","Snake Dragon","Snake-এ Score ২০০+","Score 200+ in Snake",sp().getInt("best_snake",0)>=200,prog.apply(sp().getInt("best_snake",0),200),"snake"));
-  out.add(new Badge("🏆","Snake কিং","Snake King","Snake-এ Score ৪০০+","Score 400+ in Snake",sp().getInt("best_snake",0)>=400,prog.apply(sp().getInt("best_snake",0),400),"snake"));
-  out.add(new Badge("📏","লম্বা সাপ ১৫","Long Snake 15","Snake-এর দৈর্ঘ্য ১৫ করুন","Grow the snake to length 15",sp().getInt("best_snake_length",0)>=15,prog.apply(sp().getInt("best_snake_length",0),15),"snake"));
-  out.add(new Badge("🐍","লম্বা সাপ ২৫","Long Snake 25","Snake-এর দৈর্ঘ্য ২৫ করুন","Grow the snake to length 25",sp().getInt("best_snake_length",0)>=25,prog.apply(sp().getInt("best_snake_length",0),25),"snake"));
-  out.add(new Badge("🐸","১০০টি খাবার","100 Snake Foods","Snake-এ মোট ১০০টি খাবার খান","Eat 100 foods in Snake in total",sp().getInt("stat_snake_food",0)>=100,prog.apply(sp().getInt("stat_snake_food",0),100),"snake"));
-  out.add(new Badge("🎮","১০ বার Snake","10 Snake Games","মোট ১০ বার Snake খেলুন","Play 10 Snake games",sp().getInt("played_snake",0)>=10,prog.apply(sp().getInt("played_snake",0),10),"snake"));
+  out.add(new Badge("🐍","Snake স্টার","Snake Star","Snake-এ Score ২৫০+","Score 250+ in Snake",sp().getInt("best_snake",0)>=250,prog.apply(sp().getInt("best_snake",0),250),"snake"));
+  out.add(new Badge("🐲","Snake ড্রাগন","Snake Dragon","Snake-এ Score ৫০০+","Score 500+ in Snake",sp().getInt("best_snake",0)>=500,prog.apply(sp().getInt("best_snake",0),500),"snake"));
+  out.add(new Badge("🏆","Snake কিং","Snake King","Snake-এ Score ১,০০০+","Score 1,000+ in Snake",sp().getInt("best_snake",0)>=1000,prog.apply(sp().getInt("best_snake",0),1000),"snake"));
+  out.add(new Badge("📏","লম্বা সাপ ২৫","Long Snake 25","Snake-এর দৈর্ঘ্য ২৫ করুন","Grow the snake to length 25",sp().getInt("best_snake_length",0)>=25,prog.apply(sp().getInt("best_snake_length",0),25),"snake"));
+  out.add(new Badge("🐍","লম্বা সাপ ৪০","Long Snake 40","Snake-এর দৈর্ঘ্য ৪০ করুন","Grow the snake to length 40",sp().getInt("best_snake_length",0)>=40,prog.apply(sp().getInt("best_snake_length",0),40),"snake"));
+  out.add(new Badge("🐸","৫০০টি খাবার","500 Snake Foods","Snake-এ মোট ৫০০টি খাবার খান","Eat 500 foods in Snake in total",sp().getInt("stat_snake_food",0)>=500,prog.apply(sp().getInt("stat_snake_food",0),500),"snake"));
+  out.add(new Badge("🎮","৫০ বার Snake","50 Snake Games","মোট ৫০ বার Snake খেলুন","Play 50 Snake games",sp().getInt("played_snake",0)>=50,prog.apply(sp().getInt("played_snake",0),50),"snake"));
   // Puzzle
-  out.add(new Badge("🧩","Puzzle জয়ী","Puzzle Winner","Puzzle একবার জিতুন","Win Puzzle once",sp().getInt("puzzle_wins",0)>=1,prog.apply(sp().getInt("puzzle_wins",0),1),"puzzle"));
   out.add(new Badge("🧩","৫ বার Puzzle জয়","5 Puzzle Wins","Puzzle ৫ বার জিতুন","Win Puzzle 5 times",sp().getInt("puzzle_wins",0)>=5,prog.apply(sp().getInt("puzzle_wins",0),5),"puzzle"));
-  out.add(new Badge("🏅","২০ বার Puzzle জয়","20 Puzzle Wins","Puzzle ২০ বার জিতুন","Win Puzzle 20 times",sp().getInt("puzzle_wins",0)>=20,prog.apply(sp().getInt("puzzle_wins",0),20),"puzzle"));
-  out.add(new Badge("🔢","4×4 Puzzle জয়","4x4 Puzzle Win","4×4 Puzzle জিতুন","Win the 4x4 Puzzle",sp().getInt("stat_puzzle_wins4",0)>=1,prog.apply(sp().getInt("stat_puzzle_wins4",0),1),"puzzle"));
+  out.add(new Badge("🧩","২৫ বার Puzzle জয়","25 Puzzle Wins","Puzzle ২৫ বার জিতুন","Win Puzzle 25 times",sp().getInt("puzzle_wins",0)>=25,prog.apply(sp().getInt("puzzle_wins",0),25),"puzzle"));
+  out.add(new Badge("🏅","৭৫ বার Puzzle জয়","75 Puzzle Wins","Puzzle ৭৫ বার জিতুন","Win Puzzle 75 times",sp().getInt("puzzle_wins",0)>=75,prog.apply(sp().getInt("puzzle_wins",0),75),"puzzle"));
+  out.add(new Badge("🔢","4×4 Puzzle ৫ জয়","5 4x4 Puzzle Wins","4×4 Puzzle ৫ বার জিতুন","Win the 4x4 Puzzle 5 times",sp().getInt("stat_puzzle_wins4",0)>=5,prog.apply(sp().getInt("stat_puzzle_wins4",0),5),"puzzle"));
   int bt3=sp().getInt("best_puzzle_time3",0);
-  out.add(new Badge("⚡","দ্রুত Puzzle","Fast Puzzle","3×3 Puzzle ৯০ সেকেন্ডের মধ্যে জিতুন","Win 3x3 Puzzle within 90 seconds",bt3>0&&bt3<=90,bt3>0?num(bt3)+t(" সে.","s"):"0/1","puzzle"));
+  out.add(new Badge("⚡","দ্রুত Puzzle","Fast Puzzle","3×3 Puzzle ৬০ সেকেন্ডের মধ্যে জিতুন","Win 3x3 Puzzle within 60 seconds",bt3>0&&bt3<=60,bt3>0?num(bt3)+t(" সে.","s"):"0/1","puzzle"));
   int bm3=sp().getInt("best_puzzle_moves3",0);
-  out.add(new Badge("🎯","কম Move-এ জয়","Few-Move Win","3×3 Puzzle ৬০ Move-এর মধ্যে জিতুন","Win 3x3 Puzzle within 60 moves",bm3>0&&bm3<=60,bm3>0?num(bm3)+" Move":"0/1","puzzle"));
-  out.add(new Badge("🎮","১০ বার Puzzle","10 Puzzle Games","মোট ১০ বার Puzzle খেলুন","Play 10 Puzzle games",sp().getInt("played_puzzle",0)>=10,prog.apply(sp().getInt("played_puzzle",0),10),"puzzle"));
+  out.add(new Badge("🎯","কম Move-এ জয়","Few-Move Win","3×3 Puzzle ৪০ Move-এর মধ্যে জিতুন","Win 3x3 Puzzle within 40 moves",bm3>0&&bm3<=40,bm3>0?num(bm3)+" Move":"0/1","puzzle"));
+  out.add(new Badge("🎮","৫০ বার Puzzle","50 Puzzle Games","মোট ৫০ বার Puzzle খেলুন","Play 50 Puzzle games",sp().getInt("played_puzzle",0)>=50,prog.apply(sp().getInt("played_puzzle",0),50),"puzzle"));
   // Car Racing
-  out.add(new Badge("🏎️","প্রথম রেস","First Race","Car Racing একবার শেষ করুন","Finish a Car Racing game",sp().getInt("played_racing",0)>=1,prog.apply(sp().getInt("played_racing",0),1),"racing"));
-  out.add(new Badge("🛣️","৫০০ মিটার","500 Metres","এক রেসে ৫০০ মিটার যান","Drive 500 metres in one race",sp().getInt("best_racing_distance",0)>=500,prog.apply(sp().getInt("best_racing_distance",0),500),"racing"));
-  out.add(new Badge("🚀","১,৫০০ মিটার","1,500 Metres","এক রেসে ১,৫০০ মিটার যান","Drive 1,500 metres in one race",sp().getInt("best_racing_distance",0)>=1500,prog.apply(sp().getInt("best_racing_distance",0),1500),"racing"));
-  out.add(new Badge("🪙","Coin সংগ্রাহক","Coin Collector","এক রেসে ১৫টি Coin নিন","Grab 15 coins in one race",sp().getInt("best_racing_coins",0)>=15,prog.apply(sp().getInt("best_racing_coins",0),15),"racing"));
-  out.add(new Badge("💨","২০টি Overtake","20 Overtakes","এক রেসে ২০টি গাড়ি পেছনে ফেলুন","Overtake 20 cars in one race",sp().getInt("best_racing_overtaken",0)>=20,prog.apply(sp().getInt("best_racing_overtaken",0),20),"racing"));
-  out.add(new Badge("⭐","Racing Score ৫০০","Racing Score 500","Car Racing-এ Score ৫০০+","Score 500+ in Car Racing",sp().getInt("best_racing",0)>=500,prog.apply(sp().getInt("best_racing",0),500),"racing"));
-  out.add(new Badge("🎮","১০ বার Car Racing","10 Racing Games","মোট ১০ বার Car Racing খেলুন","Play 10 Car Racing games",sp().getInt("played_racing",0)>=10,prog.apply(sp().getInt("played_racing",0),10),"racing"));
-  // Points milestones (user thresholds, unchanged)
-  int[] pointGoals={10000,50000,100000,200000,500000,1000000};
+  out.add(new Badge("🏎️","১০টি রেস","10 Races","Car Racing ১০ বার শেষ করুন","Finish 10 Car Racing games",sp().getInt("played_racing",0)>=10,prog.apply(sp().getInt("played_racing",0),10),"racing"));
+  out.add(new Badge("🛣️","১,৫০০ মিটার","1,500 Metres","এক রেসে ১,৫০০ মিটার যান","Drive 1,500 metres in one race",sp().getInt("best_racing_distance",0)>=1500,prog.apply(sp().getInt("best_racing_distance",0),1500),"racing"));
+  out.add(new Badge("🚀","৫,০০০ মিটার","5,000 Metres","এক রেসে ৫,০০০ মিটার যান","Drive 5,000 metres in one race",sp().getInt("best_racing_distance",0)>=5000,prog.apply(sp().getInt("best_racing_distance",0),5000),"racing"));
+  out.add(new Badge("🪙","Coin সংগ্রাহক","Coin Collector","এক রেসে ৪০টি Coin নিন","Grab 40 coins in one race",sp().getInt("best_racing_coins",0)>=40,prog.apply(sp().getInt("best_racing_coins",0),40),"racing"));
+  out.add(new Badge("💨","৫০টি Overtake","50 Overtakes","এক রেসে ৫০টি গাড়ি পেছনে ফেলুন","Overtake 50 cars in one race",sp().getInt("best_racing_overtaken",0)>=50,prog.apply(sp().getInt("best_racing_overtaken",0),50),"racing"));
+  out.add(new Badge("⭐","Racing Score ১,৫০০","Racing Score 1,500","Car Racing-এ Score ১,৫০০+","Score 1,500+ in Car Racing",sp().getInt("best_racing",0)>=1500,prog.apply(sp().getInt("best_racing",0),1500),"racing"));
+  out.add(new Badge("🎮","৫০ বার Car Racing","50 Racing Games","মোট ৫০ বার Car Racing খেলুন","Play 50 Car Racing games",sp().getInt("played_racing",0)>=50,prog.apply(sp().getInt("played_racing",0),50),"racing"));
+  // Points milestones (harder but balanced, v4.8)
+  int[] pointGoals={15000,60000,120000,250000,600000,1250000};
   String[] pointIcons={"⭐","🌟","💎","🏅","👑","💠"};
-  String[] pointBn={"১০,০০০","৫০,০০০","১,০০,০০০","২,০০,০০০","৫,০০,০০০","১০,০০,০০০"};
-  String[] pointEn={"10,000","50,000","100,000","200,000","500,000","1,000,000"};
+  String[] pointBn={"১৫,০০০","৬০,০০০","১,২০,০০০","২,৫০,০০০","৬,০০,০০০","১২,৫০,০০০"};
+  String[] pointEn={"15,000","60,000","120,000","250,000","600,000","1,250,000"};
   for(int i=0;i<pointGoals.length;i++){int goal=pointGoals[i];
    out.add(new Badge(pointIcons[i],pointBn[i]+" Points",pointEn[i]+" Points",
     "মোট "+pointBn[i]+" Points জমান","Earn "+pointEn[i]+" total points",
     pts>=goal,num(Math.min(pts,goal))+"/"+(bn()?pointBn[i]:pointEn[i]),"points"));}
   // Streak
-  int[] streakGoals={3,7,14,30,60,100};
-  String[] streakBn={"৩","৭","১৪","৩০","৬০","১০০"};
+  int[] streakGoals={7,14,30,60,120,365};
+  String[] streakBn={"৭","১৪","৩০","৬০","১২০","৩৬৫"};
   for(int i=0;i<streakGoals.length;i++){int g=streakGoals[i];
    out.add(new Badge(i<2?"🔥":"📅",streakBn[i]+" দিনের Streak",g+"-Day Streak",
     "টানা "+streakBn[i]+" দিন খেলুন","Play "+g+" days in a row",
     sp().getInt("best_streak",0)>=g,prog.apply(sp().getInt("best_streak",0),g),"streak"));}
-  // Level
-  int[] levelGoals={2,3,5,10,15,25};
-  String[] levelBn={"২","৩","৫","১০","১৫","২৫"};
+  // Level (1,000 points per level since v4.8)
+  int[] levelGoals={3,5,10,20,35,50};
+  String[] levelBn={"৩","৫","১০","২০","৩৫","৫০"};
   String[] levelIcons={"🌱","🚀","🏆","👑","💎","🌟"};
   for(int i=0;i<levelGoals.length;i++){int g=levelGoals[i];
    out.add(new Badge(levelIcons[i],"Level "+levelBn[i],"Level "+g,
     "Level "+levelBn[i]+"-এ পৌঁছান","Reach Level "+g,
     level()>=g,prog.apply(level(),g),"level"));}
   // Puzzle levels
-  out.add(new Badge("🏁","Puzzle Level ৫","Puzzle Level 5","Puzzle Level ৫-এ পৌঁছান","Reach Puzzle Level 5",sp().getInt("puzzle_max_level",1)>=5,prog.apply(sp().getInt("puzzle_max_level",1),5),"puzzle"));
-  out.add(new Badge("🚀","Puzzle Level ১০","Puzzle Level 10","Puzzle Level ১০-এ পৌঁছান","Reach Puzzle Level 10",sp().getInt("puzzle_max_level",1)>=10,prog.apply(sp().getInt("puzzle_max_level",1),10),"puzzle"));
-  out.add(new Badge("🌟","Puzzle Level ২০","Puzzle Level 20","Puzzle Level ২০-এ পৌঁছান","Reach Puzzle Level 20",sp().getInt("puzzle_max_level",1)>=20,prog.apply(sp().getInt("puzzle_max_level",1),20),"puzzle"));
+  out.add(new Badge("🏁","Puzzle Level ১০","Puzzle Level 10","Puzzle Level ১০-এ পৌঁছান","Reach Puzzle Level 10",sp().getInt("puzzle_max_level",1)>=10,prog.apply(sp().getInt("puzzle_max_level",1),10),"puzzle"));
+  out.add(new Badge("🚀","Puzzle Level ২০","Puzzle Level 20","Puzzle Level ২০-এ পৌঁছান","Reach Puzzle Level 20",sp().getInt("puzzle_max_level",1)>=20,prog.apply(sp().getInt("puzzle_max_level",1),20),"puzzle"));
+  out.add(new Badge("🌟","Puzzle Level ৩৫","Puzzle Level 35","Puzzle Level ৩৫-এ পৌঁছান","Reach Puzzle Level 35",sp().getInt("puzzle_max_level",1)>=35,prog.apply(sp().getInt("puzzle_max_level",1),35),"puzzle"));
   // Games played / consistency
-  out.add(new Badge("🎮","প্রথম খেলা","First Game","যেকোনো একটি গেম শেষ করুন","Finish any game",played>=1,prog.apply(played,1),"games"));
-  int[] gameGoals={10,50,100,250,500};
-  String[] gameBn={"১০","৫০","১০০","২৫০","৫০০"};
+  out.add(new Badge("🎮","১০টি গেম","10 Games Finished","যেকোনো ১০টি গেম শেষ করুন","Finish any 10 games",played>=10,prog.apply(played,10),"games"));
+  int[] gameGoals={50,150,300,750,1500};
+  String[] gameBn={"৫০","১৫০","৩০০","৭৫০","১,৫০০"};
   for(int i=0;i<gameGoals.length;i++){int g=gameGoals[i];
    out.add(new Badge("🎯",gameBn[i]+"টি গেম",g+" Games",
     "মোট "+gameBn[i]+"টি গেম খেলুন","Play "+g+" games total",
     played>=g,prog.apply(played,g),"games"));}
   int allFour=Math.min(Math.min(sp().getInt("played_tictactoe",0),sp().getInt("played_snake",0)),
    Math.min(sp().getInt("played_puzzle",0),sp().getInt("played_racing",0)));
-  out.add(new Badge("🌈","সব গেম খেলোয়াড়","All-Games Player","৪টি গেমই অন্তত একবার খেলুন","Play all 4 games at least once",allFour>=1,prog.apply(allFour,1),"games"));
-  out.add(new Badge("📆","৩০ দিন খেলা","30 Days Played","মোট ৩০ দিন খেলুন","Play on 30 different days",sp().getInt("stat_days_played",0)>=30,prog.apply(sp().getInt("stat_days_played",0),30),"games"));
+  out.add(new Badge("🌈","সব গেম খেলোয়াড়","All-Games Player","৪টি গেমই অন্তত ১০ বার করে খেলুন","Play all 4 games at least 10 times each",allFour>=10,prog.apply(allFour,10),"games"));
+  out.add(new Badge("📆","১০০ দিন খেলা","100 Days Played","মোট ১০০ দিন খেলুন","Play on 100 different days",sp().getInt("stat_days_played",0)>=100,prog.apply(sp().getInt("stat_days_played",0),100),"games"));
   // Gold Member (once earned, badge stays earned even after expiry)
   if(goldTier()>sp().getInt("gold_ever_tier",0))
    sp().edit().putInt("gold_ever_tier",goldTier()).apply();
@@ -2719,7 +2739,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   out.add(new Badge("🥈","Gold ৬ মাস ⭐","Gold 6 Months ⭐","৬ মাস বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 6 months or longer (code is free)",everTier>=3,everTier>=3?"✓":"0/1","gold"));
   out.add(new Badge("🥇","Gold ১ বছর ⭐","Gold 1 Year ⭐","১ বছর বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 1 year or longer (code is free)",everTier>=4,everTier>=4?"✓":"0/1","gold"));
   out.add(new Badge("♾️","Lifetime Member ⭐","Lifetime Member ⭐","শুধু Lifetime Gold Member-দের জন্য (Code সম্পূর্ণ ফ্রি)","Only for Lifetime Gold Members (code is free)",everTier>=5,everTier>=5?"✓":"0/1","gold"));
-  out.add(new Badge("💡","Unlimited Hint ⭐","Unlimited Hint ⭐","Gold Member হিসেবে Unlimited Hint ব্যবহার করুন","Use an Unlimited Hint as a Gold Member",sp().getInt("stat_gold_hints",0)>=1,prog.apply(sp().getInt("stat_gold_hints",0),1),"gold"));
+  out.add(new Badge("💡","Unlimited Hint ২৫ বার ⭐","25 Unlimited Hints ⭐","Gold Member হিসেবে ২৫ বার Unlimited Hint ব্যবহার করুন","Use Unlimited Hint 25 times as a Gold Member",sp().getInt("stat_gold_hints",0)>=25,prog.apply(sp().getInt("stat_gold_hints",0),25),"gold"));
   return out;}
  int unlockedBadges(){int n=0;for(Badge b:badges())if(b.unlocked)n++;return n;}
  void showBadges(){stopTimers();screen="badges";backTo=()->showHome();palette();LinearLayout l=col();
@@ -4750,16 +4770,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  // Logical gameplay coordinates are unchanged (5 lanes, x 0..1,
  // player y=0.84); only the projection changed: horizon, converging
  // road, rear-view cars that grow as they approach, sky/city/coast.
- float perspT(float y){return Math.max(0f,(y+0.20f)/1.04f);} // 1 at player
+ float perspT(float y){return (y+0.20f)/1.04f;} // 1 at player, <0 beyond horizon
+ float signedPow(float t,double e){
+  return (float)(Math.signum(t)*Math.pow(Math.abs(t),e));}
  float perspY(float y,float H){float t=perspT(y);
   float horizon=H*(rCamHigh?0.27f:0.335f);
-  return horizon+(H*0.675f-horizon)*(float)Math.pow(t,1.75);}
- float roadWAt(float y,float W){float t=Math.min(1.25f,perspT(y));
+  return horizon+(H*0.675f-horizon)*signedPow(t,1.75);}
+ float roadWAt(float y,float W){float t=Math.max(0f,Math.min(1.25f,perspT(y)));
   return W*(0.17f+1.13f*(float)Math.pow(t,1.45));}
  float perspX(float x,float y,float W){
   return W/2f+(x-0.5f)*roadWAt(y,W);}
  float perspScale(float y){float t=Math.min(1.3f,perspT(y));
-  return 0.16f+0.84f*(float)Math.pow(t,1.6);}
+  // continuous through the horizon: far cars shrink smoothly
+  // instead of clamping to one size and popping in (v4.8)
+  return Math.max(0.05f,0.16f+0.84f*signedPow(t,1.6));}
  // v4.4 roadside scenery: varied, non-repetitive, easy on the eyes.
  // Each road segment gets a stable pseudo-random identity (hash of
  // its segment number + side), so what passes is a changing mix —
@@ -5339,7 +5363,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     // ---- traffic + coins, far to near ----
     List<TrafficCar> sorted=new ArrayList<>(traffic);
     Collections.sort(sorted,(a,b)->Float.compare(a.y,b.y));
-    for(TrafficCar it:sorted){
+    for(TrafficCar it:sorted){try{
      float sx=perspX(it.x,it.y,W),sy=perspY(it.y,H);
      float sc=perspScale(it.y);
      if(it.coin){
@@ -5359,7 +5383,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       float vw=W*0.185f*sc*vehScaleW(it)/0.96f;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
-       it.hornUntil>now?it.hornDir:0,blink);}}
+       it.hornUntil>now?it.hornDir:0,blink);}
+     }catch(Throwable ignored){}} // one vehicle must not blank the rest
     // Overhead sign gantries PERMANENTLY fixed to the road (v4.6,
     // user: the billboard must stay, car passes under it). Three
     // gantries spaced 1.45 road-cycles apart in a 4.35 cycle, so at
@@ -5435,7 +5460,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       cv.drawCircle(ex,py+pw*0.36f+age*dp(40),
        dp(3+9*age)*(0.6f+rSpeedFrac*0.6f),p);}}
     cv.save();cv.rotate(Math.max(-4f,Math.min(4f,carVelX*4f)),px,py);
-    drawRearVehicle(cv,px+tilt,py,pw,0xFF047857,true,0,1,0,false);
+    try{drawRearVehicle(cv,px+tilt,py,pw,0xFF047857,true,0,1,0,false);}
+    catch(Throwable ignored){}
     cv.restore();
     // vignette
     p.setShader(new RadialGradient(W/2f,H*0.45f,Math.max(W,H)*0.75f,
@@ -5822,7 +5848,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(clear.isEmpty())return;
   int lane=clear.get(racingRandom.nextInt(clear.size()));
   TrafficCar coin=new TrafficCar(RACE_LANES[lane],0,1f,0xFFFFD700,true);
-  coin.y=-vehHalfH(coin)-0.02f;traffic.add(coin);}
+  coin.y=-0.30f;traffic.add(coin);} // beyond horizon, grows in smoothly
  // Swept AABB: does segment (x0,y0)->(x1,y1) in relative space enter
  // the box [-hx,hx]x[-hy,hy]? Catches fast pass-through between ticks.
  boolean sweptHit(float x0,float y0,float x1,float y1,float hx,float hy){
@@ -5843,7 +5869,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(Float.isNaN(carVelX)||Float.isInfinite(carVelX))carVelX=0;
   if(Float.isNaN(rSpeedFrac)||Float.isInfinite(rSpeedFrac))rSpeedFrac=0;
   if(Float.isNaN(roadOffset)||Float.isInfinite(roadOffset))roadOffset=0;
-  if(traffic.size()>40)traffic.subList(0,traffic.size()-40).clear();
+  if(traffic.size()>40)traffic.removeIf(c->c.y>1.45f); // never delete a visible car
   float dt=dtMs/1000f;
   rRamp=Math.min(1f,rRamp+dt/6f);
   // Longitudinal physics: speed accelerates gradually (inertia),
@@ -5905,12 +5931,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    float edgeM=playerHalfW()+0.012f;
    if(carX<RACE_ROAD_L+edgeM){carX=RACE_ROAD_L+edgeM;carVelX=Math.max(0,carVelX);}
    if(carX>RACE_ROAD_R-edgeM){carX=RACE_ROAD_R-edgeM;carVelX=Math.min(0,carVelX);}
-   // same-lane follow spacing (real heights, never stacked)
-   for(TrafficCar car:traffic){if(car.coin)continue;
-    for(TrafficCar ahead:traffic){
-     if(ahead==car||ahead.coin)continue;
-     if(Math.abs(ahead.x-car.x)<0.07f&&ahead.y>car.y
-      &&ahead.y-car.y<vehGap(car,ahead)*0.85f)car.y=ahead.y-vehGap(car,ahead)*0.85f;}} // overlap safety only; braking does the rest
+   // same-lane spacing is handled by braking + floor below;
+   // never teleport a car to a new y (it visibly disappeared
+   // and reappeared, causing unfair crashes — v4.8)
    // horned front car slides toward its free lane
    for(TrafficCar car:traffic){
     if(car.coin||car.targetX<0)continue;
@@ -5965,7 +5988,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
         car.x-carX,car.y-playerY,hx,hy)){
       it.remove();rCoins++;feedbackEvent("coin",true);
       if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+"+num(25)+" 🪙 Coin",0xFFFFD700,0));continue;}
-     if(car.y-vehHalfH(car)>1.02f){it.remove();continue;}
+     if(car.y>1.45f){it.remove();continue;} // fully below board
     }else{
      float hx=(playerHalfW()+vehHalfW(car))*0.99f;
      float hy=(playerHalfH()+vehHalfH(car))*0.99f;
@@ -5978,7 +6001,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       car.counted=true;rOvertaken++;feedbackEvent("overtake",true);
       if(animOn())racingFx.add(new Fx(car.x,playerY,
        "+"+num(10)+" Overtake",0xFF6EE7B7,0));}
-     if(car.y-vehHalfH(car)>1.04f){it.remove();continue;}}}}
+     if(car.y>1.45f){it.remove();continue;}}}} // fully below board, never mid-screen
   rScore=racingScoreNow();
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
   if(racingBoard!=null)racingBoard.invalidate();}
