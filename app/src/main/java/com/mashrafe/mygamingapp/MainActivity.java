@@ -31,6 +31,11 @@ public class MainActivity extends Activity{
  boolean suppressCelebrateSound=false;LinkedList<Point> prevSnake=new LinkedList<>();long sLastStepMs=0;
  // snake
  static final int GRID=20;LinkedList<Point> snake=new LinkedList<>();Point food=new Point(14,10);
+ // v4.4 food a real snake eats: 0=frog 1=mouse 2=egg; every 3-4 normal
+ // foods the next one is a SPECIAL golden egg that grows the snake by
+ // TWO segments (normal food = one segment).
+ int sFoodKind=0,sFoodEaten=0,sSinceSpecial=0,sNextSpecialIn=3,sGrowPending=0;
+ boolean sFoodSpecial=false;
  int sDir=1,sNextDir=1,sScore=0,sSpeed=1;Deque<Integer> sDirQueue=new ArrayDeque<>();Button snakeStartBtn;boolean sRunning=false,sPaused=false,sOver=false,sRecorded=false;int sPartialBase=0,qPartialBase=0,rPartialBase=0,pPartialBase=0;
  TextView snakeScoreTv;Button snakePauseBtn;View snakeBoard,snakePad;
  // Premium FX particles (eat bursts / catch sparkles / floating points).
@@ -46,7 +51,7 @@ public class MainActivity extends Activity{
  java.util.List<Long> pSolStates=new ArrayList<>();java.util.List<Integer> pSolTiles=new ArrayList<>();boolean pPaused=false,pAnimating=false,pAwaitStart=true;
  Button[] pBtns=new Button[0];int[] pTiles=new int[9];boolean pWon=false,pRecorded=false,pStarted=false;TextView puzzleInfoTv;GridLayout puzzleGrid;
  Runnable puzzleTick=new Runnable(){public void run(){if(pWon||pPaused||!"puzzle".equals(screen))return;pSecs++;updatePuzzleInfo();handler.postDelayed(this,1000);}};
- int pLevel=1;
+ int pLevel=1;int pGen=0;
  // tic tac toe (replaced Quiz in v2.4; Quiz bank preserved in repo)
  int[] ttt=new int[9];int tttTurn=1,tttMode=0,tttDiff=1,tttWinner=0,tttWinLine=-1,tttHint=-1;
  boolean tttOver=false,tttRecorded=false,tttBusy=false,tttAwaitStart=true;long tttHintUntil=0;
@@ -94,7 +99,7 @@ public class MainActivity extends Activity{
  static final int[] RACE_MAX_KMH={180,200,220,240};
  static final int[] RACE_KMH={65,95,130,160}; // cruising km/h per mode
  static final float RACE_MAX_REL=0.98f; // v3.9 board speed at 180 km/h (240 -> 1.31 heights/s, speed feel matches km/h)
- int rMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
+ int rMode=0,rRunMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
  boolean rLeftHeld=false,rRightHeld=false,rBrakeHeld=false,rSpeedHeld=false; // multi-touch state
  void syncRaceControls(){rSteerDir=rLeftHeld&&!rRightHeld?-1:rRightHeld&&!rLeftHeld?1:0;
   rThrottle=rBrakeHeld?-1:rSpeedHeld?1:0;} // brake wins if both pedals held
@@ -699,7 +704,9 @@ public class MainActivity extends Activity{
   LinearLayout r=row();LinearLayout texts=col();texts.setLayoutParams(weight());
   texts.addView(tv(title,15,TEXT,true));if(sub!=null&&!sub.isEmpty())texts.addView(tv(sub,12.5f,MUTED));
   Switch sw=new Switch(this);sw.setSoundEffectsEnabled(false);sw.setChecked(val);sw.setOnCheckedChangeListener((b,checked)->cb.accept(checked));
-  r.setPadding(0,dp(3),0,dp(3));r.addView(texts);r.addView(sw);parent.addView(r);addGap(parent,5);return sw;}
+  r.setPadding(0,dp(3),0,dp(3));r.addView(texts);r.addView(sw);
+  r.setClickable(true);r.setOnClickListener(v->sw.setChecked(!sw.isChecked()));
+  parent.addView(r);addGap(parent,5);return sw;}
  LinearLayout menuRow(LinearLayout parent,String icon,String title,String sub,Runnable act){
   LinearLayout r=row();r.setBackground(ripple(modernGrad(blend(CARD,0xFFFFFFFF,0.04f),CARD,16,1,LINE),blend(ACCENT,0x00000000,0.5f)));r.setElevation(dp(2));r.setPadding(dp(11),dp(9),dp(11),dp(9));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));r.setLayoutParams(p);
@@ -727,7 +734,7 @@ public class MainActivity extends Activity{
   pauseBackgroundSong();}
  void resumeGamesAfterDialog(){
   if(dialogPausedQuiz){dialogPausedQuiz=false;if("quiz".equals(screen)&&unlocked){qPaused=false;qDeadlineMs=System.currentTimeMillis()+qPauseLeftMs;handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);}}
-  if(dialogPausedSnake){dialogPausedSnake=false;if("snake".equals(screen)&&unlocked&&sRunning&&!sOver){sPaused=false;refreshSnakeToggle();handler.removeCallbacks(snakeTick);handler.post(snakeTick);if(snakeBoard!=null)snakeBoard.invalidate();}}
+  if(dialogPausedSnake){dialogPausedSnake=false;if("snake".equals(screen)&&unlocked&&sRunning&&!sOver){sPaused=false;refreshSnakeToggle();handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);if(snakeBoard!=null)snakeBoard.invalidate();}}
   if(dialogPausedRacing){dialogPausedRacing=false;if("racing".equals(screen)&&unlocked&&rRunning&&!rOver){rPaused=false;refreshRacingToggle();handler.removeCallbacks(racingTick);handler.postDelayed(racingTick,16);startEngineSound();if(racingBoard!=null)racingBoard.invalidate();}}
   if(dialogPausedPuzzle){dialogPausedPuzzle=false;if("puzzle".equals(screen)&&unlocked&&!pWon){pPaused=false;pAwaitStart=false;refreshPuzzleToggle();renderPuzzle();handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}}
   if(unlocked&&isGameScreen()&&activeDialogs.isEmpty())startBackgroundSong();}
@@ -1134,13 +1141,14 @@ public class MainActivity extends Activity{
    pauseRow(box,holderDialog(holder),"🎮","MODE",names[sSpeed],"▼",false,
     ()->optionSheet(game,t("🎮 Mode বাছুন","🎮 Choose Mode"),names,sSpeed,idx->{
      if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return false;}
-     sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);return true;}));
+     sSpeed=idx;sp().edit().putInt("snake_speed",idx).apply();
+     showSnakeKeep(sRunning&&!sPaused);return true;}));
    pauseRow(box,holderDialog(holder),"↻","RESTART",
     t("আবার শুরু","Start again"),"›",false,()->{
     if((sRunning||sScore>0)&&!sOver)confirm(t("আবার শুরু করবেন?","Restart?"),
      t("চলমান খেলা শেষ হবে, পাওয়া Points জমা থাকবে।","Current game ends; earned points stay collected."),
-     ()->{collectPartialPoints();showSnake();});
-    else{collectPartialPoints();showSnake();}});
+     ()->{collectPartialPoints();clearSavedGame("snake");showSnake();});
+    else{collectPartialPoints();clearSavedGame("snake");showSnake();}});
   }else if("puzzle".equals(game)){
    int maxLevel=sp().getInt("puzzle_max_level",1);
    pauseRow(box,holderDialog(holder),"🏆","LEVEL",
@@ -1162,7 +1170,7 @@ public class MainActivity extends Activity{
       go.run();return true;});});
    pauseRow(box,holderDialog(holder),"↻","RESTART",
     t("Shuffle — নতুন করে সাজান","Shuffle the puzzle"),"›",false,()->{
-    Runnable go=()->{collectPartialPoints();playGameSound("slide");startPuzzle();showPuzzle();};
+    Runnable go=()->{collectPartialPoints();clearSavedGame("puzzle");playGameSound("slide");startPuzzle();showPuzzle();};
     if(pStarted&&!pWon&&pMoves>0)confirm(t("Shuffle করবেন?","Shuffle?"),
      t("চলমান Puzzle নতুন করে সাজানো হবে।","Current puzzle will be reshuffled."),go);else go.run();});
   }else if("racing".equals(game)){
@@ -1176,7 +1184,7 @@ public class MainActivity extends Activity{
    addRaceControlRow(box);
    pauseRow(box,holderDialog(holder),"↻","RESTART",
     t("আবার শুরু","Start again"),"›",false,
-    ()->{collectPartialPoints();feedbackEvent("engineRev",true);startRacing();});
+    ()->{collectPartialPoints();clearSavedGame("racing");feedbackEvent("engineRev",true);startRacing();});
   }else{ // Tic Tac Toe
    String[] diffNames={t("😊 সহজ (Easy)","😊 Easy"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 কঠিন (Hard)","🔥 Hard"),t("💀 Extreme","💀 Extreme")};
    if(tttMode==0)pauseRow(box,holderDialog(holder),"🎮","MODE",diffNames[tttDiff],"▼",false,
@@ -1377,7 +1385,7 @@ public class MainActivity extends Activity{
   content.setPadding(0,0,0,0);
   premiumDialog(t("⭐ Gold Member Feature","⭐ Gold Member Feature"),null,content,
    new String[]{t("⭐ Gold Member পেজ","⭐ Gold Member Page"),t("পরে","Later")},
-   new int[]{0,2},new Runnable[]{()->showGold(),null},true);}
+   new int[]{0,2},new Runnable[]{()->{collectPartialPoints();showGold();},null},true);}
  void celebrate(String title,String msg,Runnable again){
   celebrate(title,msg,again,t("আবার খেলুন","Play Again"));}
  void celebrate(String title,String msg,Runnable again,String againLabel){if(suppressCelebrateSound)suppressCelebrateSound=false;else playGameSound("win");
@@ -1410,12 +1418,18 @@ public class MainActivity extends Activity{
      carry over so totals never break; every old Fruit Catch value
      stays untouched in prefs (and therefore in backups). */
  void migrateFruitToRacing(){
-  if(sp().getBoolean("racing_migration_v1",false))return;
+  if(sp().getBoolean("racing_migration_v1",false)){
+   if(!sp().getBoolean("racing_played_repair_v1",false)){
+    int fruit=sp().getInt("played_fruit",0);
+    if(fruit>sp().getInt("played_racing",0))
+     sp().edit().putInt("played_racing",fruit).apply();
+    sp().edit().putBoolean("racing_played_repair_v1",true).apply();}
+   return;}
   SharedPreferences.Editor e=sp().edit();
   if(!sp().contains("points_racing"))
    e.putInt("points_racing",sp().getInt("points_fruit",0));
   if(!sp().contains("played_racing"))
-   e.putInt("played_racing",sp().getInt("played_racing",0));
+   e.putInt("played_racing",sp().getInt("played_fruit",0));
   String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
   if(today.equals(sp().getString("hint_day_fruit",""))
      &&!sp().contains("hint_day_racing")){
@@ -1447,6 +1461,11 @@ public class MainActivity extends Activity{
  int level(){return 1+totalPoints()/500;}
  int levelProgressPct(){return (totalPoints()%500)*100/500;}
  String levelTitle(){int l=level();if(l>=10)return t("কিংবদন্তি","Legend");if(l>=7)return t("মাস্টার","Master");if(l>=5)return t("চ্যাম্পিয়ন","Champion");if(l>=3)return t("প্রো খেলোয়াড়","Pro Player");if(l>=2)return t("উদীয়মান তারকা","Rising Star");return t("নতুন খেলোয়াড়","New Player");}
+ int effectiveStreak(){String last=sp().getString("streak_last","");
+  String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
+  Calendar c=Calendar.getInstance();c.add(Calendar.DAY_OF_YEAR,-1);
+  String yest=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(c.getTime());
+  return (today.equals(last)||yest.equals(last))?sp().getInt("streak",0):0;}
  boolean touchStreak(){String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
   String last=sp().getString("streak_last","");if(today.equals(last))return false;
   if(!last.isEmpty()&&today.compareTo(last)<0)return false; // clock moved back: keep streak
@@ -1475,7 +1494,8 @@ public class MainActivity extends Activity{
   SharedPreferences.Editor e=sp().edit();
   e.putInt("total_points",totalPoints()+earned);
   e.putInt("points_"+game,sp().getInt("points_"+game,0)+earned);
-  e.putString(dayKey,today);e.putInt(countKey,todayCount+1);
+  e.putString(dayKey,today);if(finished)e.putInt(countKey,todayCount+1);
+  if(!finished&&score>sp().getInt("best_"+game,0))e.putInt("best_"+game,score);
   if(finished){e.putInt("played_"+game,sp().getInt("played_"+game,0)+1);
    if(score>sp().getInt("best_"+game,0))e.putInt("best_"+game,score);
    String hist=sp().getString("history","");String entry=game+":"+score+":"+System.currentTimeMillis();
@@ -1644,6 +1664,9 @@ public class MainActivity extends Activity{
   out.putString("snake_body",sb.toString());out.putInt("snake_food_x",food.x);out.putInt("snake_food_y",food.y);
   out.putInt("snake_dir",sDir);out.putInt("snake_next",sNextDir);out.putInt("snake_score",sScore);
   out.putInt("snake_speed",sSpeed);out.putBoolean("snake_running",sRunning&&!sOver);
+  out.putInt("snake_food_kind",sFoodKind);out.putBoolean("snake_food_special",sFoodSpecial);
+  out.putInt("snake_food_eaten",sFoodEaten);out.putInt("snake_since_special",sSinceSpecial);
+  out.putInt("snake_next_special",sNextSpecialIn);out.putInt("snake_grow_pending",sGrowPending);
   out.putBoolean("snake_over",sOver);out.putBoolean("snake_recorded",sRecorded);
   // Puzzle
   out.putInt("puzzle_size",pSize);out.putIntArray("puzzle_tiles",pTiles.clone());
@@ -1685,7 +1708,7 @@ public class MainActivity extends Activity{
   // Only stay unlocked across process death inside the auto-lock window.
   if(b.getBoolean("unlocked",false)&&hasLock()){
    int mins=sp().getInt("auto_lock_min",0);
-   unlocked=mins<0||System.currentTimeMillis()-sp().getLong("last_active",0)<Math.max(1,mins)*60000L;
+   unlocked=mins>0&&System.currentTimeMillis()-sp().getLong("last_active",0)<mins*60000L;
   }else unlocked=b.getBoolean("unlocked",false)||!hasLock();
   if(hasLock()&&!unlocked)return false;
   String scr=b.getString("screen","home");
@@ -1698,6 +1721,11 @@ public class MainActivity extends Activity{
     sDir=b.getInt("snake_dir",1);sNextDir=b.getInt("snake_next",sDir);sScore=b.getInt("snake_score",0);
     sSpeed=Math.max(0,Math.min(3,b.getInt("snake_speed",1)));sOver=b.getBoolean("snake_over",false);
     sRecorded=b.getBoolean("snake_recorded",false);sPaused=true;sRunning=false;
+    sFoodKind=Math.max(0,Math.min(2,b.getInt("snake_food_kind",0)));
+    sFoodSpecial=b.getBoolean("snake_food_special",false);
+    sFoodEaten=b.getInt("snake_food_eaten",0);sSinceSpecial=b.getInt("snake_since_special",0);
+    sNextSpecialIn=Math.max(3,Math.min(4,b.getInt("snake_next_special",3)));
+    sGrowPending=Math.max(0,b.getInt("snake_grow_pending",0));
     showSnakeKeep(false);sPaused=b.getBoolean("snake_running",false)&&!sOver;
     if(sPaused){sRunning=true;refreshSnakeToggle();
      if(snakeBoard!=null)snakeBoard.invalidate();}
@@ -1713,7 +1741,8 @@ public class MainActivity extends Activity{
     tttTurn=b.getInt("ttt_turn",1);tttMode=b.getInt("ttt_mode",0);tttDiff=b.getInt("ttt_diff",1);
     tttHuman=b.getInt("ttt_human",1);tttFirst=b.getInt("ttt_first",3);
     tttRound=Math.max(1,b.getInt("ttt_round",1));tttXSide=b.getInt("ttt_xside",tttHuman);
-    tttOver=b.getBoolean("ttt_over",false);tttRecorded=tttOver;tttWinner=0;tttWinLine=-1;
+    tttOver=b.getBoolean("ttt_over",false);tttRecorded=tttOver;
+    tttWinner=tttWinnerOf(ttt);tttWinLine=tttWinLineOf(ttt);
     tttBusy=false;tttMoveGen++;
     tttAwaitStart=(b.getBoolean("ttt_await",false)||tttMoves()>0)&&!tttOver;
     showTicTacToeKeep();return true;}
@@ -1730,7 +1759,8 @@ public class MainActivity extends Activity{
       Float.parseFloat(f[2]),Integer.parseInt(f[3]),"1".equals(f[4]));
      it.counted="1".equals(f[5]);if(f.length>6)it.type=Integer.parseInt(f[6]);traffic.add(it);}
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
-    showRacing();rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
+    int keepRMode=rMode;showRacing();rMode=keepRMode;rRunMode=keepRMode;
+    rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
     refreshRacingToggle();
     if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
     if(racingBoard!=null)racingBoard.invalidate();return true;}
@@ -1755,6 +1785,7 @@ public class MainActivity extends Activity{
   if(sRunning&&!sOver){sPaused=true;handler.removeCallbacks(snakeTick);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();}
   if(rRunning&&!rOver){rPaused=true;clearRaceControls();refreshRacingToggle();if(racingBoard!=null)racingBoard.invalidate();}
   handler.removeCallbacks(quizTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(racingTick);
+  stopTiltSensor();tttMoveGen++;tttBusy=false;
   handler.removeCallbacks(quizBankTick);
   pauseBackgroundSong();stopGameSounds();}
  protected void onResume(){super.onResume();activityResumed=true;
@@ -1768,7 +1799,12 @@ public class MainActivity extends Activity{
   boolean returningExternal=externalLaunch;externalLaunch=false;
   long externalElapsed=externalLaunchAt>0?System.currentTimeMillis()-externalLaunchAt:0;externalLaunchAt=0;
   if(sp().getBoolean("pending_gold_email",false))pendingGoldEmail=true;
-  if(pendingGoldEmail&&unlocked&&!"lock".equals(screen)&&!"intro".equals(screen)
+  boolean willLock=unlocked&&hasLock()&&!"lock".equals(screen)
+   &&(sp().getInt("auto_lock_min",0)==0
+    ||(sp().getInt("auto_lock_min",0)>0
+     &&(returningExternal?externalElapsed:System.currentTimeMillis()-sp().getLong("last_active",0))
+        >=sp().getInt("auto_lock_min",0)*60000L));
+  if(pendingGoldEmail&&unlocked&&!willLock&&!"lock".equals(screen)&&!"intro".equals(screen)
      &&!"locksetup".equals(screen)&&!"splash".equals(screen)){
    pendingGoldEmail=false;sp().edit().remove("pending_gold_email").apply();
    premiumDialog(t("✉️ Email পাঠিয়েছেন?","✉️ Did you send the email?"),
@@ -1779,7 +1815,7 @@ public class MainActivity extends Activity{
     new Runnable[]{()->{sp().edit().putBoolean("gold_requested",true).apply();showGold();},null},true);}
   if(unlocked&&hasLock()&&!"lock".equals(screen)){
    int mins=sp().getInt("auto_lock_min",0);
-   long threshold=mins<0?Long.MAX_VALUE:mins==0?120000L:mins*60000L;
+   long threshold=mins<0?Long.MAX_VALUE:mins==0?0L:mins*60000L;
    long away=returningExternal?externalElapsed:System.currentTimeMillis()-sp().getLong("last_active",0);
    if(away>=threshold){unlocked=false;stopTimers();pauseBackgroundSong();dismissAllDialogs();showLock();return;}}
   if(returningExternal)sp().edit().putLong("last_active",System.currentTimeMillis()).apply();
@@ -1814,6 +1850,10 @@ public class MainActivity extends Activity{
    case "badges":showBadges();break;case "gold":showGold();break;
    case "appearance":showAppearance();break;case "sound":showSound();break;
    case "backup":showBackup();break;case "update":showUpdate();break;
+   case "language":showLanguage();break;case "notifications":showNotifications();break;
+   case "security":showSecurity();break;case "features":showFeatures();break;
+   case "privacy":showPrivacy();break;case "developer":showDeveloper();break;
+   case "bug":showBugReport();break;case "editprofile":showEditProfile();break;
    default:showHome();}}
  protected void onDestroy(){stopBackgroundSong();
   try{if(splashAnimator!=null)splashAnimator.cancel();}catch(Exception ignored){}
@@ -1866,7 +1906,8 @@ public class MainActivity extends Activity{
     StringBuilder sb=new StringBuilder();
     for(Point pt:snake)sb.append(pt.x).append(",").append(pt.y).append(";");
     e.putString("save_snake",sb+"|"+food.x+","+food.y+"|"+sDir+"|"+sNextDir+"|"
-     +sScore+"|"+sSpeed+"|"+sPartialBase);}
+     +sScore+"|"+sSpeed+"|"+sPartialBase+"|"+sFoodKind+"|"+(sFoodSpecial?1:0)
+     +"|"+sFoodEaten+"|"+sSinceSpecial+"|"+sNextSpecialIn+"|"+sGrowPending);}
    else if("puzzle".equals(screen)&&!pWon&&pStarted&&pMoves>0){
     StringBuilder sb=new StringBuilder();
     for(int v:pTiles)sb.append(v).append(",");
@@ -1883,6 +1924,10 @@ public class MainActivity extends Activity{
      .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type).append(";");
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
      +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb);}
+   else if("snake".equals(screen))e.remove("save_snake");
+   else if("puzzle".equals(screen))e.remove("save_puzzle");
+   else if("tictactoe".equals(screen))e.remove("save_tictactoe");
+   else if("racing".equals(screen))e.remove("save_racing");
    e.apply();}catch(Exception ignored){}}
  String savedSummary(String g){
   try{String[] f=sp().getString("save_"+g,"").split("\\|",-1);
@@ -1940,13 +1985,26 @@ public class MainActivity extends Activity{
      String[] xy=part.split(",");snake.add(new Point(Integer.parseInt(xy[0]),Integer.parseInt(xy[1])));}
     String[] fd=f[1].split(",");food=new Point(Integer.parseInt(fd[0]),Integer.parseInt(fd[1]));
     sDir=Integer.parseInt(f[2]);sNextDir=Integer.parseInt(f[3]);
-    sScore=Integer.parseInt(f[4]);sSpeed=Integer.parseInt(f[5]);
+    sScore=Integer.parseInt(f[4]);sSpeed=Math.max(0,Math.min(3,Integer.parseInt(f[5])));
+    if(snake.isEmpty())throw new IllegalStateException("empty snake");
+    sDir=Math.max(0,Math.min(3,sDir));sNextDir=Math.max(0,Math.min(3,sNextDir));
     sPartialBase=Integer.parseInt(f[6]);sOver=false;sRecorded=false;
+    sFoodKind=f.length>7?Math.max(0,Math.min(2,Integer.parseInt(f[7]))):0;
+    sFoodSpecial=f.length>8&&"1".equals(f[8]);
+    sFoodEaten=f.length>9?Integer.parseInt(f[9]):sScore/10;
+    sSinceSpecial=f.length>10?Integer.parseInt(f[10]):0;
+    sNextSpecialIn=f.length>11?Math.max(3,Math.min(4,Integer.parseInt(f[11]))):3;
+    sGrowPending=f.length>12?Math.max(0,Integer.parseInt(f[12])):0;
     showSnakeKeep(false);sPaused=true;sRunning=true;refreshSnakeToggle();
     if(snakeBoard!=null)snakeBoard.invalidate();return;}
    if("puzzle".equals(g)){pSize=Integer.parseInt(f[0]);
+    if(pSize<3||pSize>4)throw new IllegalStateException("bad puzzle size");
     String[] ts=f[1].split(",");pTiles=new int[pSize*pSize];
-    for(int i=0;i<pTiles.length;i++)pTiles[i]=Integer.parseInt(ts[i]);
+    boolean[] seenTile=new boolean[pSize*pSize];
+    for(int i=0;i<pTiles.length;i++){pTiles[i]=Integer.parseInt(ts[i]);
+     if(pTiles[i]<0||pTiles[i]>=pSize*pSize||seenTile[pTiles[i]])
+      throw new IllegalStateException("bad puzzle tiles");
+     seenTile[pTiles[i]]=true;}
     pMoves=Integer.parseInt(f[2]);pSecs=Integer.parseInt(f[3]);
     pPartialBase=Integer.parseInt(f[4]);pInitialCorrect=Integer.parseInt(f[5]);
     if(f.length>6)pLevel=Math.max(1,Integer.parseInt(f[6]));
@@ -1971,7 +2029,8 @@ public class MainActivity extends Activity{
     TrafficCar tc=new TrafficCar(Float.parseFloat(it[0]),Float.parseFloat(it[1]),
      Float.parseFloat(it[2]),Integer.parseInt(it[3]),"1".equals(it[4]));
     tc.counted="1".equals(it[5]);if(it.length>6)tc.type=Integer.parseInt(it[6]);traffic.add(tc);}
-   rRunning=true;rPaused=true;showRacing();rRunning=true;rPaused=true;
+   int keepMode=rMode;rRunning=true;rPaused=true;showRacing();
+   rMode=keepMode;rRunMode=keepMode;rRunning=true;rPaused=true;
    refreshRacingToggle();
    if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
    if(racingBoard!=null)racingBoard.invalidate();
@@ -2013,7 +2072,9 @@ public class MainActivity extends Activity{
   palette();getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   getWindow().setBackgroundDrawable(new ColorDrawable(BG)); // never white flash between screens
   getWindow().getDecorView().setBackgroundColor(BG);
-  if(unlocked)getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  if(unlocked&&!"security".equals(screen)&&!"gold".equals(screen))
+   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   float dens=getResources().getDisplayMetrics().density;
   int hDp=(int)(getResources().getDisplayMetrics().heightPixels/dens);
   int wDp=(int)(getResources().getDisplayMetrics().widthPixels/dens);
@@ -2085,7 +2146,7 @@ public class MainActivity extends Activity{
    cell.setContentDescription(it[2]+(active?t(" (বর্তমান পেজ)"," (current page)"):""));
    cell.setMinimumHeight(dp(48));
    cell.setOnClickListener(v->{long now=System.currentTimeMillis();if(now-lastNavClickMs<450)return;lastNavClickMs=now;
-    boolean sameTab=it[0].equals(activeTab)&&!isGameScreen();
+    boolean sameTab=it[0].equals(activeTab)&&it[0].equals(screen)&&!isGameScreen();
     if(sameTab){if(currentScroll!=null)currentScroll.smoothScrollTo(0,0);return;}
     Runnable go=()->{collectPartialPoints();stopTimers();vibrate(12);
      switch(it[0]){case "home":showHome();break;case "games":showGames();break;case "stats":showStats();break;case "profile":showProfile();break;default:showSettings();}};
@@ -2148,8 +2209,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "/day, Premium/Gold unlimited ∞ (no limit). One tap shows one clue; after your move it clears — tap Hint again for the next clue. You make the move.");
   switch(game){
    case "snake":title=t("🐍 Snake — কীভাবে খেলবেন","🐍 Snake — How to play");
-    msg=t("🎯 খাবার খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ খাবার খেলে Score +১০, খেলা শেষে তার চেয়ে বেশি Points পাবেন। Speed যত বেশি, ঝুঁকি তত বেশি।",
-      "🎯 Eat food to grow; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Food = +10 score, and even more points at the end. Higher speed, higher risk.");break;
+    msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।",
+      "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.");break;
    case "puzzle":title=t("🧩 Puzzle — কীভাবে খেলবেন","🧩 Puzzle — How to play");
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
@@ -2217,6 +2278,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    tttFirst=sp().getInt("ttt_first",3);}
   if("puzzle".equals(game))
    pLevel=Math.max(1,Math.min(pLevel,sp().getInt("puzzle_max_level",1)));
+  if("snake".equals(game)){
+   sSpeed=Math.max(0,Math.min(3,sp().getInt("snake_speed",sSpeed)));
+   if(sSpeed==3&&!hasTier(Gold.TIER_SNAKE_EXTREME))sSpeed=1;}
   LinearLayout l=col();
   String icon="tictactoe".equals(game)?"❌⭕":"snake".equals(game)?"🐍"
    :"puzzle".equals(game)?"🧩":"🏎️";
@@ -2238,7 +2302,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){
      goldGate("Snake Extreme Speed","Snake Extreme speed",
       Gold.TIER_SNAKE_EXTREME);return false;}
-    sSpeed=idx;showGameSetup(game);return true;});
+    sSpeed=idx;sp().edit().putInt("snake_speed",idx).apply();showGameSetup(game);return true;});
   }else if("puzzle".equals(game)){
    int maxLevel=sp().getInt("puzzle_max_level",1);
    setupLabel(box,t("🏆 Level বাছুন","🏆 Choose Level"));
@@ -2378,6 +2442,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    pin.setSingleLine(true);pin.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
    texts.addView(pin);addGap(texts,3);}
   TextView gt=tv(title,pinned?19:16,titleCol,true);gt.setSingleLine(true);gt.setEllipsize(TextUtils.TruncateAt.END);texts.addView(gt);
+  if(desc!=null&&!desc.isEmpty()){TextView dt=tv(desc,12.5f,descCol);
+   dt.setSingleLine(false);dt.setEllipsize(null);texts.addView(dt);}
   TextView bestTv=chip(best,gc[1]);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(0,dp(4),0,0);bestTv.setSingleLine(false);bestTv.setEllipsize(null);setTextDp(bestTv,13.5f);bestTv.setPadding(dp(7),dp(3),dp(7),dp(3));bestTv.setLayoutParams(bp);texts.addView(bestTv);r.addView(texts);
   Button p=btn("▶",true);setTextDp(p,18);p.setPadding(0,0,0,dp(2));p.setMinWidth(dp(48));p.setMinHeight(dp(48));
   p.setBackground(ripple(grad3(blend(gc[1],0xFFFFFFFF,0.35f),gc[1],gc[0],999,2,0xFFFFFFFF),0x55FFFFFF));
@@ -2390,7 +2456,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void addGameCards(LinearLayout l){
   gameCard(l,"❌⭕","Tic Tac Toe","",
    "⭐ "+t("Tic Tac Toe Points: ","Tic Tac Toe points: ")+num(gamePoints("tictactoe"))+"  •  "+t("জয়: ","Wins: ")+num(sp().getInt("ttt_wins",0)),()->enterGame("tictactoe"));
-  gameCard(l,"🐍","Snake",t("খাবার খেয়ে লম্বা হোন, দেয়ালে ধাক্কা খাবেন না! বামে ◀ ▶, ডানে ▲ ▼ বোতামে চালান।","Eat, grow, don't crash! ◀ ▶ on the left, ▲ ▼ on the right."),
+  gameCard(l,"🐍","Snake",t("ব্যাঙ, ইঁদুর, ডিম খেয়ে লম্বা হোন — Special সোনালি ডিমে ২ ভাগ বড়! বামে ◀ ▶, ডানে ▲ ▼।","Eat frogs, mice & eggs to grow — special golden egg = +2 segments! ◀ ▶ left, ▲ ▼ right."),
    "⭐ "+t("Snake Points: ","Snake points: ")+num(gamePoints("snake"))+"  •  "+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0)),()->enterGame("snake"));
   gameCard(l,"🧩",t("Puzzle (স্লাইডিং ধাঁধা)","Sliding Puzzle"),t("টাইল সাজিয়ে ১, ২, ৩… ক্রম মেলান। 3×3 ও 4×4 দুটোই আছে।","Slide tiles into 1, 2, 3… order. 3×3 and 4×4."),
    "⭐ "+t("Puzzle Points: ","Puzzle points: ")+num(gamePoints("puzzle"))+(sp().getInt("best_puzzle_time3",0)>0?"  •  "+t("সেরা সময় (3×3): ","Best time (3×3): ")+num(sp().getInt("best_puzzle_time3",0))+t(" সেকেন্ড"," sec"):t("  •  এখনো খেলা হয়নি","  •  Not played yet")),()->enterGame("puzzle"));
@@ -2416,7 +2482,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   ht.addView(tv(levelTitle(),14,TEXT,true));hr.addView(ht);
   LinearLayout ht2=col();ht2.setGravity(Gravity.END);
   TextView lv=tv(t("Level ","Level ")+num(level()),18,TEXT,true);lv.setGravity(Gravity.END);ht2.addView(lv);
-  TextView st=tv("🔥 "+num(sp().getInt("streak",0))+t(" দিনের Streak","-day streak"),14,MUTED);st.setGravity(Gravity.END);ht2.addView(st);
+  TextView st=tv("🔥 "+num(effectiveStreak())+t(" দিনের Streak","-day streak"),14,MUTED);st.setGravity(Gravity.END);ht2.addView(st);
   TextView pl=tv("🎮 "+num(playedTotal())+t("টি গেম খেলা হয়েছে"," games played"),13,MUTED);pl.setGravity(Gravity.END);ht2.addView(pl);
   hr.addView(ht2);hero.addView(hr);addGap(hero,10);
   ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setProgress(levelProgressPct());
@@ -2436,6 +2502,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(colI==0){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));prow.addView(g);}}
    LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.setMargins(0,0,0,dp(7));
    prow.setLayoutParams(pp);hero.addView(prow);}
+  if(gamePoints("quiz")>0)hero.addView(tv(t("🧠 Quiz (আগের) Points: ","🧠 Quiz (earlier) points: ")+num(gamePoints("quiz")),12,MUTED));
   if(sp().getInt("points_bonus",0)>0)hero.addView(tv(t("🏆 Badge বোনাস Points: ","🏆 Badge bonus points: ")+num(sp().getInt("points_bonus",0)),12,MUTED));
   if(legacyPoints()>0)hero.addView(tv(t("🕰 আগের জমানো Points (কোন গেমের তা পুরোনো হিসাব থেকে জানা যায়নি): ","🕰 Earlier points (game not recorded in old data): ")+num(legacyPoints()),12,MUTED));
   l.addView(hero);
@@ -2513,7 +2580,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   out.add(new Badge("🏆","Snake কিং","Snake King","Snake-এ Score ৪০০+","Score 400+ in Snake",sp().getInt("best_snake",0)>=400,prog.apply(sp().getInt("best_snake",0),400),"snake"));
   out.add(new Badge("📏","লম্বা সাপ ১৫","Long Snake 15","Snake-এর দৈর্ঘ্য ১৫ করুন","Grow the snake to length 15",sp().getInt("best_snake_length",0)>=15,prog.apply(sp().getInt("best_snake_length",0),15),"snake"));
   out.add(new Badge("🐍","লম্বা সাপ ২৫","Long Snake 25","Snake-এর দৈর্ঘ্য ২৫ করুন","Grow the snake to length 25",sp().getInt("best_snake_length",0)>=25,prog.apply(sp().getInt("best_snake_length",0),25),"snake"));
-  out.add(new Badge("🍎","১০০টি খাবার","100 Snake Foods","Snake-এ মোট ১০০টি খাবার খান","Eat 100 foods in Snake in total",sp().getInt("stat_snake_food",0)>=100,prog.apply(sp().getInt("stat_snake_food",0),100),"snake"));
+  out.add(new Badge("🐸","১০০টি খাবার","100 Snake Foods","Snake-এ মোট ১০০টি খাবার খান","Eat 100 foods in Snake in total",sp().getInt("stat_snake_food",0)>=100,prog.apply(sp().getInt("stat_snake_food",0),100),"snake"));
   out.add(new Badge("🎮","১০ বার Snake","10 Snake Games","মোট ১০ বার Snake খেলুন","Play 10 Snake games",sp().getInt("played_snake",0)>=10,prog.apply(sp().getInt("played_snake",0),10),"snake"));
   // Puzzle
   out.add(new Badge("🧩","Puzzle জয়ী","Puzzle Winner","Puzzle একবার জিতুন","Win Puzzle once",sp().getInt("puzzle_wins",0)>=1,prog.apply(sp().getInt("puzzle_wins",0),1),"puzzle"));
@@ -2573,12 +2640,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    Math.min(sp().getInt("played_puzzle",0),sp().getInt("played_racing",0)));
   out.add(new Badge("🌈","সব গেম খেলোয়াড়","All-Games Player","৪টি গেমই অন্তত একবার খেলুন","Play all 4 games at least once",allFour>=1,prog.apply(allFour,1),"games"));
   out.add(new Badge("📆","৩০ দিন খেলা","30 Days Played","মোট ৩০ দিন খেলুন","Play on 30 different days",sp().getInt("stat_days_played",0)>=30,prog.apply(sp().getInt("stat_days_played",0),30),"games"));
-  // Gold Member
-  out.add(new Badge("👑","Gold Member ⭐","Gold Member ⭐","Gold Member হলেই এই Badge (Code সম্পূর্ণ ফ্রি)","Exclusive Gold Member badge (code is free)",isGold(),isGold()?"✓":"0/1","gold"));
-  out.add(new Badge("🥉","Gold ৩ মাস ⭐","Gold 3 Months ⭐","৩ মাস বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 3 months or longer (code is free)",goldTier()>=2,goldTier()>=2?"✓":"0/1","gold"));
-  out.add(new Badge("🥈","Gold ৬ মাস ⭐","Gold 6 Months ⭐","৬ মাস বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 6 months or longer (code is free)",goldTier()>=3,goldTier()>=3?"✓":"0/1","gold"));
-  out.add(new Badge("🥇","Gold ১ বছর ⭐","Gold 1 Year ⭐","১ বছর বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 1 year or longer (code is free)",goldTier()>=4,goldTier()>=4?"✓":"0/1","gold"));
-  out.add(new Badge("♾️","Lifetime Member ⭐","Lifetime Member ⭐","শুধু Lifetime Gold Member-দের জন্য (Code সম্পূর্ণ ফ্রি)","Only for Lifetime Gold Members (code is free)",hasTier(Gold.TIER_LIFETIME_BADGE),hasTier(Gold.TIER_LIFETIME_BADGE)?"✓":"0/1","gold"));
+  // Gold Member (once earned, badge stays earned even after expiry)
+  if(goldTier()>sp().getInt("gold_ever_tier",0))
+   sp().edit().putInt("gold_ever_tier",goldTier()).apply();
+  int everTier=sp().getInt("gold_ever_tier",0);
+  out.add(new Badge("👑","Gold Member ⭐","Gold Member ⭐","Gold Member হলেই এই Badge (Code সম্পূর্ণ ফ্রি)","Exclusive Gold Member badge (code is free)",everTier>=1,everTier>=1?"✓":"0/1","gold"));
+  out.add(new Badge("🥉","Gold ৩ মাস ⭐","Gold 3 Months ⭐","৩ মাস বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 3 months or longer (code is free)",everTier>=2,everTier>=2?"✓":"0/1","gold"));
+  out.add(new Badge("🥈","Gold ৬ মাস ⭐","Gold 6 Months ⭐","৬ মাস বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 6 months or longer (code is free)",everTier>=3,everTier>=3?"✓":"0/1","gold"));
+  out.add(new Badge("🥇","Gold ১ বছর ⭐","Gold 1 Year ⭐","১ বছর বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 1 year or longer (code is free)",everTier>=4,everTier>=4?"✓":"0/1","gold"));
+  out.add(new Badge("♾️","Lifetime Member ⭐","Lifetime Member ⭐","শুধু Lifetime Gold Member-দের জন্য (Code সম্পূর্ণ ফ্রি)","Only for Lifetime Gold Members (code is free)",everTier>=5,everTier>=5?"✓":"0/1","gold"));
   out.add(new Badge("💡","Unlimited Hint ⭐","Unlimited Hint ⭐","Gold Member হিসেবে Unlimited Hint ব্যবহার করুন","Use an Unlimited Hint as a Gold Member",sp().getInt("stat_gold_hints",0)>=1,prog.apply(sp().getInt("stat_gold_hints",0),1),"gold"));
   return out;}
  int unlockedBadges(){int n=0;for(Badge b:badges())if(b.unlocked)n++;return n;}
@@ -2642,7 +2712,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   pageTitle(l,t("📊 পরিসংখ্যান","📊 Statistics"),null);
   LinearLayout hero=card();hero.setBackground(bg(CARD2,20,2,ACCENT));
   hero.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(totalPoints())+"   •   Level "+num(level())+" ("+levelTitle()+")",15.5f,TEXT,true));
-  hero.addView(tv("🔥 "+t("Streak: ","Streak: ")+num(sp().getInt("streak",0))+t(" দিন (সেরা "," days (best ")+num(sp().getInt("best_streak",0))+")   •   🎮 "+num(playedTotal())+t("টি গেম"," games"),14,MUTED));
+  hero.addView(tv("🔥 "+t("Streak: ","Streak: ")+num(effectiveStreak())+t(" দিন (সেরা "," days (best ")+num(sp().getInt("best_streak",0))+")   •   🎮 "+num(playedTotal())+t("টি গেম"," games"),14,MUTED));
   addGap(hero,8);ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setProgress(levelProgressPct());
   pb.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);hero.addView(pb);l.addView(hero);
   section(l,t("সেরা Score (Graph)","Best Scores (Graph)"));
@@ -2714,7 +2784,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   mid.addView(who);front.addView(mid);addGap(front,7);
   LinearLayout stats=row();
   String[][] cells={{"⭐",num(totalPoints()),t("মোট Points","Total Points")},
-   {"🏆",num(level()),t("Level","Level")},{"🔥",num(sp().getInt("streak",0)),t("Streak","Streak")}};
+   {"🏆",num(level()),t("Level","Level")},{"🔥",num(effectiveStreak()),t("Streak","Streak")}};
   for(int i=0;i<cells.length;i++){LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);
    cell.setPadding(dp(5),dp(7),dp(5),dp(7));cell.setBackground(bg(0x33000000,13,1,0x66D4AF37));
    TextView v=tv(cells[i][0]+" "+cells[i][1],15.5f,cardText,true);v.setGravity(Gravity.CENTER);cell.addView(v);
@@ -2742,6 +2812,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(colI==0){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));prow.addView(g);}}
    LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.setMargins(0,0,0,dp(6));
    prow.setLayoutParams(pp);back.addView(prow);}
+  if(gamePoints("quiz")>0)back.addView(tv(t("🧠 Quiz (আগের): ","🧠 Quiz (earlier): ")+num(gamePoints("quiz")),12,cardMuted));
   if(sp().getInt("points_bonus",0)>0)back.addView(tv(t("🏆 Badge বোনাস: ","🏆 Badge bonus: ")+num(sp().getInt("points_bonus",0)),12,cardMuted));
   if(legacyPoints()>0)back.addView(tv(t("🕰 আগের Points: ","🕰 Earlier points: ")+num(legacyPoints()),12,cardMuted));
   back.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(totalPoints())
@@ -2871,7 +2942,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   set.setOnClickListener(v->{String a=p1.getText().toString(),b=p2.getText().toString();
    if(a.length()<4){toast(t("কমপক্ষে ৪ অক্ষর দিন","Use at least 4 characters"));return;}
    if(!a.equals(b)){toast(t("দুটি Password মিলেনি","Passwords do not match"));feedback(false);return;}
-   setLock(a);sp().edit().putBoolean("lock_setup_done",true).apply();unlocked=true;feedback(true);
+   if(!setLock(a)){toast(t("Lock বসানো যায়নি — আবার চেষ্টা করুন","Could not set lock — try again"));return;}
+   sp().edit().putBoolean("lock_setup_done",true).apply();unlocked=true;feedback(true);
    toast(t("Lock বসানো হয়েছে 🔒","Lock set 🔒"));showHome();maybeUpdatePopup();backgroundUpdateCheck();});
   l.addView(set);addGap(l,10);
   Button no=btn(t("No lock — Lock ছাড়াই চলুক","No lock"),false);
@@ -2879,9 +2951,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   l.addView(no);sv.addView(l);root.addView(sv);silenceClickSounds(root);setContentView(root);}
  // ---------- lock ----------
  boolean hasLock(){return !sp().getString("lock_hash","").isEmpty();}
- void setLock(String pass){try{byte[] salt=new byte[16];new SecureRandom().nextBytes(salt);
-  sp().edit().putString("lock_salt",Base64.encodeToString(salt,Base64.NO_WRAP))
-   .putString("lock_hash",hashPass(pass,salt)).putInt("lock_fails",0).remove("lockout_until").apply();}catch(Exception ignored){}}
+ boolean setLock(String pass){try{byte[] salt=new byte[16];new SecureRandom().nextBytes(salt);
+  boolean ok=sp().edit().putString("lock_salt",Base64.encodeToString(salt,Base64.NO_WRAP))
+   .putString("lock_hash",hashPass(pass,salt)).putInt("lock_fails",0).remove("lockout_until").commit();
+  return ok&&hasLock()&&verifyLock(pass);}catch(Exception ignored){return false;}}
  String hashPass(String pass,byte[] salt)throws Exception{
   PBEKeySpec spec=new PBEKeySpec(pass.toCharArray(),salt,120000,256);
   byte[] hash=SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
@@ -2964,36 +3037,36 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
    cv.drawRoundRect(dp(2),dp(2),getWidth()-dp(2),getHeight()-dp(2),dp(18),dp(18),p);
    p.setStyle(Paint.Style.FILL);
-   // food: realistic glossy apple — shadow, body shading, stem, leaf
+   // food a real snake eats (v4.4): frog / mouse / egg, drawn in code
+   // with shadow + outline so it pops on the dark board. Every 3-4
+   // normal foods the next is a SPECIAL golden egg (glow + sparkles)
+   // that grows the snake by TWO segments instead of one.
    long now=System.currentTimeMillis();
    float fx=(food.x+0.5f)*cell,fy=(food.y+0.5f)*cell;
    float bob=animOn()?cell*0.03f*(float)Math.sin(now/260.0):0;
-   p.setColor(0x55000000);cv.drawOval(fx-cell*0.34f,fy+cell*0.30f,fx+cell*0.34f,fy+cell*0.46f,p);
+   p.setColor(0x55000000);cv.drawOval(fx-cell*0.36f,fy+cell*0.30f,fx+cell*0.36f,fy+cell*0.47f,p);
    if(animOn()){float ring=((now%1100)/1100f);
-    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
-    p.setColor(Color.argb((int)(140*(1-ring)),0xFB,0x71,0x85));
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(sFoodSpecial?2.2f:1.5f));
+    p.setColor(sFoodSpecial?Color.argb((int)(220*(1-ring)),0xFF,0xD7,0x00)
+     :Color.argb((int)(140*(1-ring)),0xFB,0x71,0x85));
     cv.drawCircle(fx,fy+bob,cell*(0.42f+0.42f*ring),p);p.setStyle(Paint.Style.FILL);}
-   Path apple=new Path();
-   apple.moveTo(fx,fy-cell*0.30f+bob);
-   apple.cubicTo(fx-cell*0.16f,fy-cell*0.42f+bob,fx-cell*0.44f,fy-cell*0.34f+bob,fx-cell*0.42f,fy-cell*0.02f+bob);
-   apple.cubicTo(fx-cell*0.40f,fy+cell*0.30f+bob,fx-cell*0.16f,fy+cell*0.44f+bob,fx,fy+cell*0.40f+bob);
-   apple.cubicTo(fx+cell*0.16f,fy+cell*0.44f+bob,fx+cell*0.40f,fy+cell*0.30f+bob,fx+cell*0.42f,fy-cell*0.02f+bob);
-   apple.cubicTo(fx+cell*0.44f,fy-cell*0.34f+bob,fx+cell*0.16f,fy-cell*0.42f+bob,fx,fy-cell*0.30f+bob);
-   apple.close();
-   p.setShader(new RadialGradient(fx-cell*0.16f,fy-cell*0.18f+bob,cell*0.62f,
-    new int[]{0xFFFFC4C4,0xFFF43F5E,0xFF9F1239},new float[]{0f,0.45f,1f},Shader.TileMode.CLAMP));
-   cv.drawPath(apple,p);p.setShader(null);
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2.5f));p.setColor(0xFF6B3410);
-   p.setStrokeCap(Paint.Cap.ROUND);
-   cv.drawLine(fx,fy-cell*0.30f+bob,fx+cell*0.07f,fy-cell*0.50f+bob,p);
-   p.setStyle(Paint.Style.FILL);
-   p.setShader(new LinearGradient(fx,fy-cell*0.52f+bob,fx+cell*0.34f,fy-cell*0.30f+bob,
-    new int[]{0xFF86EFAC,0xFF16A34A},null,Shader.TileMode.CLAMP));
-   Path leaf=new Path();leaf.moveTo(fx+cell*0.05f,fy-cell*0.44f+bob);
-   leaf.quadTo(fx+cell*0.30f,fy-cell*0.58f+bob,fx+cell*0.38f,fy-cell*0.34f+bob);
-   leaf.quadTo(fx+cell*0.18f,fy-cell*0.26f+bob,fx+cell*0.05f,fy-cell*0.44f+bob);leaf.close();
-   cv.drawPath(leaf,p);p.setShader(null);
-   p.setColor(0xB3FFFFFF);cv.drawOval(fx-cell*0.30f,fy-cell*0.28f+bob,fx-cell*0.12f,fy+cell*0.02f+bob,p);
+   if(sFoodSpecial){
+    // golden glow behind the special egg
+    p.setShader(new RadialGradient(fx,fy+bob,cell*0.72f,
+     new int[]{0x99FFD700,0x33FFD700,0x00FFD700},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(fx,fy+bob,cell*0.72f,p);p.setShader(null);
+    drawEgg(cv,p,fx,fy+bob,cell*1.18f,true,now);
+    // twinkling sparkles around it
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+    for(int i=0;i<4;i++){double a=i*Math.PI/2+now/700.0;
+     float sxp=fx+(float)Math.cos(a)*cell*0.58f,syp=fy+bob+(float)Math.sin(a)*cell*0.52f;
+     float r=cell*(0.10f+0.05f*(float)Math.sin(now/180.0+i*1.7));
+     p.setColor(0xFFFFE082);p.setStrokeWidth(Math.max(1.4f,cell*0.05f));
+     cv.drawLine(sxp-r,syp,sxp+r,syp,p);cv.drawLine(sxp,syp-r,sxp,syp+r,p);}
+    p.setStyle(Paint.Style.FILL);
+   }else if(sFoodKind==0)drawFrog(cv,p,fx,fy+bob,cell,now);
+   else if(sFoodKind==1)drawMouse(cv,p,fx,fy+bob,cell,now);
+   else drawEgg(cv,p,fx,fy+bob,cell,false,now);
    // ---- realistic snake: smooth tapered body along interpolated spine,
    // scale arcs + dorsal stripe, oriented head, eyes, flicking forked tongue
    float sFrac=(!animOn()||sPaused||sOver||!sRunning||prevSnake.isEmpty())?1f
@@ -3116,6 +3189,159 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     postInvalidateDelayed(16); // ~60fps smooth glide between steps
   }}
 
+ // ---- Snake food artwork (v4.4): what a real snake eats ----
+ void drawFrog(Canvas cv,Paint p,float fx,float fy,float cell,long now){
+  float hop=animOn()?Math.abs((float)Math.sin(now/420.0))*cell*0.05f:0;
+  fy-=hop;
+  // folded hind legs
+  p.setStyle(Paint.Style.FILL);
+  for(int side=-1;side<=1;side+=2){
+   p.setShader(new RadialGradient(fx+side*cell*0.30f,fy+cell*0.10f,cell*0.30f,
+    new int[]{0xFF4ADE80,0xFF15803D},null,Shader.TileMode.CLAMP));
+   cv.drawOval(fx+side*cell*0.44f-cell*0.16f,fy-cell*0.02f,
+    fx+side*cell*0.44f+cell*0.16f,fy+cell*0.38f,p);p.setShader(null);
+   // hind feet toes
+   p.setColor(0xFF166534);
+   for(int toe=-1;toe<=1;toe++)
+    cv.drawCircle(fx+side*cell*0.46f+toe*cell*0.09f,fy+cell*0.40f,cell*0.045f,p);}
+  // body
+  p.setShader(new RadialGradient(fx-cell*0.14f,fy-cell*0.22f,cell*0.62f,
+   new int[]{0xFFBBF7D0,0xFF22C55E,0xFF14532D},new float[]{0f,0.5f,1f},
+   Shader.TileMode.CLAMP));
+  cv.drawOval(fx-cell*0.40f,fy-cell*0.34f,fx+cell*0.40f,fy+cell*0.42f,p);
+  p.setShader(null);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.6f,cell*0.06f));
+  p.setColor(0xFF052E16);
+  cv.drawOval(fx-cell*0.40f,fy-cell*0.34f,fx+cell*0.40f,fy+cell*0.42f,p);
+  p.setStyle(Paint.Style.FILL);
+  // pale belly / throat (pulses like a real frog)
+  float throat=animOn()?1f+0.10f*(float)Math.sin(now/300.0):1f;
+  p.setColor(0xE6FEF9C3);
+  cv.drawOval(fx-cell*0.20f*throat,fy+cell*0.02f,fx+cell*0.20f*throat,fy+cell*0.38f,p);
+  // back spots
+  p.setColor(0x6614532D);
+  cv.drawCircle(fx-cell*0.24f,fy-cell*0.08f,cell*0.06f,p);
+  cv.drawCircle(fx+cell*0.26f,fy-cell*0.14f,cell*0.05f,p);
+  cv.drawCircle(fx-cell*0.10f,fy-cell*0.22f,cell*0.045f,p);
+  // front legs
+  p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+  p.setStrokeWidth(Math.max(2f,cell*0.09f));p.setColor(0xFF16A34A);
+  cv.drawLine(fx-cell*0.28f,fy+cell*0.16f,fx-cell*0.34f,fy+cell*0.40f,p);
+  cv.drawLine(fx+cell*0.28f,fy+cell*0.16f,fx+cell*0.34f,fy+cell*0.40f,p);
+  p.setStyle(Paint.Style.FILL);
+  // wide mouth smile
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,cell*0.045f));
+  p.setColor(0xFF052E16);
+  cv.drawArc(new RectF(fx-cell*0.28f,fy-cell*0.24f,fx+cell*0.28f,fy+cell*0.14f),
+   25,130,false,p);
+  p.setStyle(Paint.Style.FILL);
+  // bulging eyes on top of the head
+  for(int side=-1;side<=1;side+=2){
+   float ex=fx+side*cell*0.21f,ey=fy-cell*0.34f;
+   p.setColor(0xFF16A34A);cv.drawCircle(ex,ey,cell*0.17f,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,cell*0.05f));
+   p.setColor(0xFF052E16);cv.drawCircle(ex,ey,cell*0.17f,p);
+   p.setStyle(Paint.Style.FILL);
+   p.setShader(new RadialGradient(ex-cell*0.04f,ey-cell*0.05f,cell*0.15f,
+    new int[]{0xFFFDE68A,0xFFF59E0B,0xFF92400E},null,Shader.TileMode.CLAMP));
+   cv.drawCircle(ex,ey,cell*0.135f,p);p.setShader(null);
+   p.setColor(0xFF000000);cv.drawCircle(ex,ey,cell*0.075f,p);
+   p.setColor(0xE6FFFFFF);cv.drawCircle(ex-cell*0.04f,ey-cell*0.05f,cell*0.035f,p);}}
+ void drawMouse(Canvas cv,Paint p,float fx,float fy,float cell,long now){
+  float wig=animOn()?(float)Math.sin(now/240.0)*cell*0.05f:0;
+  // long pink tail curving behind
+  p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+  p.setStrokeWidth(Math.max(1.8f,cell*0.07f));p.setColor(0xFFF9A8D4);
+  Path tail=new Path();tail.moveTo(fx-cell*0.34f,fy+cell*0.16f);
+  tail.cubicTo(fx-cell*0.62f,fy+cell*0.30f+wig,fx-cell*0.58f,fy-cell*0.18f-wig,
+   fx-cell*0.38f,fy-cell*0.34f+wig);
+  cv.drawPath(tail,p);
+  // body: grey, lighter belly
+  p.setStyle(Paint.Style.FILL);
+  p.setShader(new RadialGradient(fx-cell*0.10f,fy-cell*0.20f,cell*0.60f,
+   new int[]{0xFFF3F4F6,0xFF9CA3AF,0xFF4B5563},new float[]{0f,0.55f,1f},
+   Shader.TileMode.CLAMP));
+  cv.drawOval(fx-cell*0.40f,fy-cell*0.30f,fx+cell*0.30f,fy+cell*0.40f,p);
+  p.setShader(null);
+  // pointed snout
+  Path snout=new Path();
+  snout.moveTo(fx+cell*0.16f,fy-cell*0.24f);
+  snout.quadTo(fx+cell*0.52f,fy-cell*0.02f,fx+cell*0.54f,fy+cell*0.08f);
+  snout.quadTo(fx+cell*0.34f,fy+cell*0.30f,fx+cell*0.12f,fy+cell*0.34f);
+  snout.close();
+  p.setShader(new LinearGradient(fx,fy-cell*0.24f,fx,fy+cell*0.34f,
+   new int[]{0xFFE5E7EB,0xFF9CA3AF,0xFF6B7280},null,Shader.TileMode.CLAMP));
+  cv.drawPath(snout,p);p.setShader(null);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,cell*0.055f));
+  p.setColor(0xFF1F2937);
+  cv.drawOval(fx-cell*0.40f,fy-cell*0.30f,fx+cell*0.30f,fy+cell*0.40f,p);
+  p.setStyle(Paint.Style.FILL);
+  p.setColor(0xFFF9FAFB);
+  cv.drawOval(fx-cell*0.26f,fy+cell*0.08f,fx+cell*0.20f,fy+cell*0.38f,p);
+  // round ears with pink inner
+  for(int i=0;i<2;i++){
+   float ex=fx+(i==0?-cell*0.10f:cell*0.16f),ey=fy-cell*(i==0?0.34f:0.30f);
+   float r=cell*(i==0?0.17f:0.15f);
+   p.setColor(0xFF6B7280);cv.drawCircle(ex,ey,r,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.3f,cell*0.045f));
+   p.setColor(0xFF1F2937);cv.drawCircle(ex,ey,r,p);p.setStyle(Paint.Style.FILL);
+   p.setColor(0xFFFBCFE8);cv.drawCircle(ex,ey,r*0.58f,p);}
+  // eye, pink nose, whiskers, little feet
+  p.setColor(0xFF111827);cv.drawCircle(fx+cell*0.24f,fy-cell*0.06f,cell*0.065f,p);
+  p.setColor(0xE6FFFFFF);cv.drawCircle(fx+cell*0.22f,fy-cell*0.09f,cell*0.025f,p);
+  p.setColor(0xFFEC4899);cv.drawCircle(fx+cell*0.53f,fy+cell*0.08f,cell*0.055f,p);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,cell*0.03f));
+  p.setColor(0xCCFFFFFF);
+  for(int i=-1;i<=1;i++)
+   cv.drawLine(fx+cell*0.44f,fy+cell*0.10f,fx+cell*0.68f,fy+cell*(0.10f+i*0.13f),p);
+  p.setStyle(Paint.Style.FILL);p.setColor(0xFFF9A8D4);
+  cv.drawOval(fx-cell*0.30f,fy+cell*0.36f,fx-cell*0.10f,fy+cell*0.46f,p);
+  cv.drawOval(fx+cell*0.08f,fy+cell*0.36f,fx+cell*0.28f,fy+cell*0.46f,p);}
+ void drawEgg(Canvas cv,Paint p,float fx,float fy,float cell,boolean golden,long now){
+  float rock=animOn()?(float)Math.sin(now/500.0)*3f:0;
+  cv.save();cv.translate(fx,fy);cv.rotate(rock);
+  // little nest under a normal egg
+  if(!golden){p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   p.setStrokeWidth(Math.max(1.6f,cell*0.06f));p.setColor(0xFF92400E);
+   for(int i=0;i<5;i++){float yy=cell*(0.30f+i*0.045f);
+    cv.drawArc(new RectF(-cell*0.42f,yy-cell*0.22f,cell*0.42f,yy+cell*0.22f),
+     15,150,false,p);}
+   p.setStyle(Paint.Style.FILL);}
+  Path egg=new Path();
+  egg.moveTo(0,-cell*0.46f);
+  egg.cubicTo(cell*0.30f,-cell*0.44f,cell*0.40f,-cell*0.05f,cell*0.38f,cell*0.16f);
+  egg.cubicTo(cell*0.36f,cell*0.40f,cell*0.18f,cell*0.46f,0,cell*0.46f);
+  egg.cubicTo(-cell*0.18f,cell*0.46f,-cell*0.36f,cell*0.40f,-cell*0.38f,cell*0.16f);
+  egg.cubicTo(-cell*0.40f,-cell*0.05f,-cell*0.30f,-cell*0.44f,0,-cell*0.46f);
+  egg.close();
+  p.setStyle(Paint.Style.FILL);
+  p.setShader(new RadialGradient(-cell*0.14f,-cell*0.20f,cell*0.66f,
+   golden?new int[]{0xFFFFF7CC,0xFFFFD700,0xFFB8860B}
+         :new int[]{0xFFFFFFFF,0xFFFEF3C7,0xFFD6C48F},
+   new float[]{0f,0.5f,1f},Shader.TileMode.CLAMP));
+  cv.drawPath(egg,p);p.setShader(null);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.6f,cell*0.06f));
+  p.setColor(golden?0xFF92400E:0xFF78716C);cv.drawPath(egg,p);
+  p.setStyle(Paint.Style.FILL);
+  if(golden){
+   // star stamped on the special egg
+   p.setColor(0xFFFF8F00);
+   Path star=new Path();
+   for(int i=0;i<10;i++){double a=-Math.PI/2+i*Math.PI/5;
+    float r=(i%2==0?cell*0.22f:cell*0.10f);
+    float x=(float)Math.cos(a)*r,y=cell*0.02f+(float)Math.sin(a)*r;
+    if(i==0)star.moveTo(x,y);else star.lineTo(x,y);}
+   star.close();cv.drawPath(star,p);
+  }else{
+   // speckles
+   p.setColor(0x66A16207);
+   cv.drawCircle(-cell*0.16f,cell*0.10f,cell*0.045f,p);
+   cv.drawCircle(cell*0.14f,-cell*0.12f,cell*0.04f,p);
+   cv.drawCircle(cell*0.20f,cell*0.24f,cell*0.05f,p);
+   cv.drawCircle(-cell*0.05f,cell*0.30f,cell*0.035f,p);}
+  p.setColor(0xB3FFFFFF);
+  cv.drawOval(-cell*0.26f,-cell*0.34f,-cell*0.10f,-cell*0.04f,p);
+  cv.restore();}
  /** Split Snake controls (user design): bottom-LEFT cluster = Left/Right
      buttons, bottom-RIGHT cluster = Up/Down buttons, small centre
      Start/Pause between them. Both thumbs stay in reach, board stays
@@ -3195,7 +3421,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(!sRunning){playGameSound("start");sRunning=true;sPaused=false;
    handler.removeCallbacks(snakeTick);handler.post(snakeTick);}
   else{sPaused=!sPaused;
-   handler.removeCallbacks(snakeTick);if(!sPaused)handler.post(snakeTick);}
+   handler.removeCallbacks(snakeTick);if(!sPaused)handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}
   refreshSnakeToggle();
   if(snakeBoard!=null)snakeBoard.invalidate();
   if(snakePad!=null)snakePad.invalidate();}
@@ -3206,26 +3432,47 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(snakeBoard!=null)snakeBoard.invalidate();}
  void resetSnake(){snake.clear();snake.add(new Point(10,10));snake.add(new Point(9,10));snake.add(new Point(8,10));
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();snakeFx.clear();
-  sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;placeFood();}
- void placeFood(){if(snake.size()>=GRID*GRID)return;Random r=new Random();do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
+  sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;
+  sFoodEaten=0;sSinceSpecial=0;sGrowPending=0;
+  sNextSpecialIn=3+new Random().nextInt(2); // special after 3 or 4 normal foods
+  placeFood();}
+ void placeFood(){if(snake.size()>=GRID*GRID)return;Random r=new Random();
+  // after 3-4 normal foods the next food is the SPECIAL golden egg
+  sFoodSpecial=sSinceSpecial>=sNextSpecialIn;
+  sFoodKind=sFoodSpecial?2:r.nextInt(3); // frog / mouse / egg
+  do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
  void stepSnake(){prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
   if(sDir==0)ny--;else if(sDir==1)nx++;else if(sDir==2)ny++;else nx--;
   Point nh=new Point(nx,ny);
   boolean eat=nh.equals(food);
-  // collision: walls, or body (tail cell frees up unless eating)
-  List<Point> body=new ArrayList<>(snake);if(!eat&&!body.isEmpty())body.remove(body.size()-1);
+  // collision: walls, or body (tail cell frees up unless growing)
+  boolean willGrow=eat||sGrowPending>0;
+  List<Point> body=new ArrayList<>(snake);if(!willGrow&&!body.isEmpty())body.remove(body.size()-1);
   if(nx<0||ny<0||nx>=GRID||ny>=GRID||body.contains(nh)){gameOverSnake();return;}
   snake.addFirst(nh);
-  if(eat){sScore+=10;feedbackEvent("eat",true);
+  if(eat){boolean special=sFoodSpecial;
+   sScore+=special?20:10;sFoodEaten++;
+   // normal food grows ONE segment, special golden egg grows TWO
+   sGrowPending+=special?2:1;
+   if(special){sSinceSpecial=0;sNextSpecialIn=3+new Random().nextInt(2);}
+   else sSinceSpecial++;
+   feedbackEvent("eat",true);
    if(animOn())snakeFx.add(new Fx((nh.x+0.5f)/GRID,(nh.y+0.5f)/GRID,"",0xFFFFD700,0));
-   popPulse(snakeScoreTv,1.18f);placeFood();}else snake.removeLast();
+   if(special)toast(t("⭐ Special সোনালি ডিম! সাপ ২ ভাগ বড় হলো","⭐ Special golden egg! Snake grew 2 segments"));
+   popPulse(snakeScoreTv,special?1.35f:1.18f);placeFood();}
+  if(sGrowPending>0)sGrowPending--;else snake.removeLast();
+  if(snake.size()>=GRID*GRID){ // board completely filled: a win!
+   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
+   toast(t("🏆 পুরো Board ভরে গেছে — আপনি জিতেছেন!","🏆 Board completely filled — you win!"));
+   gameOverSnake();return;}
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();}
- String snakeScoreText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(sScore)+"  •  "+t("সেরা: ","Best: ")+num(Math.max(sScore,sp().getInt("best_snake",0)))+"  •  "+t("লম্বা: ","Length: ")+num(snake.size());}
+ String snakeScoreText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(sScore)+"  •  "+t("সেরা: ","Best: ")+num(Math.max(sScore,sp().getInt("best_snake",0)))+"  •  "+t("লম্বা: ","Length: ")+num(snake.size())
+  +(sFoodSpecial?t("  •  ⭐ Special ডিম!","  •  ⭐ Special egg!"):"");}
  void gameOverSnake(){clearSavedGame("snake");sOver=true;sRunning=false;feedbackEvent("gameover",false);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();
   int earned=0;
-  if(!sRecorded){sRecorded=true;sp().edit().putInt("best_snake_length",Math.max(sp().getInt("best_snake_length",0),snake.size())).putInt("stat_snake_food",sp().getInt("stat_snake_food",0)+sScore/10).apply();earned=recordGame("snake",sScore,Math.max(0,sScore/5+(sScore>0?5:0)-sPartialBase));}
+  if(!sRecorded){sRecorded=true;sp().edit().putInt("best_snake_length",Math.max(sp().getInt("best_snake_length",0),snake.size())).putInt("stat_snake_food",sp().getInt("stat_snake_food",0)+sFoodEaten).apply();earned=recordGame("snake",sScore,Math.max(0,sScore/5+(sScore>0?5:0)-sPartialBase));}
   String msg=t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
     +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")";
   if(sScore>0&&sScore>=sp().getInt("best_snake",0))celebrate(t("🏆 নতুন সেরা Score!","🏆 New Best Score!"),msg,()->showGameSetup("snake"));
@@ -3268,14 +3515,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Point keepFood=new Point(food.x,food.y);int keepScore=sScore,keepDir=sDir,keepNext=sNextDir,keepSpeed=sSpeed;
   boolean keepOver=sOver,keepPaused=sPaused,keepRec=sRecorded,keepRunning=sRunning;
   int keepPartial=sPartialBase;Deque<Integer> keepQueue=new ArrayDeque<>(sDirQueue);
+  int keepKind=sFoodKind,keepEaten=sFoodEaten,keepSince=sSinceSpecial,
+   keepNextIn=sNextSpecialIn,keepGrow=sGrowPending;boolean keepSpecial=sFoodSpecial;
   showSnake();snake=keepSnake;food=keepFood;sScore=keepScore;sDir=keepDir;sNextDir=keepNext;sSpeed=keepSpeed;
   sOver=keepOver;sPaused=keepPaused;sRecorded=keepRec;sPartialBase=keepPartial;sDirQueue=keepQueue;
+  sFoodKind=keepKind;sFoodSpecial=keepSpecial;sFoodEaten=keepEaten;
+  sSinceSpecial=keepSince;sNextSpecialIn=keepNextIn;sGrowPending=keepGrow;
+  if(sSpeed==3&&!hasTier(Gold.TIER_SNAKE_EXTREME))sSpeed=1;
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   sRunning=(keepRunning||keepPaused)&&!keepOver;
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();
   refreshSnakeToggle();
-  if(wasRunning&&!sOver){sRunning=true;sPaused=false;handler.removeCallbacks(snakeTick);handler.post(snakeTick);}}
+  if(wasRunning&&!sOver){sRunning=true;sPaused=false;handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}}
  // ---------- Puzzle ----------
  Button puzzlePauseBtn;
  void showPuzzle(){stopTimers();screen="puzzle";backTo=()->showGames();palette();LinearLayout l=col();
@@ -3360,7 +3612,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     long[] cur=open.poll();long code=cur[3];int g=(int)cur[2];
     if(g>gScore.getOrDefault(code,Integer.MAX_VALUE))continue;
     if(code==goal){found=true;break;}
-    if(++expansions>900000)break;
+    if(++expansions>260000)break;
     int blank=-1;
     for(int i=0;i<cells;i++){t[i]=(int)((code>>(4*i))&15);if(t[i]==0)blank=i;}
     int bx=blank%n,by=blank/n;
@@ -3385,11 +3637,26 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    weight=4.0; // retry greedier; still a valid complete path
   }
   return false;}
- void usePuzzleHint(){if(pWon||pPaused||pAnimating)return;
-  if(!solvePuzzlePath()||pSolTiles.isEmpty()){shakeView(puzzleGrid);return;}
-  if(!tryConsumeHint("puzzle","Puzzle-এ Premium Unlimited ∞ Hint (Free-তে দিনে ৩টি)","Premium unlimited Puzzle hints (free: 3/day)"))return;
-  showPuzzleHintClue();
-  feedbackEvent("hint",true);refreshHintButtons();}
+ boolean pHintSolving=false;
+ void usePuzzleHint(){if(pWon||pPaused||pAnimating||pHintSolving)return;
+  // same clue already visible for this exact board: no double charge
+  if(pHintIdx>=0&&!pSolStates.isEmpty()
+   &&pSolStates.get(0)==encodeTiles(pTiles))return;
+  // Solver runs on a background thread (4x4 can take a while);
+  // the hint is only consumed when a clue is actually shown.
+  pHintSolving=true;
+  toast(t("💡 Hint খুঁজছি…","💡 Finding hint…"));
+  final long startCode=encodeTiles(pTiles);
+  new Thread(()->{
+   boolean ok=false;
+   try{ok=solvePuzzlePath()&&!pSolTiles.isEmpty();}catch(Exception ignored){}
+   final boolean solved=ok;
+   runOnUiThread(()->{pHintSolving=false;
+    if(isFinishing()||isDestroyed()||!"puzzle".equals(screen))return;
+    if(!solved||encodeTiles(pTiles)!=startCode){shakeView(puzzleGrid);return;}
+    if(!tryConsumeHint("puzzle","Puzzle-এ Premium Unlimited ∞ Hint (Free-তে দিনে ৩টি)","Premium unlimited Puzzle hints (free: 3/day)"))return;
+    showPuzzleHintClue();feedbackEvent("hint",true);refreshHintButtons();});
+  }).start();}
  /** Sets the clue to the next move of the cached solution path. */
  void showPuzzleHintClue(){
   if(pSolTiles.isEmpty()||pSolStates.isEmpty()
@@ -3405,7 +3672,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  int puzzleLevelShuffles(int level){
   if(level<=6)return new int[]{0,12,25,45,75,110,150}[level]; // Level 1 truly easy
   return Math.min(340,130+(level-7)*25);}
- void startPuzzle(){pStarted=true;pSize=puzzleLevelSize(pLevel);
+ void startPuzzle(){pGen++;pStarted=true;pSize=puzzleLevelSize(pLevel);
   sp().edit().putInt("puzzle_level",pLevel).apply();
   int n=pSize*pSize;pTiles=new int[n];for(int i=0;i<n;i++)pTiles[i]=(i+1)%n;
   pMoves=0;pSecs=0;pWon=false;pRecorded=false;pPaused=false;pHintIdx=-1;pHintDest=-1;pAnimating=false;pPartialBase=0;pSolStates.clear();pSolTiles.clear();
@@ -3501,7 +3768,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   final int fBlank=blank;
   final boolean[] applied={false};
   final long beforeCode=encodeTiles(pTiles);
+  final int gen=pGen;
   Runnable applyMove=()->{if(applied[0])return;applied[0]=true;pAnimating=false;
+   if(gen!=pGen||!"puzzle".equals(screen))return; // stale animation: board changed/left
    if(pTiles[idx]==0||pTiles[fBlank]!=0)return; // stale tap: never count
    pTiles[fBlank]=pTiles[idx];pTiles[idx]=0;pMoves++;pHintIdx=-1;pHintDest=-1;
    // Walk the cached solution if this was its next move; any other
@@ -3756,6 +4025,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   final int gen=tttMoveGen;
   handler.postDelayed(new Runnable(){public void run(){
    if(gen!=tttMoveGen)return; // round restarted/changed: stale move dies
+   if(!activityResumed||!unlocked){tttBusy=false;return;} // never move in background
    if(!"tictactoe".equals(screen)||tttOver||tttMode!=0||tttTurn==tttHuman){
     tttBusy=false;return;}
    if(dialogShowing||tttAwaitStart){ // Options popup open: wait, don't move behind it
@@ -3795,9 +4065,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   return true;}
  /** Visual hint: best move glows in the board; player taps it themselves.
      Free ৩/দিন, Premium unlimited for the whole game, every press. */
- void useTttHint(){if(tttOver||tttBusy||(tttMode==0&&tttTurn!=tttHuman)){shakeView(tttBoard);return;}
+ void useTttHint(){if(tttOver||tttBusy||tttAwaitStart||(tttMode==0&&tttTurn!=tttHuman)){shakeView(tttBoard);return;}
   List<Integer> best=tttBestMoves(tttTurn);
   if(best.isEmpty()){shakeView(tttBoard);return;}
+  if(tttHint>=0&&best.contains(tttHint)
+   &&System.currentTimeMillis()<tttHintUntil)return; // same clue: no double charge
   if(!tryConsumeHint("tictactoe","Tic Tac Toe-তে Premium Unlimited ∞ Hint (Free-তে দিনে ৩টি)",
      "Premium unlimited Tic Tac Toe hints (free: 3/day)"))return;
   tttHint=best.get(0);tttHintUntil=System.currentTimeMillis()+20000;
@@ -4036,7 +4308,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   +"  •  "+(rThrottle>0?"⚡ ":"")+num(raceKmh())+" km/h";}
  int racingScoreNow(){
   int base=(int)(rDistance/8)+rCoins*25+rOvertaken*10;
-  return (int)(base*(1f+rMode*0.25f));}
+  return (int)(base*(1f+rRunMode*0.25f));} // snapshot: mid-run mode change can't inflate score
  // ---- Realistic top-down vehicles (v3.0) ----
  // Drawn with real proportions (car length ~2.05x width), layered
  // shading, glass, wheels in arches, lights, mirrors and soft shadow
@@ -4390,6 +4662,126 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   return W/2f+(x-0.5f)*roadWAt(y,W);}
  float perspScale(float y){float t=Math.min(1.3f,perspT(y));
   return 0.16f+0.84f*(float)Math.pow(t,1.6);}
+ // v4.4 roadside scenery: varied, non-repetitive, easy on the eyes.
+ // Each road segment gets a stable pseudo-random identity (hash of
+ // its segment number + side), so what passes is a changing mix —
+ // round/pine/palm/broad trees, bush, flowers, house, rock, lamp,
+ // signpost, or empty breathing room — never the same tree/lamp
+ // pattern repeating. Colours are muted/desaturated and sizes vary.
+ void drawRoadsideItem(Canvas cv,Paint p,float gx,float sy,float sc,int sd,long seg){
+  long hsh=seg*2654435761L^(sd>0?0x9E3779B9L:0x85EBCA6BL);
+  hsh^=hsh>>>13;hsh*=0x5BD1E995L;hsh^=hsh>>>15;
+  int kind=(int)((hsh>>>8)%12);
+  float jitter=0.82f+((hsh>>>20)%40)/100f;      // 0.82..1.21 size variety
+  float out=dp(26+((hsh>>>28)%30))*sc;          // varied distance from road
+  float x=gx+sd*out;
+  int[] greens={0xFF3F6B4F,0xFF4A7A58,0xFF557F5E,0xFF2F5D46,0xFF6B8F71};
+  int green=greens[(int)((hsh>>>34)%greens.length)];
+  p.setStyle(Paint.Style.FILL);
+  // soft ground shadow
+  p.setColor(0x26000000);
+  cv.drawOval(x-dp(20)*sc*jitter,sy-dp(4)*sc,x+dp(20)*sc*jitter,sy+dp(3)*sc,p);
+  switch(kind){
+   case 0: case 1: { // round tree, varied canopy blobs
+    p.setColor(0xFF6B4A2F);
+    cv.drawRect(x-dp(3)*sc,sy-dp(24)*sc*jitter,x+dp(3)*sc,sy,p);
+    p.setColor(green);
+    cv.drawCircle(x,sy-dp(38)*sc*jitter,dp(23)*sc*jitter,p);
+    cv.drawCircle(x-dp(15)*sc,sy-dp(28)*sc*jitter,dp(16)*sc*jitter,p);
+    cv.drawCircle(x+dp(15)*sc,sy-dp(30)*sc*jitter,dp(17)*sc*jitter,p);
+    p.setColor(0x33FFFFFF);
+    cv.drawCircle(x-dp(8)*sc,sy-dp(46)*sc*jitter,dp(11)*sc*jitter,p);
+    break;}
+   case 2: { // pine tree
+    p.setColor(0xFF5D4037);
+    cv.drawRect(x-dp(2.5f)*sc,sy-dp(14)*sc,x+dp(2.5f)*sc,sy,p);
+    p.setColor(green);
+    for(int i=0;i<3;i++){float wdt=dp(24-i*6)*sc*jitter;
+     float top=sy-dp(58-i*16)*sc*jitter,bot=sy-dp(14+i*14)*sc*jitter;
+     Path tri=new Path();tri.moveTo(x-wdt,bot);tri.lineTo(x,top);
+     tri.lineTo(x+wdt,bot);tri.close();cv.drawPath(tri,p);}
+    break;}
+   case 3: { // palm tree (coastal highway)
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeWidth(Math.max(2f,dp(5)*sc));p.setColor(0xFF8A6D4B);
+    float topX=x+sd*dp(10)*sc,topY=sy-dp(56)*sc*jitter;
+    cv.drawLine(x,sy,topX,topY,p);
+    p.setStrokeWidth(Math.max(1.6f,dp(3.5f)*sc));p.setColor(green);
+    for(int i=0;i<6;i++){double a=Math.PI*(0.08+i*0.17);
+     cv.drawLine(topX,topY,
+      topX+(float)Math.cos(a)*dp(30)*sc*jitter,
+      topY-(float)Math.sin(a)*dp(16)*sc*jitter+dp(8)*sc,p);}
+    p.setStyle(Paint.Style.FILL);p.setColor(0xFF6B4A2F);
+    cv.drawCircle(topX-dp(4)*sc,topY+dp(3)*sc,dp(4)*sc,p);
+    cv.drawCircle(topX+dp(4)*sc,topY+dp(3)*sc,dp(4)*sc,p);
+    break;}
+   case 4: { // bush with soft flowers
+    p.setColor(green);
+    cv.drawCircle(x-dp(13)*sc,sy-dp(12)*sc,dp(14)*sc*jitter,p);
+    cv.drawCircle(x+dp(12)*sc,sy-dp(11)*sc,dp(13)*sc*jitter,p);
+    cv.drawCircle(x,sy-dp(18)*sc,dp(15)*sc*jitter,p);
+    int[] fl={0xFFE8B4C8,0xFFF2D38A,0xFFC9B8E8,0xFFF5F0E6};
+    for(int i=0;i<6;i++){p.setColor(fl[(int)((hsh>>>i*3)%fl.length)]);
+     cv.drawCircle(x+(((hsh>>>(i*4+6))%36)-18)*sc,
+      sy-dp(8+((hsh>>>(i*5+10))%20))*sc,Math.max(1.2f,dp(2.6f)*sc),p);}
+    break;}
+   case 5: { // small house, varied wall/roof colours
+    int[] walls={0xFFE8DCC8,0xFFD9C6B0,0xFFC8D4D8,0xFFE3CFC0};
+    int[] roofs={0xFF9A5B4F,0xFF6B7A8A,0xFF7A6A53,0xFF5F7161};
+    float hw=dp(30)*sc*jitter,hh=dp(26)*sc*jitter;
+    p.setColor(walls[(int)((hsh>>>40)%walls.length)]);
+    cv.drawRect(x-hw,sy-hh,x+hw,sy,p);
+    p.setColor(roofs[(int)((hsh>>>44)%roofs.length)]);
+    Path roof=new Path();roof.moveTo(x-hw-dp(5)*sc,sy-hh);
+    roof.lineTo(x,sy-hh-dp(18)*sc*jitter);
+    roof.lineTo(x+hw+dp(5)*sc,sy-hh);roof.close();cv.drawPath(roof,p);
+    p.setColor(0xFF5D4A36);
+    cv.drawRect(x-dp(5)*sc,sy-dp(15)*sc,x+dp(5)*sc,sy,p);
+    p.setColor(0xCCF2D38A);
+    cv.drawRect(x-hw+dp(6)*sc,sy-hh+dp(6)*sc,x-hw+dp(15)*sc,sy-hh+dp(15)*sc,p);
+    cv.drawRect(x+hw-dp(15)*sc,sy-hh+dp(6)*sc,x+hw-dp(6)*sc,sy-hh+dp(15)*sc,p);
+    break;}
+   case 6: { // rocks
+    p.setColor(0xFF8A9299);
+    cv.drawOval(x-dp(20)*sc*jitter,sy-dp(15)*sc*jitter,x+dp(4)*sc,sy,p);
+    p.setColor(0xFF767F87);
+    cv.drawOval(x-dp(2)*sc,sy-dp(20)*sc*jitter,x+dp(20)*sc*jitter,sy,p);
+    p.setColor(0x33FFFFFF);
+    cv.drawOval(x-dp(14)*sc,sy-dp(14)*sc,x-dp(2)*sc,sy-dp(7)*sc,p);
+    break;}
+   case 7: { // lamp post (occasional, soft glow)
+    p.setColor(0xFF55606B);
+    cv.drawRect(x-dp(1.5f)*sc,sy-dp(62)*sc,x+dp(1.5f)*sc,sy,p);
+    cv.drawRect(Math.min(x,x-sd*dp(19)*sc),sy-dp(62)*sc,
+     Math.max(x,x-sd*dp(19)*sc),sy-dp(58)*sc,p);
+    p.setColor(0x33F2D38A);
+    cv.drawCircle(x-sd*dp(19)*sc,sy-dp(56)*sc,dp(10)*sc,p);
+    p.setColor(0xFFF2D38A);
+    cv.drawCircle(x-sd*dp(19)*sc,sy-dp(56)*sc,Math.max(1.5f,dp(3.5f)*sc),p);
+    break;}
+   case 8: { // small direction signpost
+    p.setColor(0xFF6B7280);
+    cv.drawRect(x-dp(1.5f)*sc,sy-dp(34)*sc,x+dp(1.5f)*sc,sy,p);
+    p.setColor(0xFF3E6B5A);
+    cv.drawRoundRect(x-dp(17)*sc,sy-dp(46)*sc,x+dp(17)*sc,sy-dp(32)*sc,
+     dp(3)*sc,dp(3)*sc,p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,dp(1.5f)*sc));
+    p.setColor(0xCCFFFFFF);
+    cv.drawRoundRect(x-dp(17)*sc,sy-dp(46)*sc,x+dp(17)*sc,sy-dp(32)*sc,
+     dp(3)*sc,dp(3)*sc,p);
+    p.setStyle(Paint.Style.FILL);p.setColor(0xE6FFFFFF);
+    cv.drawRect(x-dp(11)*sc,sy-dp(41)*sc,x+dp(8)*sc,sy-dp(38)*sc,p);
+    break;}
+   case 9: { // flower patch, no tall object
+    int[] fl={0xFFE8B4C8,0xFFF2D38A,0xFFC9B8E8};
+    p.setColor(green);
+    cv.drawOval(x-dp(24)*sc,sy-dp(8)*sc,x+dp(24)*sc,sy+dp(2)*sc,p);
+    for(int i=0;i<8;i++){p.setColor(fl[i%fl.length]);
+     cv.drawCircle(x+(((hsh>>>(i*4+8))%42)-21)*sc,
+      sy-dp(3+((hsh>>>(i*3+12))%9))*sc,Math.max(1.2f,dp(2.8f)*sc),p);}
+    break;}
+   default: break; // 10-11: empty breathing room, less eye strain
+  }}
  String[] raceControlNames(){return new String[]{
   t("◀ ▶ Arrow Button","◀ ▶ Arrow buttons"),
   t("◎ Steering Wheel","◎ Steering wheel"),
@@ -4816,45 +5208,25 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     // guardrails + posts + trees/lamps scrolling toward viewer
     for(int sd=-1;sd<=1;sd+=2){
      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
-     p.setColor(0xFFCBD5E1);
+     p.setColor(0x99A8B4C0);
      float gx0=W/2+sd*(topHalf+dp(6)),gx1=W/2+sd*(botHalf+dp(26));
      cv.drawLine(gx0,horizon-dp(4),gx1,H-dp(70),p);
      cv.drawLine(gx0,horizon+dp(2),gx1,H-dp(38),p);
      p.setStyle(Paint.Style.FILL);
      for(int i=0;i<12;i++){
-      float d=((i/12f)+roadOffset*0.55f)%1f;
+      float cyc=roadOffset*0.55f;
+      float d=((i/12f)+cyc)%1f;
       float y=-0.20f+d*1.34f;
       float sy=perspY(y,H),sc=perspScale(y);
       float gx=W/2+sd*(roadWAt(y,W)/2f+dp(8)*sc+dp(4));
-      p.setColor(0xFF64748B);
-      cv.drawRect(gx-dp(2)*sc,sy-dp(26)*sc,gx+dp(2)*sc,sy,p);
-      if(i%3==0){ // lamp
-       p.setColor(0xFF334155);
-       cv.drawRect(gx-dp(1.5f)*sc,sy-dp(64)*sc,gx+dp(1.5f)*sc,sy,p);
-       cv.drawRect(Math.min(gx,gx-sd*dp(20)*sc),sy-dp(64)*sc,
-        Math.max(gx,gx-sd*dp(20)*sc),sy-dp(60)*sc,p);
-       p.setColor(0xFFFDE68A);
-       cv.drawCircle(gx-sd*dp(20)*sc,sy-dp(59)*sc,Math.max(1.5f,dp(4)*sc),p);
-      }else{ // tree
-       float tx=gx+sd*dp(34)*sc;
-       p.setColor(0xFF713F12);
-       cv.drawRect(tx-dp(3)*sc,sy-dp(22)*sc,tx+dp(3)*sc,sy,p);
-       p.setColor(0xFF14532D);cv.drawCircle(tx,sy-dp(34)*sc,dp(24)*sc,p);
-       p.setColor(0xFF16A34A);cv.drawCircle(tx-dp(10)*sc,sy-dp(46)*sc,dp(17)*sc,p);
-       p.setColor(0xFF22C55E);cv.drawCircle(tx+dp(8)*sc,sy-dp(52)*sc,dp(13)*sc,p);}}}
-    // speed streaks
-    if(animOn()&&rRunning&&!rPaused&&rSpeedFrac>0.30f){
-     float sf=Math.min(1f,(rSpeedFrac-0.30f)/0.70f);
-     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-     // v4.2: streaks only at the screen edges — white streaks over
-     // the lanes read as extra flickering lane dashes at speed.
-     for(int i=0;i<8;i++){
-      float x=W*(i<4?0.025f+0.045f*i:0.975f-0.045f*(i-4));
-      float y=((now/(2.2f-sf)+i*173)%(int)Math.max(1,H*0.7f))+H*0.3f;
-      p.setStrokeWidth(dp(1.5f+2.5f*sf));
-      p.setColor(Color.argb((int)(24+72*sf),255,255,255));
-      cv.drawLine(x,y,x+(x-W/2)*0.06f,y+dp(26+96*sf),p);}
-     p.setStyle(Paint.Style.FILL);}
+      // guardrail post (soft grey, not bright)
+      p.setColor(0xFF7A8694);
+      cv.drawRect(gx-dp(2)*sc,sy-dp(24)*sc,gx+dp(2)*sc,sy,p);
+      // varied scenery with a stable identity per road segment
+      long seg=(long)Math.floor(cyc+i/12f)*12L+i;
+      drawRoadsideItem(cv,p,gx,sy,sc,sd,seg);}}
+    // v4.4: speed white streak lines beside the car REMOVED
+    // (user request) — cleaner view, less eye strain.
     // ---- traffic + coins, far to near ----
     List<TrafficCar> sorted=new ArrayList<>(traffic);
     Collections.sort(sorted,(a,b)->Float.compare(a.y,b.y));
@@ -4879,25 +5251,27 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
        it.hornUntil>now?it.hornDir:0,blink);}}
-    // Overhead sign gantry: HIGH above the road — the player car
-    // passes UNDER it. Drawn after traffic (it hangs over the road)
-    // but its sign bottom always stays above the player car's roof;
-    // as it reaches the car it sweeps up and exits the top of the
-    // screen like a real overhead sign, instead of dropping onto /
-    // vanishing behind the car. Signs stay readable on approach.
-    float signD=(roadOffset*0.55f)%1f;
-    {
+    // Overhead sign gantry FIXED to the road (v4.4): posts stand on
+    // the road edges and the whole gantry travels at exactly road
+    // speed — it never rises up, never vanishes on the car. The
+    // beam hangs high overhead (sign bottom well above the player
+    // car's roof when it reaches the car), the car passes UNDER
+    // it, and the gantry continues behind the car and out of the
+    // bottom of the screen like every other roadside object.
+    // Less frequent: one gantry every 4 road cycles, not every one.
+    float signPhase=(roadOffset*0.55f)%4f;
+    float signD=signPhase;
+    if(signPhase<1.45f){
      float sy0=-0.20f+signD*1.34f;
      float baseY=perspY(sy0,H),gs=perspScale(sy0);
      float gw=roadWAt(sy0,W);
-     float riseT=Math.max(0f,Math.min(1f,(signD-0.70f)/0.29f));
-     float beamY=baseY-dp(150)*gs-dp(650)*riseT*riseT;
+     float beamY=baseY-dp(170)*gs;
      float signH=Math.min(dp(54),Math.max(dp(20),dp(48)*gs));
      float signTop=beamY+dp(8)*gs;
-     if(signTop+signH>0){
+     if(signTop+signH>0&&signTop<H){
       int alpha=(int)(255*Math.min(1f,signD/0.05f));
-      float postL=Math.max(dp(6),W/2-gw/2-dp(6)*gs);
-      float postR=Math.min(W-dp(6),W/2+gw/2+dp(6)*gs);
+      float postL=W/2-gw/2-dp(6)*gs;
+      float postR=W/2+gw/2+dp(6)*gs;
       p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
       p.setStrokeWidth(Math.max(2f,dp(6)*gs));
       p.setColor(Color.argb(alpha,71,85,105));
@@ -5154,12 +5528,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(10),1));
   controls.addView(cg2);controls.addView(speed);
   boardWrap.addView(controls);
-  // horn round button in the freed bottom space where the
-  // speedometer used to be — right side, just above the pedals
+  // horn round button on the RIGHT, centred exactly above the
+  // Speed/GAS button (controls right margin 8 + GAS width 78 ->
+  // GAS centre is 47dp from the right edge; horn is 58 wide, so
+  // its right margin is 47-29=18dp; GAS top is 8+118=126dp from
+  // the bottom, horn sits just above it with a 10dp gap)
   Button horn=btn("📯",true);
   FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(58),dp(58),
    Gravity.BOTTOM|Gravity.END);
-  hlp.setMargins(0,0,dp(47),dp(142));horn.setLayoutParams(hlp);
+  hlp.setMargins(0,0,dp(18),dp(136));horn.setLayoutParams(hlp);
   compactBtn(horn,58,24);horn.setPadding(0,0,0,dp(2));
   horn.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   horn.setElevation(dp(23));
@@ -5262,7 +5639,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void resumeRacing(){rPaused=false;
   handler.removeCallbacks(racingTick);handler.postDelayed(racingTick,16);startEngineSound();
   setBigStart("",false);if(racingBoard!=null)racingBoard.invalidate();}
- void startRacing(){traffic.clear();racingFx.clear();
+ void startRacing(){rRunMode=rMode;traffic.clear();racingFx.clear();
   rScore=0;rCoins=0;rOvertaken=0;rDistance=0;rElapsedMs=0;wheelAngle=0;tiltSteer=0;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
   rSpawnMs=350;rCoinMs=1400;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
@@ -5378,7 +5755,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    steerCarTo(carTargetX+tiltSteer*0.95f*dt);
   rSpawnMs-=dtMs;
   int spawnEvery=new int[]{1250,950,720,520}[rMode]; // Easy sparse traffic
-  if(rSpawnMs<=0){spawnTraffic();rSpawnMs=spawnEvery;}
+  if(rSpawnMs<=0){int before=traffic.size();spawnTraffic();
+   rSpawnMs=traffic.size()>before?spawnEvery:140;} // blocked: retry soon
   rCoinMs-=dtMs;
   if(rCoinMs<=0){spawnCoin();rCoinMs=1500+racingRandom.nextInt(900);}
   float playerY=0.84f;
@@ -5480,7 +5858,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rScore=racingScoreNow();
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
   if(racingBoard!=null)racingBoard.invalidate();}
- void finishRacing(){if(rOver)return;clearSavedGame("racing");
+ void finishRacing(){if(rOver)return;rScore=racingScoreNow();clearSavedGame("racing");
   stopEngineSound();
   rOver=true;rRunning=false;rPaused=false;clearRaceControls();
   handler.removeCallbacks(racingTick);refreshRacingToggle();
@@ -5633,7 +6011,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     Button act=btn(t("👑 Gold চালু করুন","👑 Activate Gold"),true);
     act.setOnClickListener(v->{long lock=Gold.activationLockMillis(this);
      if(lock>0){toast(t("বারবার ভুল Code। অপেক্ষা করুন: ","Too many wrong codes. Wait: ")+num(lock/1000)+t(" সেকেন্ড"," sec"));return;}
-     if(Gold.activateUsername(this,uname,codeInput.getText().toString())){feedback(true);
+     if(Gold.activateUsername(this,uname,codeInput.getText().toString())){feedback(true);awardBadgeRewards();
       sp().edit().remove("gold_requested").apply();
       celebrate(t("👑 Gold Member হয়েছেন!","👑 Welcome, Gold Member!"),
        t("Username: @","Username: @")+Gold.username(this)+"\n"+t("মেয়াদ: ","Membership: ")+tierDurationLabel(goldTier())
@@ -5671,7 +6049,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(Gold.isConsumed(this,Gold.username(this),renewInput.getText().toString())){
      feedback(false);alert(t("🔂 Code আগেই ব্যবহার হয়েছে","🔂 Code already used"),
       t("এই Code একবার ব্যবহার হয়ে গেছে, আবার চালু করা যাবে না।","This code has already been used on this device."));return;}
-    if(Gold.activateUsername(this,Gold.username(this),renewInput.getText().toString())){
+    if(Gold.activateUsername(this,Gold.username(this),renewInput.getText().toString())){awardBadgeRewards();
      feedback(true);toast(t("👑 Gold চালু হয়েছে: ","👑 Gold active: ")+tierDurationLabel(goldTier())
       +(goldTier()>=5?"":" • "+Gold.expiryIso(this)));showGold();}
     else{feedback(false);alert(t("❌ Code মিলেনি","❌ Code did not match"),
@@ -5734,7 +6112,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   TextView ver=tv("My Gaming App v"+UpdateChecker.currentVersion(this)+" • "+t("সব গেম Offline","All games offline"),12,MUTED);
   ver.setGravity(Gravity.CENTER);l.addView(ver);
   scaffold(l,"settings");}
- String themeLabel(){switch(Prefs.theme(this)){case "mid":return "Mid";case "light":return "Light";case "royal":return "Royal Purple ⭐";case "ocean":return "Ocean ⭐";default:return "Dark";}}
+ String themeLabel(){if("system".equals(Prefs.themeRaw(this)))return "System";
+  switch(Prefs.theme(this)){
+   case "mid":return "Mid";case "light":return "Light";
+   case "royal":return hasTier(Gold.TIER_THEME_ROYAL)?"Royal Purple ⭐":"Dark";
+   case "ocean":return hasTier(Gold.TIER_THEME_OCEAN)?"Ocean ⭐":"Dark";
+   default:return "Dark";}}
  void showLanguage(){stopTimers();screen="language";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🌐 ভাষা","🌐 Language"),()->showSettings());
   menuRow(l,"🇧🇩","বাংলা",bn()?t("✅ বাছাই করা আছে","✅ Selected"):"",()->{sp().edit().putBoolean("bn",true).apply();showLanguage();});
@@ -5837,7 +6220,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   for(String[] st:styles){final String key=st[0];
    menuRow(l,"🎼",st[1],(key.equals(curStyle)?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")+st[2],
     ()->{if("custom".equals(key)&&!customSoundFile().exists()){pickAudio(105);return;}
-     sp().edit().putString("sound_style",key).putBoolean("sound",true).apply();showSound();});}
+     sp().edit().putString("sound_style",key).apply();showSound();});}
   LinearLayout customCard=card();
   customCard.addView(tv(t("🎵 Custom Sound (Gallery/File থেকে)","🎵 Custom Sound (from Gallery/File)"),15,TEXT,true));
   customCard.addView(tv(customSoundFile().exists()
@@ -5933,7 +6316,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    set.setOnClickListener(v->{String a=p1.getText().toString();
     if(a.length()<4){toast(t("কমপক্ষে ৪ অক্ষর দিন","Min 4 characters"));return;}
     if(!a.equals(p2.getText().toString())){toast(t("দুটি Password মিলেনি","Passwords don't match"));return;}
-    setLock(a);sp().edit().putBoolean("lock_setup_done",true).apply();feedback(true);toast(t("Lock বসানো হয়েছে 🔒","Lock set 🔒"));showSecurity();});
+    if(!setLock(a)){toast(t("Lock বসানো যায়নি — আবার চেষ্টা করুন","Could not set lock — try again"));return;}
+    sp().edit().putBoolean("lock_setup_done",true).apply();feedback(true);toast(t("Lock বসানো হয়েছে 🔒","Lock set 🔒"));showSecurity();});
    l.addView(set);
   }else{
    section(l,t("Password বদলান","Change Password"));
@@ -5946,7 +6330,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     String a=n1.getText().toString();
     if(a.length()<4){toast(t("কমপক্ষে ৪ অক্ষর দিন","Min 4 characters"));return;}
     if(!a.equals(n2.getText().toString())){toast(t("নতুন দুটি Password মিলেনি","New passwords don't match"));return;}
-    setLock(a);feedback(true);toast(t("Password বদলানো হয়েছে ✅","Password changed ✅"));showSecurity();});
+    if(!setLock(a)){toast(t("Password বদলানো যায়নি — আবার চেষ্টা করুন","Could not change password — try again"));return;}
+    feedback(true);toast(t("Password বদলানো হয়েছে ✅","Password changed ✅"));showSecurity();});
    l.addView(change);addGap(l,14);
    section(l,t("Auto-Lock সময়","Auto-Lock Time"));
    int curMin=sp().getInt("auto_lock_min",0);
@@ -5976,21 +6361,26 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    Object v=e.getValue();if(v instanceof String||v instanceof Integer||v instanceof Long||v instanceof Float||v instanceof Boolean)prefs.put(k,v);}
   root.put("prefs",prefs);
   File photo=new File(getFilesDir(),"profile.jpg");
+  root.put("profile_photo_present",photo.exists()&&photo.length()<1500000);
   if(photo.exists()&&photo.length()<1500000){byte[] bytes=new byte[(int)photo.length()];
    try(InputStream in=new FileInputStream(photo)){int off=0,n;while(off<bytes.length&&(n=in.read(bytes,off,bytes.length-off))!=-1)off+=n;}
    root.put("profile_photo_base64",Base64.encodeToString(bytes,Base64.NO_WRAP));}
   return root;}
  static final Set<String> BACKUP_BOOL_KEYS=new HashSet<>(Arrays.asList(
   "bn","sound","vibration","notifications","auto_update","intro_done","lock_setup_done",
-  "badge_goldquiz","points_split_v1","fruit_points_migration_v1","racing_migration_v1","badge_rewards_v15","notif_perm_asked"));
+  "badge_goldquiz","points_split_v1","fruit_points_migration_v1","racing_migration_v1","badge_rewards_v15","notif_perm_asked",
+  "animation","racing_played_repair_v1","ttt_alt_default_v25"));
  static final Set<String> BACKUP_STRING_KEYS=new HashSet<>(Arrays.asList(
   "theme","username","profile_name","profile_bio","member_id","history","streak_last",
   "hint_day","sound_style","bg_music","rewarded_badges"));
  boolean backupKeyAllowed(String k){
   if(BACKUP_BOOL_KEYS.contains(k)||BACKUP_STRING_KEYS.contains(k))return true;
-  if(k.startsWith("hint_day_"))return true;
+  if(k.startsWith("hint_day_")||k.startsWith("save_"))return true;
+  if(k.matches("^ttt_(wins|losses|draws|hard_wins|2p_games|mode|diff|first)$"))return true;
   if(k.equals("accent")||k.equals("text_scale")||k.equals("auto_lock_min")||k.equals("racing_mode")
-   ||k.equals("quiz_question_count")||k.equals("effect_volume")||k.equals("music_volume"))return true;
+   ||k.equals("quiz_question_count")||k.equals("effect_volume")||k.equals("music_volume")
+   ||k.equals("puzzle_max_level")||k.equals("puzzle_level")||k.equals("snake_speed")
+   ||k.equals("racing_control"))return true;
   return k.matches("^(total_points|points_[a-z]+|played_[a-z]+|best_[a-z0-9_]+|streak|best_streak|puzzle_wins|hint_used|earn_count_[a-z]+|stat_[a-z_]+|hint_used_[a-z]+)$")
    ||k.matches("^earn_day_[a-z]+$");}
  /** Validate + sanitise everything BEFORE touching current data, so a
@@ -6009,7 +6399,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(BACKUP_BOOL_KEYS.contains(k)){if(v instanceof Boolean)clean.put(k,v);continue;}
    if(k.equals("accent")){if(v instanceof Number)clean.put(k,Math.max(0,Math.min(ACCENTS.length-1,((Number)v).intValue())));continue;}
    if(k.equals("text_scale")){if(v instanceof Number)clean.put(k,Math.max(0.85f,Math.min(1.35f,((Number)v).floatValue())));continue;}
-   if(k.equals("theme")){if(v instanceof String&&Arrays.asList("dark","mid","light","royal","ocean").contains(v))clean.put(k,v);continue;}
+   if(k.equals("theme")){if(v instanceof String&&Arrays.asList("dark","mid","light","royal","ocean","system").contains(v))clean.put(k,v);continue;}
    if(k.equals("username")){String u=Gold.normalizeUsername(String.valueOf(v));if(Gold.validUsername(u))clean.put(k,u);continue;}
    if(k.equals("auto_lock_min")){if(v instanceof Number&&Arrays.asList(-1,0,1,5,15,30).contains(((Number)v).intValue()))clean.put(k,((Number)v).intValue());continue;}
    if(k.equals("racing_mode")){if(v instanceof Number)clean.put(k,Math.max(0,Math.min(3,((Number)v).intValue())));continue;}
@@ -6018,8 +6408,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(v instanceof Number)clean.put(k,Math.max(0,Math.min(100,((Number)v).intValue())));continue;}
    if(k.equals("sound_style")){if(v instanceof String&&Arrays.asList("classic","chime","arcade","soft","alert","custom").contains(v))clean.put(k,v);continue;}
    if(k.equals("bg_music")){if(v instanceof String&&Arrays.asList("off","calm","arcade","focus","custom").contains(v))clean.put(k,v);continue;}
-   if(BACKUP_STRING_KEYS.contains(k)||k.startsWith("earn_day_")||k.startsWith("hint_day_")){
-    if(v instanceof String&&((String)v).length()<=20000)clean.put(k,v);continue;}
+   if(BACKUP_STRING_KEYS.contains(k)||k.startsWith("earn_day_")||k.startsWith("hint_day_")
+     ||k.startsWith("save_")){
+    if(v instanceof String&&((String)v).length()<=20000){
+     String sv=(String)v;
+     if(k.equals("profile_name")&&sv.length()>60)sv=sv.substring(0,60);
+     if(k.equals("profile_bio")&&sv.length()>200)sv=sv.substring(0,200);
+     if(k.equals("member_id")&&sv.length()>40)sv=sv.substring(0,40);
+     clean.put(k,sv);}continue;}
    if(v instanceof Number){double d=((Number)v).doubleValue();
     if(Double.isNaN(d)||Double.isInfinite(d))continue;
     clean.put(k,(int)Math.max(0,Math.min(100000000,d)));}}
@@ -6064,8 +6460,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    else{try{copyFile(photoTmp,dest);photoTmp.delete();old.delete();}
     catch(Exception e){if(old.exists()){dest.delete();old.renameTo(dest);}}}
    cachedProfile=null;}
-  else{new File(getFilesDir(),"profile.jpg").delete();
+  else if(root.has("profile_photo_present")&&!root.optBoolean("profile_photo_present",true)){
+   new File(getFilesDir(),"profile.jpg").delete();
    new File(getFilesDir(),"profile_pending.jpg").delete();pendingPhoto=false;cachedProfile=null;}
+  // old backups without the flag: keep the current photo, never delete silently
+  Prefs.scheduleUpdate(this,true);
   stopBackgroundSong();if(unlocked)startBackgroundSong();}
  void showBackup(){stopTimers();screen="backup";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("💾 Backup ও Restore","💾 Backup & Restore"),()->showSettings());
@@ -6090,6 +6489,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   refresh.setOnClickListener(v->{if(sp().getString("backup_folder_uri","").isEmpty()){pickBackupFolder();return;}
    refresh.setEnabled(false);refresh.setText(t("Backup হচ্ছে…","Backing up…"));
    new Thread(()->{boolean ok=writeAutoBackup();runOnUiThread(()->{
+    if(isFinishing()||isDestroyed())return;
     if(ok){feedback(true);toast(t("Backup হয়ে গেছে ✅","Backup saved ✅"));showBackup();}
     else{refresh.setEnabled(true);toast(t("Backup করা যায়নি — Folder আবার বাছুন","Backup failed — choose folder again"));}});}).start();});
   c.addView(refresh);addGap(c,8);
@@ -6124,22 +6524,30 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     byte[] buf=new byte[8192];int n;while(in!=null&&(n=in.read(buf))!=-1)readBack+=n;}
    if(readBack!=bytes.length)return false;
    // 2) Swap temp -> final (rename where the provider allows it).
-   boolean swapped=false;
-   try{if(finalId!=null)DocumentsContract.deleteDocument(getContentResolver(),
-     DocumentsContract.buildDocumentUriUsingTree(tree,finalId));
+   boolean swapped=false;Uri bakUri=null;
+   try{
+    if(finalId!=null)bakUri=DocumentsContract.renameDocument(getContentResolver(),
+     DocumentsContract.buildDocumentUriUsingTree(tree,finalId),
+     "MyGamingApp-backup.bak.json");
     Uri renamed=DocumentsContract.renameDocument(getContentResolver(),tmpUri,
      "MyGamingApp-backup.json");
-    swapped=renamed!=null;}catch(Exception ignored){}
+    swapped=renamed!=null;
+    if(swapped&&bakUri!=null)try{DocumentsContract.deleteDocument(
+     getContentResolver(),bakUri);}catch(Exception ignored){}
+   }catch(Exception ignored){}
    if(!swapped){
-    // Fallback: write verified bytes to final, then remove temp.
-    Uri finalUri=finalId!=null?DocumentsContract.buildDocumentUriUsingTree(tree,finalId)
-     :DocumentsContract.createDocument(getContentResolver(),
+    // Fallback: write verified bytes to a NEW final file (never a
+    // deleted doc id), then remove temp + .bak. The old backup in
+    // .bak survives until the new final is fully written.
+    Uri finalUri=DocumentsContract.createDocument(getContentResolver(),
       DocumentsContract.buildDocumentUriUsingTree(tree,docId),
       "application/json","MyGamingApp-backup.json");
     if(finalUri==null)return false;
     try(OutputStream out=getContentResolver().openOutputStream(finalUri,"wt")){
      if(out==null)return false;out.write(bytes);out.flush();}
-    try{DocumentsContract.deleteDocument(getContentResolver(),tmpUri);}catch(Exception ignored){}}
+    try{DocumentsContract.deleteDocument(getContentResolver(),tmpUri);}catch(Exception ignored){}
+    if(bakUri!=null)try{DocumentsContract.deleteDocument(
+     getContentResolver(),bakUri);}catch(Exception ignored){}}
    sp().edit().putLong("last_auto_backup",System.currentTimeMillis()).apply();return true;
   }catch(Exception e){return false;}}
  void maybeAutoBackup(){if(!sp().getString("backup_folder_uri","").isEmpty())
@@ -6202,7 +6610,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    new Runnable[]{()->UpdateChecker.cancelDownload()},false);
   UpdateChecker.download(this,new UpdateChecker.DownloadCb(){
    public void onProgress(int pct){runOnUiThread(()->{pb.setProgress(pct);status.setText(t("Download হচ্ছে… ","Downloading… ")+num(pct)+"%");});}
-   public void onDone(File apk,String error){runOnUiThread(()->{try{d.dismiss();}catch(Exception ignored){}
+   public void onDone(File apk,String error){runOnUiThread(()->{
+    if(isFinishing()||isDestroyed())return;
+    try{d.dismiss();}catch(Exception ignored){}
     if(error!=null){alert(t("Update হয়নি","Update failed"),error);return;}
     externalLaunch=true;
     if(apk!=null&&!UpdateChecker.install(MainActivity.this,apk))
@@ -6233,6 +6643,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Button check=btn(t("🔍 এখনই Check করুন","🔍 Check Now"),pending.isEmpty());
   check.setOnClickListener(v->{check.setEnabled(false);check.setText(t("Check হচ্ছে…","Checking…"));
    UpdateChecker.check(this,true,(status,msg)->runOnUiThread(()->{
+    if(isFinishing()||isDestroyed())return;
     if("update".equals(status)){updatePopupShown=false;showUpdate();maybeUpdatePopup();}
     else{alert(status.equals("latest")?t("✅ সর্বশেষ Version","✅ Latest Version"):t("⚠️ Check করা যায়নি","⚠️ Could Not Check"),msg);showUpdate();}}));});
   l.addView(check);addGap(l,10);
@@ -6297,10 +6708,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  public void onRequestPermissionsResult(int req,String[] perms,int[] grants){super.onRequestPermissionsResult(req,perms,grants);
   if(req==201){boolean granted=grants.length>0
     &&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED;
-   if(granted){sp().edit().putBoolean("notifications",true).apply();
-    toast(t("Notification অনুমতি দেওয়া হয়েছে 🔔","Notifications allowed 🔔"));}
-   else{sp().edit().putBoolean("notifications",false).apply();
-    toast(t("Notification অনুমতি দেওয়া হয়নি — বন্ধ রাখা হলো","Notification permission denied — kept off"));}
+   if(granted)toast(t("Notification অনুমতি দেওয়া হয়েছে 🔔","Notifications allowed 🔔"));
+   else toast(t("Notification অনুমতি দেওয়া হয়নি","Notification permission denied"));
    if("notifications".equals(screen))showNotifications();
    else if("update".equals(screen))showUpdate();}}
  protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);
@@ -6327,7 +6736,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(!tmp.renameTo(dest)){copyFile(tmp,dest);tmp.delete();}
     if(isSong){sp().edit().putString("bg_music","custom").apply();stopBackgroundSong();startBackgroundSong();
      toast(t("🎵 আপনার গান বসানো হয়েছে — শুধু গেমে বাজবে","🎵 Your song is set — it plays only in games"));}
-    else{sp().edit().putString("sound_style","custom").putBoolean("sound",true).apply();
+    else{sp().edit().putString("sound_style","custom").apply();
      toast(t("🎵 Custom Sound বসানো হয়েছে — গেমে বাজবে","🎵 Custom sound set — it will play in games"));}
     showSound();
    }else if(req==101&&data.getData()!=null){ // profile photo from gallery

@@ -254,8 +254,12 @@ public class UpdateChecker {
                 .putString("pending_changelog",
                     body.isEmpty()?oldBody:body)
                 .putString("pending_apk_url",apkUrl)
-                .putString("pending_digest",digest)
-                .putLong("pending_size",apkSize)
+                .putString("pending_digest",digest.isEmpty()
+                    &&ver.equals(Prefs.sp(app).getString("pending_version",""))
+                    ?Prefs.sp(app).getString("pending_digest",""):digest)
+                .putLong("pending_size",apkSize==0
+                    &&ver.equals(Prefs.sp(app).getString("pending_version",""))
+                    ?Prefs.sp(app).getLong("pending_size",0):apkSize)
                 .apply();
             status="update";
             msg=(bn?"নতুন Version ":"New version ")+ver
@@ -480,7 +484,7 @@ public class UpdateChecker {
         i.setDataAndType(uri,"application/vnd.android.package-archive");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
             |Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(i);
+        try{ctx.startActivity(i);}catch(Exception e){return false;}
         return true;
     }
     private static File copyToFiles(Context ctx,File apk){

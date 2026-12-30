@@ -31,7 +31,9 @@ public class Gold{
   for(int i=0;i<12;i++)sb.append(ALPHABET.charAt((h[i]&0xFF)%32));return sb.toString();}catch(Exception e){return "";}}
  public static long effectiveToday(Context c){long today=java.time.LocalDate.now().toEpochDay();
   long seen=Prefs.sp(c).getLong("gold_max_seen_day",0);
-  if(today>seen&&(seen==0||today-seen<=400)){Prefs.sp(c).edit().putLong("gold_max_seen_day",today).apply();seen=today;}
+  // Only ratchet forward in small steps: a big forward clock jump
+  // (then correcting it) must not permanently expire membership.
+  if(today>seen&&(seen==0||today-seen<=2)){Prefs.sp(c).edit().putLong("gold_max_seen_day",today).apply();seen=today;}
   return Math.max(today,seen);}
  private static long decodeExpiry(String code){if(code.length()!=16)return -1;long v=0;
   for(int i=0;i<4;i++){int idx=ALPHABET.indexOf(code.charAt(i));if(idx<0)return -1;v=v*32+idx;}return v;}
