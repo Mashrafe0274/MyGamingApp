@@ -6,20 +6,22 @@ public class Views{
   int accent; public Logo(Context c,int accent){super(c);this.accent=accent;}
   protected void onDraw(Canvas cv){super.onDraw(cv);float w=getWidth(),h=getHeight(),s=Math.min(w,h);
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   p.setColor(0xFF052E1B);cv.drawRoundRect(0,0,w,h,s*0.28f,s*0.28f,p);
+   p.setColor(0xFF032116);cv.drawRoundRect(0,0,w,h,s*0.28f,s*0.28f,p);
    p.setColor(accent);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*0.05f);
    cv.drawRoundRect(s*0.04f,s*0.04f,w-s*0.04f,h-s*0.04f,s*0.24f,s*0.24f,p);p.setStyle(Paint.Style.FILL);
    // controller body
-   RectF body=new RectF(w*0.14f,h*0.34f,w*0.86f,h*0.66f);
-   p.setColor(0xFFFFD700);cv.drawRoundRect(body,s*0.16f,s*0.16f,p);
-   p.setColor(0xFF07301E);RectF inner=new RectF(w*0.19f,h*0.39f,w*0.81f,h*0.61f);cv.drawRoundRect(inner,s*0.12f,s*0.12f,p);
+   RectF body=new RectF(w*0.11f,h*0.32f,w*0.89f,h*0.68f);
+   p.setColor(0xFFFFD700);cv.drawRoundRect(body,s*0.17f,s*0.17f,p);
+   p.setColor(0xFFFFFFFF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*0.035f);
+   cv.drawRoundRect(body,s*0.17f,s*0.17f,p);p.setStyle(Paint.Style.FILL);
+   p.setColor(0xFF07301E);RectF inner=new RectF(w*0.16f,h*0.37f,w*0.84f,h*0.63f);cv.drawRoundRect(inner,s*0.12f,s*0.12f,p);
    // dpad
-   p.setColor(0xFFFFFFFF);float cx=w*0.34f,cy=h*0.5f,u=s*0.055f;
+   p.setColor(0xFFFFFFFF);float cx=w*0.32f,cy=h*0.5f,u=s*0.065f;
    cv.drawRect(cx-u,cy-3*u,cx+u,cy+3*u,p);cv.drawRect(cx-3*u,cy-u,cx+3*u,cy+u,p);
    // buttons
    int[] cols={0xFF10B981,0xFFFB7185,0xFF38BDF8,0xFFFFF8E7};
    float[][] pts={{0.68f,0.43f},{0.76f,0.5f},{0.60f,0.5f},{0.68f,0.57f}};
-   for(int i=0;i<4;i++){p.setColor(cols[i]);cv.drawCircle(w*pts[i][0],h*pts[i][1],s*0.045f,p);}
+   for(int i=0;i<4;i++){p.setColor(cols[i]);cv.drawCircle(w*pts[i][0],h*pts[i][1],s*0.058f,p);p.setColor(0xFFFFFFFF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*0.02f);cv.drawCircle(w*pts[i][0],h*pts[i][1],s*0.058f,p);p.setStyle(Paint.Style.FILL);}
    // M
    p.setColor(accent);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*0.055f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
    Path m=new Path();m.moveTo(w*0.38f,h*0.28f);m.lineTo(w*0.5f,h*0.16f);m.lineTo(w*0.62f,h*0.28f);cv.drawPath(m,p);

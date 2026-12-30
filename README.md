@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Fruit Catch, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 1.5 (versionCode 6)
+- **Version:** 1.6 (versionCode 7)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -25,13 +25,17 @@
 ## Points, Level, Badges, Stats
 
 মোট Points, Player Level ও Title, Progress Bar, প্রতিদিনের Streak,
-১৭টি Achievement/Badge (Gold Exclusiveসহ), Stats-এ সেরা Score-এর Graph,
+২০টি Achievement/Badge (Gold Exclusiveসহ), Stats-এ সেরা Score-এর Graph,
 গেম অনুযায়ী হিসাব ও সাম্প্রতিক খেলা। রঙিন Gradient Game Card,
 Confetti Celebration, Animated Score Counter, সোনালি Badge।
 **v1.5 থেকে Points আরও বেশি ও সহজে পাওয়া যায়:** প্রতিটি গেমে Completion/
 Score বোনাস, প্রতিদিনের প্রথম গেমে Streak বোনাস, নতুন Badge-এ ২৫ Points,
 মাঝপথে খেলা ছাড়লেও পাওয়া Points জমা হয়। একই গেম দিনে অনেকবার খেললে
 Points ধীরে ধীরে কমে (Farming রোধে), কিন্তু বন্ধ হয় না।
+**v1.6 থেকে Points Badge-এর ধাপ:** ১০,০০০ → ৫০,০০০ → ১,০০,০০০ →
+২,০০,০০০ → ৫,০০,০০০ → ১০,০০,০০০ (1M) Points — Points সহজে পাওয়া যায়
+বলে আগের ১০০/৫০০/২,০০০ ধাপ তুলে দেওয়া হয়েছে। সব Icon এখন
+সাদা-ক্রিম Tile-এর উপর গাঢ় Borderসহ, সব Theme-এ স্পষ্ট।
 
 ## 👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি
 
@@ -94,6 +98,13 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   যাচাই করে Install, Manual Check + Auto Toggle, Offline-এ নীরব,
   একই Version আবার নতুন বলে দেখায় না
 - `allowBackup=false`; Internet শুধু Update-এর জন্য
+
+## v1.6 Changelog (বাংলা)
+
+১. সব Icon একদম স্পষ্ট — Menu/Game/Badge/Bottom Nav-এর Icon সাদা-ক্রিম
+   Tile-এর উপর গাঢ় Borderসহ, App Logo ও Launcher Icon-ও বড় ও উজ্জ্বল
+২. Points Badge-এর ধাপ বেড়েছে: ১০,০০০ → ৫০,০০০ → ১,০০,০০০ →
+   ২,০০,০০০ → ৫,০০,০০০ → ১০,০০,০০০ Points; মোট Badge ২০টি
 
 ## v1.5 Changelog (বাংলা)
 
