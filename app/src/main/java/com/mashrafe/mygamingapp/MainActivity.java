@@ -59,7 +59,7 @@ public class MainActivity extends Activity{
   qTime=(int)Math.ceil((qDeadlineMs-System.currentTimeMillis())/1000.0);updateQuizTimer();
   if(qTime<=0){answerQuiz(-1,null);return;}handler.postDelayed(this,250);}};
  // car racing (replaced Fruit Catch in v2.8)
- static class TrafficCar{float x,y,rel,curRel,targetX=-1;long hornUntil=0;int color,type,variant;boolean coin,counted;
+ static class TrafficCar{float x,y,rel,curRel,targetX=-1;long hornUntil=0;int hornDir=0;int color,type,variant;boolean coin,counted;
   // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast)
   TrafficCar(float x,float y,float rel,int color,boolean coin){
    this.x=x;this.y=y;this.rel=rel;this.curRel=rel;this.color=color;this.coin=coin;}}
@@ -819,7 +819,8 @@ public class MainActivity extends Activity{
  Button selectorBtn(String label){Button b=btn(label+"    ▼",false);return b;}
  // ---- User game-screen design (all games) ----
  // Entering a game: big "গেম শুরু করুন" button in the middle of the board.
- // Top-right: one ⚙️ Options button; tapping it pauses the game and opens
+ // Right side below the HUD (position 2): one ⚙️ Options button;
+ // tapping it pauses the game and opens
  // a professional panel (Mode, Restart below it, Sound, How to play).
  // No rows of buttons shrinking the board. Resume/close returns to game.
  Button bigStartBtn;TextView bigStatusTv;LinearLayout bigStartBox;
@@ -937,25 +938,43 @@ public class MainActivity extends Activity{
    :tttAwaitStart&&tttMoves()>0?t("▶ চালিয়ে যান","▶ Resume")
     :t("▶ গেম শুরু করুন","▶ Start Game"),
    tttAwaitStart||tttOver);}
- /** Separate Hint button directly below the top-right Options button:
-     compact overlay at the board's top-right corner (board stays
-     maximum, no HUD overlap). Tap = visual clue in the board at once,
+ /** Separate Hint button directly below the Options button (which
+     sits at the board's top-right, below the HUD): compact overlay,
+     board stays maximum, no HUD overlap. Tap = visual clue at once,
      never inside the pause panel. Free shows remaining count,
      Premium/Gold shows ∞ unlimited. */
  Button addHintOverlay(FrameLayout f,String game,Runnable act){
   Button b=btn(hintShortLabel(game),false);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(66),dp(36),Gravity.TOP|Gravity.END);
-  lp.setMargins(0,dp(6),dp(6),0);b.setLayoutParams(lp);compactBtn(b,36,13);
+  lp.setMargins(0,dp(60),dp(6),0);b.setLayoutParams(lp);compactBtn(b,36,13); // below pause icon
   b.setElevation(dp(21)); // above board (12) and Start overlay box (20)
   b.setContentDescription(hintUnlimited(game)
    ?t("Hint — Premium Unlimited ∞, board-এ clue দেখাবে","Hint — Premium unlimited, clue shows in board")
    :t("Hint — আজ বাকি ","Hint — left today ")+num(hintRemaining(game))+"/"+num(freeHintLimit(game)));
   b.setOnClickListener(v->act.run());f.addView(b);return b;}
- Button optionsBtn(String game){Button b=btn(t("⚙️ অপশন","⚙️ Options"),false);
-  b.setLayoutParams(new LinearLayout.LayoutParams(dp(104),dp(38)));
-  compactBtn(b,38,13);
-  b.setContentDescription(t("Options — Mode, Restart, Sound","Options — mode, restart, sound"));
+ Button optionsBtn(String game){
+  // Game-style pause icon only (no text label): tap pauses the game
+  // and opens Resume + Options, like a game pause menu.
+  Button b=btn("❚❚",false);
+  compactBtn(b,48,20);b.setPadding(0,0,0,dp(2));
+  b.setTextColor(0xFFFFF3C4);
+  b.setBackground(ripple(modernGrad(0xE61B2430,0xE605090F,999,2,0xFFFFD700),
+   0x66FFD700));
+  b.setContentDescription(t("Pause — খেলা থামিয়ে Resume ও Options দেখুন",
+   "Pause — pause the game and show Resume and Options"));
   b.setOnClickListener(v->showGameOptions(game));return b;}
+ /** ⏸ Pause/Options icon lives on the game interface itself — right side,
+     directly below the HUD (marked position 2), NOT in the top/title
+     bar. Compact overlay on the board's top-right corner so the
+     board keeps its full size; Hint (Puzzle/Tic Tac Toe) sits
+     directly below it. */
+ Button addOptionsOverlay(FrameLayout f,String game){
+  Button b=optionsBtn(game);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(48),dp(48),
+   Gravity.TOP|Gravity.END);
+  lp.setMargins(0,dp(6),dp(6),0);b.setLayoutParams(lp);
+  b.setElevation(dp(22)); // above board (12) and Start overlay box (20)
+  f.addView(b);return b;}
  void addOptionRow(LinearLayout box,Dialog d,String label,Runnable act){
   Button b=btn(label,false);
   b.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(54)));
@@ -970,7 +989,11 @@ public class MainActivity extends Activity{
   // Close/Cancel below the options closes it and resumes unchanged.
   final Dialog[] holder=new Dialog[1];
   Dialog d=null; // rows dismiss via holder once shown
-  // Mode first, Restart right below it (user design), then the rest.
+  // Resume first (pause menu), then Mode, Restart, then the rest.
+  // Tapping Resume just dismisses: registerDialog paused the game on
+  // open and its dismiss listener resumes it unchanged.
+  addOptionRow(box,holderDialog(holder),
+   t("▶ Resume — খেলায় ফিরুন","▶ Resume — back to game"),()->{});
   if("snake".equals(game)){
    String[] names={t("🐢 ধীর (Easy)","🐢 Slow (Easy)"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 দ্রুত (Hard)","🔥 Fast (Hard)"),t("💀 Extreme","💀 Extreme")};
    addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+names[sSpeed]+"    ▼",
@@ -1047,7 +1070,7 @@ public class MainActivity extends Activity{
   // Close/Cancel below all popup options: resume game unchanged.
   addOptionRow(box,holderDialog(holder),t("✕ Close / Cancel — খেলায় ফিরুন","✕ Close / Cancel — back to game"),()->{});
   suppressNextDialogX=true; // Close/Cancel row is the only close (no duplicate ✕)
-  holder[0]=premiumDialog("⚙️ "+gameName(game)+" — Options",null,box,null,null,null,true);}
+  holder[0]=premiumDialog("⏸ "+gameName(game)+t(" — থামানো আছে / Options"," — Paused / Options"),null,box,null,null,null,true);}
  /** Dismiss-proxy so option rows built before the popup exists can close it. */
  Dialog holderDialog(Dialog[] holder){
   return new Dialog(this){public void dismiss(){if(holder[0]!=null)holder[0].dismiss();}};}
@@ -1982,8 +2005,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ বাম হাতে ◀ ▶ Steering, ডান হাতে 🛑 Brake ও ⚡ Speed — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি ফাঁকা Lane-এর দিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ steering under your left thumb, 🛑 Brake and ⚡ Speed under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead moves toward a free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ বাম হাতে ◀ ▶ Steering, ডান হাতে 🛑 Brake ও ⚡ Speed — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ steering under your left thumb, 🛑 Brake and ⚡ Speed under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n")+hintFree;}
@@ -3062,7 +3085,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    :sPaused?t("▶ চালিয়ে যান","▶ Resume"):t("⏸ থামান","⏸ Pause"),
    !sRunning||sPaused||sOver);}
  void showSnake(){stopTimers();screen="snake";backTo=()->showGames();palette();if(sSpeed==3&&!hasTier(Gold.TIER_SNAKE_EXTREME))sSpeed=1;resetSnake();LinearLayout l=col();
-  compactTitle(l,"🐍 Snake",()->showGames()).addView(optionsBtn("snake"));
+  compactTitle(l,"🐍 Snake",()->showGames());
   // Slim HUD only — score stays clear (Snake has no Hint).
   LinearLayout scoreCard=hudPanel(8,3);
   ((LinearLayout.LayoutParams)scoreCard.getLayoutParams()).setMargins(0,0,0,dp(4));
@@ -3077,6 +3100,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   FrameLayout boardWrap=wrapBigStart(boardFrame,t("▶ গেম শুরু করুন","▶ Start Game"),
    ()->toggleSnakeStartPause());
   snakeStartBtn=bigStartBtn;snakePauseBtn=bigStartBtn;
+  addOptionsOverlay(boardWrap,"snake");
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));
   l.addView(boardWrap);addGap(l,4);
   LinearLayout padWrap=row();padWrap.setGravity(Gravity.CENTER);
@@ -3102,7 +3126,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  // ---------- Puzzle ----------
  Button puzzlePauseBtn;
  void showPuzzle(){stopTimers();screen="puzzle";backTo=()->showGames();palette();LinearLayout l=col();
-  compactTitle(l,t("🧩 Sliding Puzzle","🧩 Sliding Puzzle"),()->showGames()).addView(optionsBtn("puzzle"));
+  compactTitle(l,t("🧩 Sliding Puzzle","🧩 Sliding Puzzle"),()->showGames());
   pLevel=Math.max(1,Math.min(pLevel,sp().getInt("puzzle_max_level",1)));
   LinearLayout hud=hudPanel(8,3);
   ((LinearLayout.LayoutParams)hud.getLayoutParams()).setMargins(0,0,0,dp(4));
@@ -3123,6 +3147,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    pAwaitStart=false;pPaused=false;playGameSound("start");renderPuzzle();
    handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);
    setBigStart("",false);});
+  addOptionsOverlay(boardWrap,"puzzle");
   puzzleHintBtn=addHintOverlay(boardWrap,"puzzle",()->usePuzzleHint());
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));l.addView(boardWrap);
   scaffold(l,"games",true);
@@ -3464,7 +3489,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(tttMode==0&&!tttOver&&tttTurn!=tttHuman)scheduleComputerMove();}
  void showTicTacToeKeep(){stopTimers();screen="tictactoe";backTo=()->showGames();palette();
   LinearLayout l=col();
-  compactTitle(l,"❌⭕ Tic Tac Toe",()->showGames()).addView(optionsBtn("tictactoe"));
+  compactTitle(l,"❌⭕ Tic Tac Toe",()->showGames());
   LinearLayout hud=hudPanel(8,3);
   ((LinearLayout.LayoutParams)hud.getLayoutParams()).setMargins(0,0,0,dp(4));
   tttInfoTv=tv(tttInfoText(),17,hudAccent(),true);tttInfoTv.setSingleLine(false);
@@ -3484,6 +3509,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      clearSavedGame("tictactoe");tttRound++;startTttRound(false);
      showTicTacToeKeep();beginTttRound();return;}
     beginTttRound();});
+  addOptionsOverlay(boardWrap,"tictactoe");
   tttHintBtn=addHintOverlay(boardWrap,"tictactoe",()->useTttHint());
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));l.addView(boardWrap);
   refreshTttToggle();
@@ -4201,8 +4227,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
   if(rMode==3&&!hasTier(Gold.TIER_RACING_EXTREME))rMode=1;
   LinearLayout l=col();
-  compactTitle(l,"🏎️ Car Racing",()->showGames())
-   .addView(optionsBtn("racing"));
+  compactTitle(l,"🏎️ Car Racing",()->showGames());
   LinearLayout hud=hudPanel(8,3);
   ((LinearLayout.LayoutParams)hud.getLayoutParams()).setMargins(0,0,0,dp(4));
   racingInfoTv=tv(rRunning||rOver?racingInfoText()
@@ -4326,13 +4351,25 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      }else if(it.type==1)drawTruck(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color);
      else if(it.type==2)drawMotorcycle(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color);
      else drawCar(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color,false,it.variant);}
-    // horn indicator: amber blinkers on the car that heard the horn
+    // Horn indicator: ONLY the side the car is moving toward blinks,
+    // at that side's front (top) and rear (bottom) corners. Moving
+    // left lights left-front + left-rear; moving right lights
+    // right-front + right-rear. Never both sides / straight-ahead.
     for(TrafficCar it:traffic){
-     if(it.coin||it.hornUntil<=now)continue;
+     if(it.coin||it.hornUntil<=now||it.hornDir==0)continue;
      if((now/180)%2==0){
+      float vw=carW*vehScaleW(it),vh=carH*vehScaleH(it);
+      float ix=it.x*W+it.hornDir*vw*0.48f;
+      float frontY=it.y*H-vh*0.455f,rearY=it.y*H+vh*0.455f;
+      p.setColor(0x66FFB020);
+      cv.drawCircle(ix,frontY,dp(9),p);
+      cv.drawCircle(ix,rearY,dp(9),p);
       p.setColor(0xFFFFB020);
-      cv.drawCircle(it.x*W-carW*0.62f,it.y*H,dp(6),p);
-      cv.drawCircle(it.x*W+carW*0.62f,it.y*H,dp(6),p);}}
+      cv.drawCircle(ix,frontY,dp(5.5f),p);
+      cv.drawCircle(ix,rearY,dp(5.5f),p);
+      p.setColor(0xFFFFF3C4);
+      cv.drawCircle(ix-dp(1.5f),frontY-dp(1.5f),dp(1.8f),p);
+      cv.drawCircle(ix-dp(1.5f),rearY-dp(1.5f),dp(1.8f),p);}}
     // player car (slight tilt while steering)
     float tilt=Math.max(-dp(6),Math.min(dp(6),carVelX*dp(7))); // lean follows lateral velocity
     // exhaust puffs while accelerating / at speed
@@ -4404,6 +4441,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     else if(rOver)showGameSetup("racing");
     else{collectPartialPoints();feedbackEvent("engineRev",true);startRacing();}});
   racingStartBtn=bigStartBtn;
+  addOptionsOverlay(boardWrap,"racing");
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));
   l.addView(boardWrap);addGap(l,4);
   refreshRacingToggle();
@@ -4489,6 +4527,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(Math.abs(o.x-lx)<0.11f&&Math.abs(o.y-front.y)<vehGap(front,o)+0.10f)
      {free=false;break;}}
    if(free){front.targetX=lx;
+    front.hornDir=lx<front.x?-1:lx>front.x?1:dir;
     if(animOn())racingFx.add(new Fx(front.x,front.y-0.07f,"📯",0xFFFFD700,0));
     if(racingBoard!=null)racingBoard.invalidate();
     return;}}
@@ -4496,6 +4535,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   float roomL=front.x-RACE_ROAD_L,roomR=RACE_ROAD_R-front.x;
   front.targetX=Math.max(RACE_LANES[0],Math.min(RACE_LANES[4],
    front.x+(roomR>roomL?0.10f:-0.10f)));
+  front.hornDir=front.targetX<front.x?-1:1;
   if(animOn())racingFx.add(new Fx(front.x,front.y-0.07f,"📯",0xFFFFD700,0));}
  void steerCarTo(float x){
   // Sets the target only; stepRacing moves the car toward it at a
