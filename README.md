@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 3.1 (versionCode 22)
+- **Version:** 3.2 (versionCode 23)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -83,6 +83,12 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 
 ## অন্যান্য Feature
 
+- **Welcome Splash (v3.2):** প্রতিবার App খুললেই প্রথমে Logo, App-এর নাম
+  (My Gaming App) ও Welcome (স্বাগতম) লেখাসহ সুন্দর Splash Screen —
+  নিচের Progress Line ৪-৫ সেকেন্ডে (৪.৫ সেকেন্ড) ধীরে ধীরে ভরে,
+  তারপর মসৃণ Transition-এ App-এ ঢোকে; Splash-এ চাপ দিলেই সঙ্গে
+  সঙ্গে এড়িয়ে যাওয়া যায় (Tap to Skip)। এরপর আগের Flow-ই —
+  প্রথমবার Welcome Intro, Lock থাকলে Password/PIN, না হলে Home
 - প্রথমবার ৫ পেজের Welcome Intro (শেষ পেজে Premium/Gold বনাম Normal/Free দুই কলাম), তারপর Password/PIN Lock বা "No lock";
   Lock Screen, Auto-Lock সময়, Settings থেকে বদলানো/তোলা (বর্তমান Password লাগবে),
   PBKDF2 Salted Hash, ৫ বার ভুলে Lockout
@@ -107,6 +113,15 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   যাচাই করে Install, Manual Check + Auto Toggle, Offline-এ নীরব,
   একই Version আবার নতুন বলে দেখায় না
 - `allowBackup=false`; Internet শুধু Update-এর জন্য
+
+## v3.2 Changelog (বাংলা)
+
+১. Welcome Splash — প্রতিবার App খুললেই Logo, App-এর নাম ও Welcome
+   লেখাসহ সুন্দর Splash Screen আসবে
+২. নিচের Progress Line ৪-৫ সেকেন্ডে ভরবে, তারপর মসৃণ
+   Transition-এ App-এ ঢুকবে
+৩. অপেক্ষা করতে না চাইলে Splash-এ চাপ দিলেই এড়িয়ে যাওয়া যাবে
+   (Tap to Skip); এরপর Lock থাকলে আগের মতোই Password/PIN লাগবে
 
 ## v2.1 Changelog (বাংলা)
 

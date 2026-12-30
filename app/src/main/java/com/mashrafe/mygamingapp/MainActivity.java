@@ -15,6 +15,7 @@ public class MainActivity extends Activity{
  String tab="home",screen="home";Runnable backTo=null;
  Handler handler=new Handler(Looper.getMainLooper());
  boolean unlocked=false,updatePopupShown=false,activityResumed=false,externalLaunch=false,pendingGoldEmail=false,dialogShowing=false;
+ boolean splashShowing=false,splashFinishing=false;android.animation.ValueAnimator splashAnimator=null;android.animation.ObjectAnimator splashPulse=null;
  long externalLaunchAt=0,lastNavClickMs=0;int qGen=0,pInitialCorrect=0;boolean bgPausedQuiz=false,dialogPausedQuiz=false,dialogPausedSnake=false,dialogPausedRacing=false,dialogPausedPuzzle=false;
  java.util.List<Dialog> activeDialogs=new ArrayList<>();
  ScrollView currentScroll=null;String currentScrollKey="";Map<String,Integer> scrollPositions=new HashMap<>();
@@ -801,6 +802,8 @@ public class MainActivity extends Activity{
  // readable. Icons are inline with the title, never oversized.
  String[][] featureCompareRows(boolean compact){
   if(compact)return new String[][]{
+   {"👋",t("Welcome Splash","Welcome splash"),t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
+    t("Welcome Splash","Welcome splash"),t("প্রতিবার App খুললেই Logo, App-এর নাম ও Welcome লেখাসহ সুন্দর Splash — Progress Line ৪-৫ সেকেন্ডে ভরে, চাপ দিলেই এড়িয়ে যাওয়া যায়","Every app open starts with a beautiful splash — logo, app name and Welcome text, a progress line that fills in 4-5 seconds, tap to skip")},
    {"❌⭕",t("Tic Tac Toe — সব সুবিধা","Tic Tac Toe — everything"),t("Normal-এর সবকিছু + Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint","Everything in Normal + unlimited ∞ hints in Puzzle & Tic Tac Toe"),
     t("Tic Tac Toe","Tic Tac Toe"),t("Computer-এর বিপক্ষে (সহজ/সাধারণ/কঠিন) বা এক ফোনে ২ জন খেলোয়াড়","Vs computer (Easy/Normal/Hard) or 2 players on one phone")},
    {"🔥",t("Hard Level","Hard levels"),t("৩ মাস থেকে Snake Extreme ও Car Racing Extreme","From 3 months: Snake Extreme & Car Racing Extreme"),
@@ -816,6 +819,10 @@ public class MainActivity extends Activity{
    {"🚫",t("Ad-free + সব Normal সুবিধা","Ad-free + all Normal features"),t("Normal-এর সবকিছুসহ, কোনো Ads নেই","Everything in Normal included, no ads"),
     t("Ad-free, সব Offline","Ad-free, all offline"),t("৪টি গেমই Offline, কোনো Ads নেই","All 4 games offline, no ads")}};
   return new String[][]{
+   {"👋",t("Welcome Splash","Welcome splash"),
+    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
+    t("Welcome Splash","Welcome splash"),
+    t("প্রতিবার App খুললেই প্রথমে Logo, App-এর নাম (My Gaming App) ও Welcome লেখাসহ সুন্দর Splash Screen আসবে — নিচের Progress Line ৪-৫ সেকেন্ডে ধীরে ধীরে ভরবে, তারপর মসৃণ Transition-এ App-এ ঢুকবে। অপেক্ষা করতে না চাইলে Splash-এ চাপ দিলেই সঙ্গে সঙ্গে এড়িয়ে যাওয়া যাবে। এরপর আগের মতোই — প্রথমবার Welcome Intro, Lock থাকলে Password/PIN, না হলে সরাসরি Home","Every app open starts with a beautiful splash screen — logo, app name (My Gaming App) and Welcome text, with a progress line below that fills over 4-5 seconds, then a smooth transition into the app. Tap the splash to skip it instantly. After that the usual flow: Welcome Intro the first time, password/PIN if a lock is set, otherwise straight to Home")},
    {"❌⭕",t("Tic Tac Toe — সব সুবিধা","Tic Tac Toe — everything"),
     t("Normal-এর সবকিছু + Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint (board-এ সেরা চাল জ্বলজ্বল করে দেখাবে)","Everything in Normal + unlimited ∞ hints in Puzzle & Tic Tac Toe (best move glows in the board)"),
     t("Tic Tac Toe","Tic Tac Toe"),
@@ -1069,9 +1076,14 @@ public class MainActivity extends Activity{
    question bank/categories preserved in repo for the future Quiz app;
    no quiz fetching in this app anymore. */}
  protected void onCreate(Bundle b){super.onCreate(b);palette();Prefs.ensureChannels(this);Prefs.scheduleAll(this);
-  
   getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   pendingGoldEmail=sp().getBoolean("pending_gold_email",false);
+  // Every app open: Welcome splash first (logo + app name + Welcome
+  // text + progress line filling over 4-5 seconds, tap to skip),
+  // then the existing flow unchanged — first-time Intro, password/
+  // PIN lock if set, restored game, or Home.
+  showWelcomeSplash(()->startAfterSplash(b));}
+ void startAfterSplash(Bundle b){
   if(!sp().getBoolean("intro_done",false)){showIntro(0,false);return;}
   boolean restored=false;
   if(b!=null)restored=restoreInstanceState(b);
@@ -1079,6 +1091,106 @@ public class MainActivity extends Activity{
   unlocked=true;
   if(!restored)showHome();
   maybeUpdatePopup();backgroundUpdateCheck();maybeAskNotificationPermission();}
+ // ---------- Welcome splash (every app open, v3.2) ----------
+ void showWelcomeSplash(Runnable next){
+  stopTimers();screen="splash";backTo=null;splashShowing=true;splashFinishing=false;palette();
+  getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+  if(hasLock())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  FrameLayout root=new FrameLayout(this);
+  root.setBackground(grad3(blend(BG,ACCENT,0.22f),BG,blend(BG,0xFF000000,0.35f),0,0,0));
+  root.setClickable(true);root.setFocusable(true);
+  root.setContentDescription(t("My Gaming App-এ স্বাগতম। এড়িয়ে যেতে চাপ দিন।","Welcome to My Gaming App. Tap to skip."));
+  LinearLayout box=col();box.setGravity(Gravity.CENTER_HORIZONTAL);
+  box.setPadding(dp(28),dp(24),dp(28),dp(24));
+  FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,-2);
+  bp.gravity=Gravity.CENTER;box.setLayoutParams(bp);
+  // Logo inside a glowing gold ring
+  FrameLayout ring=new FrameLayout(this);
+  GradientDrawable ringBg=new GradientDrawable();ringBg.setShape(GradientDrawable.OVAL);
+  ringBg.setColor(blend(CARD,ACCENT,0.18f));ringBg.setStroke(dp(3),ACCENT);
+  ring.setBackground(ringBg);ring.setElevation(dp(10));
+  int hDp=(int)(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density);
+  int ringDp=hDp>=560?156:104;
+  LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(ringDp),dp(ringDp));
+  rp.gravity=Gravity.CENTER_HORIZONTAL;ring.setLayoutParams(rp);
+  Views.Logo logo=new Views.Logo(this,ACCENT);
+  FrameLayout.LayoutParams lp2=new FrameLayout.LayoutParams(dp(ringDp*128/156),dp(ringDp*128/156));
+  lp2.gravity=Gravity.CENTER;logo.setLayoutParams(lp2);
+  logo.setContentDescription("My Gaming App");
+  ring.addView(logo);box.addView(ring);addGap(box,22);
+  TextView appName=tv("My Gaming App",31,TEXT,true);
+  appName.setGravity(Gravity.CENTER);appName.setSingleLine(true);
+  appName.setEllipsize(TextUtils.TruncateAt.END);box.addView(appName);addGap(box,8);
+  TextView welcome=tv(t("স্বাগতম! 👋","Welcome! 👋"),21,ACCENT,true);
+  welcome.setGravity(Gravity.CENTER);box.addView(welcome);addGap(box,6);
+  TextView tag=tv(t("খেলুন, জিতুন, লেভেল বাড়ান 🎮","Play, win, level up 🎮"),14,MUTED);
+  tag.setGravity(Gravity.CENTER);box.addView(tag);addGap(box,30);
+  // Progress line: track + gradient fill, fills over 4.5 seconds
+  FrameLayout track=new FrameLayout(this);
+  track.setBackground(bg(blend(CARD2,0xFF000000,0.25f),999,1,LINE));
+  LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(dp(230),dp(7));
+  tp.gravity=Gravity.CENTER_HORIZONTAL;track.setLayoutParams(tp);
+  View fill=new View(this);
+  fill.setBackground(modernGrad(0xFFFFD700,0xFF10B981,999,0,0));
+  fill.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
+  fill.setPivotX(0f);fill.setScaleX(0f);
+  track.addView(fill);box.addView(track);addGap(box,16);
+  TextView skip=tv(t("এড়িয়ে যেতে চাপ দিন ›","Tap to skip ›"),12.5f,MUTED,true);
+  skip.setGravity(Gravity.CENTER);box.addView(skip);
+  root.addView(box);
+  TextView ver=tv("v"+UpdateChecker.currentVersion(this),12,MUTED,true);
+  ver.setGravity(Gravity.CENTER);
+  FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(-1,-2);
+  vp.gravity=Gravity.BOTTOM;vp.setMargins(0,0,0,dp(26));ver.setLayoutParams(vp);
+  root.addView(ver);
+  silenceClickSounds(root);setContentView(root);
+  // Entrance: logo pops in, texts rise one after another
+  ring.setAlpha(0f);ring.setScaleX(0.72f);ring.setScaleY(0.72f);
+  ring.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650)
+   .setInterpolator(new android.view.animation.OvershootInterpolator(1.7f)).start();
+  View[] rise={appName,welcome,tag,track,skip};
+  for(int i=0;i<rise.length;i++){rise[i].setAlpha(0f);rise[i].setTranslationY(dp(18));
+   rise[i].animate().alpha(1f).translationY(0f).setStartDelay(160L+i*130L)
+    .setDuration(480).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
+  // Gentle breathing glow on the ring while the line fills
+  android.animation.ObjectAnimator pulse=splashPulse=android.animation.ObjectAnimator.ofFloat(ring,"scaleX",1f,1.045f,1f);
+  pulse.setDuration(1500);pulse.setStartDelay(700);
+  pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+  pulse.addUpdateListener(a->ring.setScaleY((Float)a.getAnimatedValue()));
+  pulse.start();
+  splashAnimator=android.animation.ValueAnimator.ofFloat(0f,1f);
+  splashAnimator.setDuration(4500);
+  splashAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator(0.75f));
+  splashAnimator.addUpdateListener(a->fill.setScaleX((Float)a.getAnimatedValue()));
+  splashAnimator.addListener(new android.animation.AnimatorListenerAdapter(){
+   public void onAnimationEnd(android.animation.Animator an){
+    if(!splashFinishing)finishWelcomeSplash(root,box,pulse,next,false);}});
+  splashAnimator.start();
+  root.setOnClickListener(v->{if(splashFinishing)return;
+   if(splashAnimator!=null){splashAnimator.removeAllListeners();splashAnimator.cancel();}
+   fill.setScaleX(1f);
+   finishWelcomeSplash(root,box,pulse,next,true);});}
+ void finishWelcomeSplash(View root,View box,android.animation.ObjectAnimator pulse,Runnable next,boolean skipped){
+  if(splashFinishing)return;splashFinishing=true;
+  try{pulse.cancel();}catch(Exception ignored){}splashPulse=null;
+  if(splashAnimator!=null){splashAnimator.removeAllListeners();splashAnimator=null;}
+  // Beautiful transition: splash gently grows and fades away, then
+  // the next screen (Intro / Lock / restored game / Home) fades and
+  // rises into place.
+  box.animate().alpha(0f).scaleX(1.07f).scaleY(1.07f).translationY(-dp(14))
+   .setDuration(skipped?220:480)
+   .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+   .withEndAction(()->{
+    if(isFinishing()||isDestroyed())return;
+    splashShowing=false;
+    next.run();
+    try{ViewGroup content=(ViewGroup)findViewById(android.R.id.content);
+     if(content!=null&&content.getChildCount()>0){View nv=content.getChildAt(0);
+      nv.setAlpha(0f);nv.setTranslationY(dp(20));
+      nv.animate().alpha(1f).translationY(0f).setDuration(460)
+       .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}}
+    catch(Exception ignored){}
+    if(activityResumed)handleResume();}).start();}
  protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);
   out.putBoolean("unlocked",unlocked);out.putString("screen",screen);out.putString("tab",tab);
   out.putBoolean("member_flipped",memberCardFlipped);
@@ -1190,6 +1302,8 @@ public class MainActivity extends Activity{
   sp().edit().putBoolean("notif_perm_asked",true).apply();
   requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},201);}
  protected void onPause(){super.onPause();activityResumed=false;
+  if(splashShowing&&splashAnimator!=null&&splashAnimator.isRunning())splashAnimator.pause();
+  if(splashShowing&&splashPulse!=null&&splashPulse.isRunning())splashPulse.pause();
   updatePopupShown=false;handler.removeCallbacks(updateTick);
   if(hasLock())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   if(externalLaunch&&externalLaunchAt==0)externalLaunchAt=System.currentTimeMillis();
@@ -1201,11 +1315,20 @@ public class MainActivity extends Activity{
   handler.removeCallbacks(quizTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(racingTick);
   handler.removeCallbacks(quizBankTick);
   pauseBackgroundSong();stopGameSounds();}
- protected void onResume(){super.onResume();activityResumed=true;palette();
+ protected void onResume(){super.onResume();activityResumed=true;
+  // Welcome splash is showing: just resume its progress line. All
+  // normal resume work (auto-lock, dialogs, update check) runs via
+  // handleResume() once the splash hands over to the existing flow.
+  if(splashShowing){if(splashAnimator!=null&&splashAnimator.isPaused())splashAnimator.resume();
+   if(splashPulse!=null&&splashPulse.isPaused())splashPulse.resume();return;}
+  handleResume();}
+ void handleResume(){palette();
   boolean returningExternal=externalLaunch;externalLaunch=false;
   long externalElapsed=externalLaunchAt>0?System.currentTimeMillis()-externalLaunchAt:0;externalLaunchAt=0;
   if(sp().getBoolean("pending_gold_email",false))pendingGoldEmail=true;
-  if(pendingGoldEmail){pendingGoldEmail=false;sp().edit().remove("pending_gold_email").apply();
+  if(pendingGoldEmail&&unlocked&&!"lock".equals(screen)&&!"intro".equals(screen)
+     &&!"locksetup".equals(screen)&&!"splash".equals(screen)){
+   pendingGoldEmail=false;sp().edit().remove("pending_gold_email").apply();
    premiumDialog(t("✉️ Email পাঠিয়েছেন?","✉️ Did you send the email?"),
     t("Email পাঠিয়ে থাকলে হ্যাঁ চাপুন — তারপর Code বসানোর ধাপ (ধাপ ২) আসবে। না পাঠালে ধাপ ১-এই থাকবেন।",
      "If you sent it, tap Yes — then step 2 (enter code) appears. If not, you stay on step 1."),
@@ -1233,7 +1356,7 @@ public class MainActivity extends Activity{
   maybeUpdatePopup();backgroundUpdateCheck(true);
   handler.removeCallbacks(updateTick);handler.postDelayed(updateTick,15*60000L);}
  public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);palette();
-  if(!unlocked||"lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
+  if(splashShowing||!unlocked||"lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
   switch(screen){
    case "snake":showSnakeKeep(sRunning&&!sPaused);break;
    case "puzzle":showPuzzle();break;
@@ -1251,11 +1374,13 @@ public class MainActivity extends Activity{
    case "backup":showBackup();break;case "update":showUpdate();break;
    default:showHome();}}
  protected void onDestroy(){stopBackgroundSong();
+  try{if(splashAnimator!=null)splashAnimator.cancel();}catch(Exception ignored){}
+  try{if(splashPulse!=null)splashPulse.cancel();}catch(Exception ignored){}
   try{if(effectPlayer!=null)effectPlayer.release();}catch(Exception ignored){}
   super.onDestroy();}
  public void onBackPressed(){
   // Lock/intro can never be bypassed with Back (stale backTo included).
-  if("lock".equals(screen)||"locksetup".equals(screen)||"intro".equals(screen)){
+  if(splashShowing||"lock".equals(screen)||"locksetup".equals(screen)||"intro".equals(screen)){
    moveTaskToBack(true);return;}
   collectPartialPoints();
   if(backTo!=null&&!"home".equals(screen)){Runnable r=backTo;backTo=null;r.run();}
@@ -1862,7 +1987,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   LinearLayout gcFree=col();gcFree.setPadding(dp(10),dp(8),dp(10),dp(8));
   gcFree.setBackground(bg(0x22FFFFFF,12,1,0x66FFFFFF));
   TextView gcFh=tv(t("🆓 Normal / Free","🆓 Normal / Free"),13,0xFFFFF8E7,true);gcFh.setSingleLine(false);gcFree.addView(gcFh);
-  TextView gcFb=tv(t("৪টি গেম • Puzzle/Tic Tac Toe-তে সীমিত Hint (দিনে ৩টি করে) • Points, Level, Badge • Ad-free","4 games • Limited Puzzle/Tic Tac Toe hints (3/day each) • Points, levels, badges • Ad-free"),12,0xFFE8DCC0);
+  TextView gcFb=tv(t("Welcome Splash • ৪টি গেম • Puzzle/Tic Tac Toe-তে সীমিত Hint (দিনে ৩টি করে) • Points, Level, Badge • Ad-free","Welcome splash • 4 games • Limited Puzzle/Tic Tac Toe hints (3/day each) • Points, levels, badges • Ad-free"),12,0xFFE8DCC0);
   gcFb.setSingleLine(false);gcFree.addView(gcFb);
   gcFree.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));gcRow.addView(gcFree);
   goldCard.addView(gcRow);
@@ -4714,7 +4839,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(System.currentTimeMillis()-last>wait)
    UpdateChecker.check(this,false,(status,msg)->runOnUiThread(()->maybeUpdatePopup()));}
  void maybeUpdatePopup(){if(!unlocked||!activityResumed||updatePopupShown||dialogShowing)return;
-  if("lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
+  if(splashShowing||"lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
   if(isGameScreen()||"setup".equals(screen))return; // never cover a game; shows on Home
   String pending=UpdateChecker.pendingVersion(this);if(pending.isEmpty())return;
   // No snooze: Cancel closes for now, popup returns next open/resume.
