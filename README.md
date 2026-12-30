@@ -18,10 +18,11 @@
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
 - **🏎️ Car Racing:** Realistic গাড়ি/Truck/Motorcycle, Traffic এড়ানো,
   🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই +৫ Points, Overtake-এ +২ Points),
-  ⛽ Fuel System (v5.8): Full Tank-এ ৫০ সেকেন্ড, বাম পাশে Horn-এর
-  সমান উচ্চতায় উপর-নিচ Vertical Fuel Bar (সবুজ→হলুদ→লাল, ২৫%-এ
+  ⛽ Fuel System (v5.8): Full Tank-এ ৫০ সেকেন্ড, বাম পাশের মাঝখানে
+  (Camera/Restart বোতামের নিচে) উপর-নিচ Vertical Fuel Bar
+  (সবুজ→হলুদ→লাল, ২৫%-এ
   Warning), প্রতি ২০–২৫ সেকেন্ডে রাস্তায় লাল Fuel Bottle/Can
-  (উপরে ছোট করে পরের Bottle-এর দূরত্ব মিটারে) তুললে ৬০% Fuel,
+  (উপরে ছোট করে পরের Bottle-এর দূরত্ব মিটারে) তুললে ৬০% Fuel ও গাড়িতে Fuel ভরার আসল শব্দ,
   Fuel শেষ হলে Game Over (Life-এ অর্ধেক Tank নিয়ে আবার চলবে),
   Easy/Normal/Hard/Extreme⭐ Mode,
   Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)।

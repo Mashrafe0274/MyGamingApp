@@ -539,6 +539,7 @@ public class MainActivity extends Activity{
   switch(event){
    case "win":case "puzzleWin":case "tttWin":file="win.wav";break;
    case "coin":file="coin.wav";break;
+   case "fuelFill":file="fuel_fill.wav";break;
    case "crash":case "bomb":file="crash.wav";break;
    case "overtake":file="overtake.wav";break;
    case "engineRev":file="engine_rev.wav";break;
@@ -587,6 +588,11 @@ public class MainActivity extends Activity{
   if(event.equals("snakeHiss")&&nowMs-lastSnakeHissSoundMs<2500)return false;
   if((event.equals("frogCroak")||event.equals("mouseSqueak")
    ||event.equals("insectChirp"))&&nowMs-lastPreySoundMs<2500)return false;
+  if(event.equals("fuelFill")){
+   // Real bundled fuel-pouring sound in EVERY sound style (like the
+   // animal calls); synth glug below only if the WAV is not loaded yet.
+   premiumSoundId("fuel_fill.wav");
+   if(playBundledSound(event))return true;}
   if(isSnakeAmbientSound(event)){
    // Real bundled animal sound in EVERY sound style. If SoundPool is
    // still loading, report failure so the scheduler retries shortly
@@ -644,6 +650,7 @@ public class MainActivity extends Activity{
    case "horn":durMs=900;break;
    case "steer":durMs=260;break;
    case "coin":durMs=340;break;
+   case "fuelFill":durMs=1100;break;
    case "crash":case "bomb":durMs=620;break;
    case "eat":durMs=240;break;
    case "turn":durMs=110;break;
@@ -728,6 +735,17 @@ public class MainActivity extends Activity{
       +Math.sin(2*Math.PI*2093*pitch*t)*0.30*e1
       +(t>0.07?Math.sin(2*Math.PI*2349*pitch*(t-0.07))*0.42*e2
        +Math.sin(2*Math.PI*3136*pitch*(t-0.07))*0.24*e2:0);break;}
+    case "fuelFill":{ // synth fallback: liquid stream + rising bubbles
+     lp+=0.20*(white-lp);lp2+=0.04*(lp-lp2);
+     double pulse=0.62+0.38*Math.pow(Math.sin(2*Math.PI*(7.5*t-1.2*t*t)),3);
+     double env=Math.min(1,t/0.07)*Math.min(1,Math.max(0,(1.0-t)/0.18));
+     double bf=(340+520*u+180*Math.sin(2*Math.PI*6*t))*pitch;
+     phase+=2*Math.PI*bf/rate;
+     phase2+=2*Math.PI*(135-45*u)/rate;
+     v=((lp-lp2)*1.5*pulse+Math.sin(phase)*0.20
+       +Math.sin(phase2)*0.30*Math.pow(Math.max(0,Math.sin(2*Math.PI*7*t)),3))*env
+       +(t>1.0?Math.sin(2*Math.PI*420*(t-1.0))*0.4*Math.exp(-(t-1.0)*55):0);
+     break;}
     case "crash":case "bomb":{ // impact noise + deep thud
      lp+=0.10*(white-lp);
      v=lp*1.9*Math.exp(-t*7)+Math.sin(2*Math.PI*54*t)*0.85*Math.exp(-t*6)
@@ -2589,8 +2607,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n❤️ Life: ↩️ বোতামে শেষ Move Undo করে ওইখান থেকে আবার খেলা যাবে। Normal/Free-তে প্রতি Level/Run-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n❤️ Life: the ↩️ button undoes your last move so you continue from there. Normal/Free gets 1 Life per level/run; Premium/Gold Life is unlimited.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলে বা ⛽ Fuel শেষ হলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon; Truck-এর উপরে ছোট লাল Arrow ওঠানামা করে Truck-টাকে দেখাবে), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা আপনার সামনে ধীরে চলতে চলতে পেছনের দরজা খুলবে, চোখের সামনে ৫০০ Coin-এর ব্যাগটা রাস্তায় পড়বে, তারপর Truck-টা জোরে টান দিয়ে পালিয়ে যাবে — পুরো দৃশ্যটাই দেখতে পাবেন, ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⛽ Fuel: Full Tank-এ ঠিক ৫০ সেকেন্ড গাড়ি চলবে। বাম পাশে Arrow বোতামের একটু উপরে উপর-নিচ (Vertical) Fuel Bar থাকবে — Full থাকলে সবুজ, কমতে কমতে হলুদ, শেষের দিকে লাল হয়ে জ্বলবে-নিভবে; Fuel ২৫%-এ নামলেই Warning শব্দ ও লেখা আসবে। প্রতি ২০–২৫ সেকেন্ড পরপর রাস্তায় লাল Fuel Bottle/Can থাকবে — উপরে ছোট করে দেখা যাবে পরের Bottle কত মিটার সামনে আছে; Bottle তুললেই ৬০% Fuel ভরে যাবে। Fuel একদম শেষ হলে Game Over — তখন Life ব্যবহার করলে অর্ধেক Fuel নিয়ে একই Race আবার চলবে।\n\n⭐ দূরত্বে Score বাড়বে, 🪙 Coin নিলে +৫ আর গাড়ি Overtake করলে +২ Score। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।\n\n❤️ Life: Crash বা Fuel শেষ হলে ওইখান থেকেই একই Score, Coin ও দূরত্ব নিয়ে Race আবার চলবে। Normal/Free-তে প্রতি Race-এ ১টি Life, Premium/Gold-এ Unlimited Life।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car or running out of ⛽ fuel ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap and a small red arrow bouncing above the truck); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — slows ahead of you, opens its rear door, and you watch the 500-coin bag fall onto the road before the truck pulls away fast; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⛽ Fuel: a full tank drives for exactly 50 seconds. A vertical fuel bar on the left, a little above the arrow buttons, drains top-to-bottom — green when full, then yellow, then flashing red near empty; at 25% a warning sound and message appear. A red fuel bottle/can waits on the road every 20-25 seconds — the top of the screen shows small how many metres ahead the next bottle is; collecting it refills 60% fuel. An empty tank is game over — use a Life to continue the same race with half a tank.\n\n⭐ Distance raises your score; each 🪙 coin is +5 and each overtake is +2. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.\n\n❤️ Life: after a crash or running out of fuel, the same race continues from there with your score, coins and distance. Normal/Free gets 1 Life per race; Premium/Gold Life is unlimited.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলে বা ⛽ Fuel শেষ হলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon; Truck-এর উপরে ছোট লাল Arrow ওঠানামা করে Truck-টাকে দেখাবে), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা আপনার সামনে ধীরে চলতে চলতে পেছনের দরজা খুলবে, চোখের সামনে ৫০০ Coin-এর ব্যাগটা রাস্তায় পড়বে, তারপর Truck-টা জোরে টান দিয়ে পালিয়ে যাবে — পুরো দৃশ্যটাই দেখতে পাবেন, ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⛽ Fuel: Full Tank-এ ঠিক ৫০ সেকেন্ড গাড়ি চলবে। বাম পাশের মাঝখানে (Camera ও Restart বোতামের নিচে) উপর-নিচ (Vertical) Fuel Bar থাকবে, Bottle তুললেই গাড়িতে Fuel ভরার আসল শব্দ শোনা যাবে — Full থাকলে সবুজ, কমতে কমতে হলুদ, শেষের দিকে লাল হয়ে জ্বলবে-নিভবে; Fuel ২৫%-এ নামলেই Warning শব্দ ও লেখা আসবে। প্রতি ২০–২৫ সেকেন্ড পরপর রাস্তায় লাল Fuel Bottle/Can থাকবে — উপরে ছোট করে দেখা যাবে পরের Bottle কত মিটার সামনে আছে; Bottle তুললেই ৬০% Fuel ভরে যাবে। Fuel একদম শেষ হলে Game Over — তখন Life ব্যবহার করলে অর্ধেক Fuel নিয়ে একই Race আবার চলবে।\n\n⭐ দূরত্বে Score বাড়বে, 🪙 Coin নিলে +৫ আর গাড়ি Overtake করলে +২ Score। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।\n\n❤️ Life: Crash বা Fuel শেষ হলে ওইখান থেকেই একই Score, Coin ও দূরত্ব নিয়ে Race আবার চলবে। Normal/Free-তে প্রতি Race-এ ১টি Life, Premium/Gold-এ Unlimited Life।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car or running out of ⛽ fuel ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap and a small red arrow bouncing above the truck); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — slows ahead of you, opens its rear door, and you watch the 500-coin bag fall onto the road before the truck pulls away fast; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⛽ Fuel: a full tank drives for exactly 50 seconds. A vertical fuel bar mid-left (below the camera and restart buttons) drains top-to-bottom, and collecting a bottle plays a realistic fuel-pouring sound — green when full, then yellow, then flashing red near empty; at 25% a warning sound and message appear. A red fuel bottle/can waits on the road every 20-25 seconds — the top of the screen shows small how many metres ahead the next bottle is; collecting it refills 60% fuel. An empty tank is game over — use a Life to continue the same race with half a tank.\n\n⭐ Distance raises your score; each 🪙 coin is +5 and each overtake is +2. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.\n\n❤️ Life: after a crash or running out of fuel, the same race continues from there with your score, coins and distance. Normal/Free gets 1 Life per race; Premium/Gold Life is unlimited.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n❤️ Life: হার/ড্র হলে শেষ চাল ফিরিয়ে ওই Round-ই আবার খেলা যাবে। Normal/Free-তে প্রতি Round-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n❤️ Life: after a loss or draw, take back the last moves and keep playing the same round. Normal/Free gets 1 Life per round; Premium/Gold Life is unlimited.\n\n")+hintFree;}
@@ -6018,15 +6036,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    barX+barW*Math.max(0.04f,Math.min(1f,rSpeedFrac)),ny+dp(19),dp(5),dp(5),p);
   p.setShader(null);p.setTextAlign(Paint.Align.CENTER);
   // ---- vertical FUEL bar, left hand side ----
-  // Raised a bit (v6.0): centre 197dp from the bottom, so the
-  // panel's bottom edge sits 112dp up — a clear 32dp gap above
-  // the ◀ ▶ arrow buttons (72dp tall + 8dp margin = top at 80dp;
-  // before, the panel bottom touched them exactly). The bar runs
-  // top-to-bottom inside its panel: full = green at the top,
-  // draining down through yellow to flashing red near empty.
+  // v6.1 (user screenshot): panel centre at the marked spot,
+  // ~55.3% of the board height, middle-left where the restart
+  // button used to be (restart moved up under the camera icon).
+  // Clamped so it never overlaps the camera/restart stack above
+  // (bottom of restart + 8dp) nor the ◀ ▶ arrows below (their
+  // top is 80dp from the bottom; keep a 12dp gap) on short boards.
+  // The bar runs top-to-bottom: full = green at the top, draining
+  // down through yellow to flashing red near empty.
   {
    float fpw=dp(54),fph=dp(170);
-   float fpx=dp(8),fpy=H-dp(197)-fph/2;
+   float fpx=dp(8);
+   float fpy=Math.max(dp(302),Math.min(H*0.553f-fph/2,H-dp(92)-fph));
    boolean low=rFuel<=FUEL_LOW;
    boolean flash=low&&animOn()&&((rElapsedMs/320)%2==0);
    hudPanelPath(cv,p,fpx,fpy,fpw,fph,dp(14));
@@ -6071,6 +6092,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // Preload racing sounds on entry so no asset load happens mid-run.
   try{premiumSoundId("engine_loop.wav");premiumSoundId("engine_rev.wav");premiumSoundId("coin.wav");
    premiumSoundId("overtake.wav");premiumSoundId("horn.wav");
+   premiumSoundId("fuel_fill.wav");
    premiumSoundId("crash.wav");}catch(Throwable ignored){}
   rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
   if(rMode==3&&!hasTier(Gold.TIER_RACING_EXTREME))rMode=1;
@@ -6535,11 +6557,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   FrameLayout.LayoutParams plp=(FrameLayout.LayoutParams)pause.getLayoutParams();
   plp.width=dp(56);plp.height=dp(56);plp.setMargins(0,dp(8),dp(8),0);
   pause.setLayoutParams(plp);compactBtn(pause,56,22);
-  // camera view + restart round buttons, left middle (visualization)
+  // camera + restart buttons, left column: restart directly
+  // below the camera icon, aligned (v6.1 user screenshot); the
+  // fuel bar now sits at restart's old middle-left spot. Tops are
+  // set from the measured board height in the layout listener
+  // below so the stack always ends just above the fuel panel.
   Button cam=btn("🎥",false);
   FrameLayout.LayoutParams clp=new FrameLayout.LayoutParams(dp(50),dp(50),
-   Gravity.START|Gravity.CENTER_VERTICAL);
-  clp.setMargins(dp(10),0,0,dp(120));cam.setLayoutParams(clp);
+   Gravity.START|Gravity.TOP);
+  clp.setMargins(dp(10),dp(204),0,0);cam.setLayoutParams(clp);
   compactBtn(cam,50,20);cam.setElevation(dp(22));
   cam.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   cam.setContentDescription(t("Camera View বদলান","Change camera view"));
@@ -6548,14 +6574,27 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   boardWrap.addView(cam);
   Button rst=btn("↻",false);
   FrameLayout.LayoutParams rlp=new FrameLayout.LayoutParams(dp(50),dp(50),
-   Gravity.START|Gravity.CENTER_VERTICAL);
-  rlp.setMargins(dp(10),dp(0),0,0);rst.setLayoutParams(rlp);
+   Gravity.START|Gravity.TOP);
+  rlp.setMargins(dp(10),dp(264),0,0);rst.setLayoutParams(rlp);
   compactBtn(rst,50,22);rst.setElevation(dp(22));
   rst.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   rst.setContentDescription(t("Restart — আবার শুরু","Restart"));
   rst.setOnClickListener(v->{collectPartialPoints();
    feedbackEvent("engineRev",true);startRacing();});
   boardWrap.addView(rst);
+  // Place the camera/restart stack from the real board height:
+  // fuel panel centre = 55.3% H (top = centre-85dp); restart sits
+  // 10dp above that, camera 10dp above restart. On short boards
+  // the stack is clamped below the minimap (bottom 176dp + 8dp)
+  // and the fuel panel clamps below it in drawRacingHud.
+  boardWrap.addOnLayoutChangeListener((v,left,top,right,bottom,
+   oLeft,oTop,oRight,oBottom)->{
+   int h=bottom-top;if(h<=0||h==oBottom-oTop)return;
+   int camTop=Math.max(dp(184),(int)(h*0.553f)-dp(205));
+   FrameLayout.LayoutParams c2=(FrameLayout.LayoutParams)cam.getLayoutParams();
+   FrameLayout.LayoutParams r2=(FrameLayout.LayoutParams)rst.getLayoutParams();
+   if(c2.topMargin!=camTop){c2.topMargin=camTop;cam.setLayoutParams(c2);}
+   if(r2.topMargin!=camTop+dp(60)){r2.topMargin=camTop+dp(60);rst.setLayoutParams(r2);}});
   // ---- bottom controls overlay ----
   LinearLayout controls=row();
   controls.setGravity(Gravity.BOTTOM);
@@ -7192,7 +7231,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        float before=rFuel;
        rFuel=Math.min(FUEL_MAX,rFuel+FUEL_CAN_REFILL);
        if(rFuel>FUEL_LOW)rFuelWarned=false;
-       feedbackEvent("lifeline",true);
+       feedbackEvent("fuelFill",true);
        toast(t("⛽ Fuel ভরেছে! এখন ","⛽ Fuel refilled! Now ")
         +num(Math.round(rFuel))+"%");
        if(animOn())racingFx.add(new Fx(car.x,playerY-0.08f,
