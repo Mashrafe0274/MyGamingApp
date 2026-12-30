@@ -207,12 +207,36 @@ public class UpdateChecker {
             if(ver.isEmpty()) return false;
             String apkUrl="https://github.com/"+OWNER+"/"+REPO
                 +"/releases/download/"+Uri.encode(tag)+"/"+ASSET;
-            // changelog body is not on the redirect path; popup falls
-            // back to its generic line, download still verifies
-            // package + version + signature before installing.
-            finishWithVersion(app,manual,cb,bn,ver,"",apkUrl,"",0);
+            // Rate-limit fallback must still show WHAT changed:
+            // the release page HTML carries the encoded MSC1 block.
+            finishWithVersion(app,manual,cb,bn,ver,
+                fetchChangelogBody(tag),apkUrl,"",0);
             return true;
         }catch(Exception e){ return false; }
+    }
+    /** Best-effort MSC1 body from the public release page (no API
+     *  quota). Returns "" if unavailable; popup then uses its
+     *  generic line and download verification is unchanged. */
+    private static String fetchChangelogBody(String tag){
+        try{
+            HttpURLConnection con=(HttpURLConnection)new URL(
+                "https://github.com/"+OWNER+"/"+REPO
+                +"/releases/tag/"+Uri.encode(tag)).openConnection();
+            con.setConnectTimeout(10000); con.setReadTimeout(12000);
+            con.setRequestProperty("User-Agent","MyGamingApp");
+            if(con.getResponseCode()<200||con.getResponseCode()>=300)
+                return "";
+            StringBuilder sb=new StringBuilder();
+            try(BufferedReader br=new BufferedReader(new InputStreamReader(
+                    con.getInputStream(),StandardCharsets.UTF_8))){
+                char[] buf=new char[8192]; int n;
+                while((n=br.read(buf))!=-1){ sb.append(buf,0,n);
+                    if(sb.length()>2000000) break; }
+            }
+            Matcher m=Pattern.compile("MSC1:[A-Za-z0-9+/=_\\-\\s]+?-->")
+                .matcher(sb.toString());
+            return m.find()?m.group(0):"";
+        }catch(Exception e){ return ""; }
     }
     private static void finishWithVersion(Context app,boolean manual,
             Callback cb,boolean bn,String ver,String body,String apkUrl,
@@ -320,7 +344,10 @@ public class UpdateChecker {
                     throw new Exception(http==404
                         ?(bn?"Update ফাইলটি GitHub-এ পাওয়া যায়নি (404)।":"Update file not found on GitHub (404).")
                         :(bn?"Download ব্যর্থ (HTTP ":"Download failed (HTTP ")+http+")");
-                long total=con.getContentLengthLong(),done=0;
+                long total=con.getContentLengthLong();
+                if(total<=0) total=Prefs.sp(app).getLong("pending_size",0);
+                long done=0;
+                if(cb!=null) cb.onProgress(0);
                 try(InputStream in=con.getInputStream();
                     FileOutputStream fos=new FileOutputStream(out)){
                     byte[] buf=new byte[16384]; int n,lastPct=-1;

@@ -392,17 +392,20 @@ public class MainActivity extends Activity{
  void pauseGamesForDialog(){
   if("quiz".equals(screen)&&!qAnswered&&!qPaused&&qIdx<qRound.size()){qPaused=true;dialogPausedQuiz=true;qPauseLeftMs=Math.max(0,qDeadlineMs-System.currentTimeMillis());handler.removeCallbacks(quizTick);}
   if(sRunning&&!sPaused&&!sOver){sPaused=true;dialogPausedSnake=true;handler.removeCallbacks(snakeTick);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();}
-  if(fRunning&&!fPaused&&!fOver){fPaused=true;dialogPausedFruit=true;handler.removeCallbacks(fruitTick);if(fruitPauseBtn!=null)fruitPauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));if(fruitBoard!=null)fruitBoard.invalidate();}
-  if("puzzle".equals(screen)&&!pWon&&!pPaused&&!pAwaitStart){pPaused=true;dialogPausedPuzzle=true;handler.removeCallbacks(puzzleTick);if(puzzlePauseBtn!=null)puzzlePauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));renderPuzzle();}
+  if(fRunning&&!fPaused&&!fOver){fPaused=true;dialogPausedFruit=true;handler.removeCallbacks(fruitTick);refreshFruitToggle();if(fruitBoard!=null)fruitBoard.invalidate();}
+  if("puzzle".equals(screen)&&!pWon&&!pPaused&&!pAwaitStart){pPaused=true;dialogPausedPuzzle=true;handler.removeCallbacks(puzzleTick);refreshPuzzleToggle();renderPuzzle();}
   pauseBackgroundSong();}
  void resumeGamesAfterDialog(){
   if(dialogPausedQuiz){dialogPausedQuiz=false;if("quiz".equals(screen)&&unlocked){qPaused=false;qDeadlineMs=System.currentTimeMillis()+qPauseLeftMs;handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);}}
   if(dialogPausedSnake){dialogPausedSnake=false;if("snake".equals(screen)&&unlocked&&sRunning&&!sOver){sPaused=false;refreshSnakeToggle();handler.removeCallbacks(snakeTick);handler.post(snakeTick);if(snakeBoard!=null)snakeBoard.invalidate();}}
-  if(dialogPausedFruit){dialogPausedFruit=false;if("fruit".equals(screen)&&unlocked&&fRunning&&!fOver){fPaused=false;if(fruitPauseBtn!=null)fruitPauseBtn.setText(t("⏸ থামান","⏸ Pause"));handler.removeCallbacks(fruitTick);handler.postDelayed(fruitTick,50);if(fruitBoard!=null)fruitBoard.invalidate();}}
-  if(dialogPausedPuzzle){dialogPausedPuzzle=false;if("puzzle".equals(screen)&&unlocked&&!pWon){pPaused=false;if(puzzlePauseBtn!=null)puzzlePauseBtn.setText(t("⏸ Pause","⏸ Pause"));renderPuzzle();handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}}
+  if(dialogPausedFruit){dialogPausedFruit=false;if("fruit".equals(screen)&&unlocked&&fRunning&&!fOver){fPaused=false;refreshFruitToggle();handler.removeCallbacks(fruitTick);handler.postDelayed(fruitTick,50);if(fruitBoard!=null)fruitBoard.invalidate();}}
+  if(dialogPausedPuzzle){dialogPausedPuzzle=false;if("puzzle".equals(screen)&&unlocked&&!pWon){pPaused=false;pAwaitStart=false;refreshPuzzleToggle();renderPuzzle();handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}}
   if(unlocked&&isGameScreen()&&activeDialogs.isEmpty())startBackgroundSong();}
  void registerDialog(Dialog d){activeDialogs.add(d);dialogShowing=true;pauseGamesForDialog();
-  d.setOnDismissListener(dlg->{activeDialogs.remove(d);dialogShowing=!activeDialogs.isEmpty();resumeGamesAfterDialog();});}
+  d.setOnDismissListener(dlg->{activeDialogs.remove(d);dialogShowing=!activeDialogs.isEmpty();resumeGamesAfterDialog();
+   // An update found while another popup was up must still appear
+   // right after it closes (updatePopupShown stops self-retrigger).
+   handler.postDelayed(()->maybeUpdatePopup(),350);});}
  void dismissAllDialogs(){for(Dialog d:new ArrayList<>(activeDialogs)){try{d.dismiss();}catch(Exception ignored){}}activeDialogs.clear();dialogShowing=false;
   dialogPausedQuiz=dialogPausedSnake=dialogPausedFruit=dialogPausedPuzzle=false;}
 
@@ -512,22 +515,113 @@ public class MainActivity extends Activity{
  // Top-right: one ⚙️ Options button; tapping it pauses the game and opens
  // a professional panel (Mode, Restart below it, Hint, Sound, How to play).
  // No rows of buttons shrinking the board. Resume/close returns to game.
- Button bigStartBtn;
+ Button bigStartBtn;TextView bigStatusTv;LinearLayout bigStartBox;
+ /** Status line shown directly ABOVE the centre Start/Continue button
+     (user rule): whose turn it is (Tic Tac Toe: Computer-এর চাল /
+     আপনার চাল with X/O), or the paused/ready state with score/level
+     in the other games. Language-aware, solid high-contrast pill in
+     every mode, never overlapping the HUD or Hint button. */
+ String tttTurnStatusText(){
+  if(tttOver){
+   String result=tttWinner==0?t("🤝 ড্র!","🤝 Draw!")
+    :tttMode==1?((tttWinner==1?tttXSide:3-tttXSide)==1
+      ?t("খেলোয়াড় ১ জিতেছে 🎉","Player 1 wins 🎉")
+      :t("খেলোয়াড় ২ জিতেছে 🎉","Player 2 wins 🎉"))
+     +(tttWinner==1?" (X)":" (O)")
+    :tttWinner==tttHuman?t("🎉 আপনি জিতেছেন!","🎉 You win!")
+     :t("🤖 Computer জিতেছে","🤖 Computer wins");
+   String next;
+   if(tttFirst==2)next=t("পরের Round-এ 🎲 Random প্রথম চাল","Next round: 🎲 random first move");
+   else{int starter=tttFirst==0?1:tttFirst==1?2:((tttRound+1)%2==1?2:1);
+    next=tttMode==1?(starter==1
+      ?t("পরের Round-এ খেলোয়াড় ১ প্রথম চাল (X)","Next round: Player 1 first (X)")
+      :t("পরের Round-এ খেলোয়াড় ২ প্রথম চাল (X)","Next round: Player 2 first (X)"))
+     :starter==1?t("পরের Round-এ আপনার প্রথম চাল (X)","Next round: you move first (X)")
+      :t("পরের Round-এ Computer-এর প্রথম চাল (X)","Next round: Computer moves first (X)");}
+   return result+"\n"+next;}
+  if(tttMoves()==0){
+   return tttMode==1?(tttXSide==1
+     ?t("খেলোয়াড় ১ প্রথম চাল দেবে (X)","Player 1 moves first (X)")
+     :t("খেলোয়াড় ২ প্রথম চাল দেবে (X)","Player 2 moves first (X)"))
+    :tttXSide==1?t("আপনার প্রথম চাল (X)","Your first move (X)")
+     :t("Computer-এর প্রথম চাল (X)","Computer's first move (X)");}
+  if(tttMode==1){int side=tttTurn==1?tttXSide:3-tttXSide;
+   return (side==1?t("খেলোয়াড় ১-এর চাল","Player 1's turn")
+     :t("খেলোয়াড় ২-এর চাল","Player 2's turn"))
+    +(tttTurn==1?" (X)":" (O)");}
+  return tttTurn==tttHuman
+   ?t("আপনার চাল (","Your turn (")+(tttHuman==1?"X":"O")+")"
+   :t("Computer-এর চাল (","Computer's turn (")+(tttHuman==1?"O":"X")+")";}
+ String bigStartStatusText(){
+  switch(screen){
+   case "snake":
+    if(sOver)return t("🏁 খেলা শেষ • স্কোর: ","🏁 Game over • Score: ")+num(sScore)
+     +" • "+t("সেরা: ","Best: ")+num(Math.max(sScore,sp().getInt("best_snake",0)));
+    if(sRunning&&sPaused)return t("⏸ থামানো আছে • স্কোর: ","⏸ Paused • Score: ")+num(sScore)
+     +" • "+t("লম্বা: ","Length: ")+num(snake.size());
+    return t("🐍 প্রস্তুত? সাপকে খাবারের দিকে নিন","🐍 Ready? Steer the snake to the food");
+   case "puzzle":{
+    String time=num(pSecs/60)+":"+String.format(Locale.US,"%02d",pSecs%60);
+    if(pWon)return t("🎉 Level ","🎉 Level ")+num(pLevel)+t(" শেষ! • Move: "," complete! • Moves: ")
+     +num(pMoves)+" • "+t("সময়: ","Time: ")+time;
+    if(pMoves>0)return t("⏸ থামানো আছে • Level ","⏸ Paused • Level ")+num(pLevel)
+     +" • Move: "+num(pMoves)+" • "+t("সময়: ","Time: ")+time;
+    return t("🧩 Level ","🧩 Level ")+num(pLevel)+" • "+num(pSize)+"×"+num(pSize)
+     +t(" — সংখ্যাগুলো সাজান"," — arrange the numbers");}
+   case "tictactoe":return tttTurnStatusText();
+   case "fruit":
+    if(fOver)return t("🏁 খেলা শেষ • স্কোর: ","🏁 Game over • Score: ")+num(fScore)
+     +" • "+t("সেরা: ","Best: ")+num(Math.max(fScore,sp().getInt("best_fruit",0)));
+    if(fRunning&&fPaused)return t("⏸ থামানো আছে • স্কোর: ","⏸ Paused • Score: ")+num(fScore)
+     +" • "+t("বাকি: ","Left: ")+num(Math.max(0,(fTimeMs+999)/1000))+t(" সেকেন্ড"," sec")
+     +" • ❤️ "+num(Math.max(0,fLives));
+    return t("🍎 প্রস্তুত? ফল ধরুন, বোমা এড়ান","🍎 Ready? Catch fruit, dodge bombs");
+   default:return "";}}
  FrameLayout wrapBigStart(View board,String label,Runnable act){
   FrameLayout f=new FrameLayout(this);
   board.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
   f.addView(board);
+  bigStartBox=col();bigStartBox.setGravity(Gravity.CENTER_HORIZONTAL);
+  bigStatusTv=tv(bigStartStatusText(),16,hudText(),true);
+  bigStatusTv.setGravity(Gravity.CENTER);bigStatusTv.setSingleLine(false);
+  bigStatusTv.setPadding(dp(16),dp(9),dp(16),dp(9));
+  bigStatusTv.setBackground(hudDrawable(18));bigStatusTv.setElevation(dp(15));
+  LinearLayout.LayoutParams sp2=new LinearLayout.LayoutParams(-1,-2);
+  sp2.setMargins(0,0,0,dp(10));bigStatusTv.setLayoutParams(sp2);
+  bigStartBox.addView(bigStatusTv);
   bigStartBtn=btn(label,true);
-  FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(248),dp(64),Gravity.CENTER);
+  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(248),dp(64));
+  bp.gravity=Gravity.CENTER_HORIZONTAL;
   bigStartBtn.setLayoutParams(bp);compactBtn(bigStartBtn,64,19);
   bigStartBtn.setElevation(dp(16));
   bigStartBtn.setContentDescription(label);
   bigStartBtn.setOnClickListener(v->act.run());
-  f.addView(bigStartBtn);return f;}
+  bigStartBox.addView(bigStartBtn);
+  FrameLayout.LayoutParams boxLp=new FrameLayout.LayoutParams(dp(304),-2,Gravity.CENTER);
+  bigStartBox.setLayoutParams(boxLp);
+  f.addView(bigStartBox);return f;}
  void setBigStart(String label,boolean visible){
   if(bigStartBtn==null)return;bigStartBtn.setText(label);
-  bigStartBtn.setContentDescription(label);
-  bigStartBtn.setVisibility(visible?View.VISIBLE:View.GONE);}
+  String status=bigStartStatusText();
+  if(bigStatusTv!=null){bigStatusTv.setText(status);
+   bigStatusTv.setVisibility(visible&&!status.isEmpty()?View.VISIBLE:View.GONE);}
+  bigStartBtn.setContentDescription(status.isEmpty()?label:status+". "+label);
+  bigStartBtn.setVisibility(visible?View.VISIBLE:View.GONE);
+  if(bigStartBox!=null)bigStartBox.setVisibility(visible?View.VISIBLE:View.GONE);}
+ void refreshFruitToggle(){
+  setBigStart(fOver?t("↻ আবার খেলুন","↻ Play Again")
+   :fPaused?t("▶ চালিয়ে যান","▶ Resume"):t("▶ গেম শুরু করুন","▶ Start Game"),
+   !fRunning||fPaused||fOver);}
+ void refreshPuzzleToggle(){
+  setBigStart(pWon?t("▶ Next Level","▶ Next Level")
+   :(pPaused||pAwaitStart)&&pMoves>0?t("▶ চালিয়ে যান","▶ Resume")
+    :t("▶ গেম শুরু করুন","▶ Start Game"),
+   pAwaitStart||pPaused||pWon);}
+ void refreshTttToggle(){
+  setBigStart(tttOver?t("▶ পরের Round","▶ Next Round")
+   :tttAwaitStart&&tttMoves()>0?t("▶ চালিয়ে যান","▶ Resume")
+    :t("▶ গেম শুরু করুন","▶ Start Game"),
+   tttAwaitStart||tttOver);}
  /** Separate Hint button directly below the top-right Options button:
      compact overlay at the board's top-right corner (board stays
      maximum, no HUD overlap). Tap = visual clue in the board at once,
@@ -681,7 +775,7 @@ public class MainActivity extends Activity{
    {"▶️",t("Continue Game / New Game","Continue Game / New Game"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Continue Game / New Game","Continue Game / New Game"),
-    t("মাঝপথে গেম ছেড়ে গেলে আবার ঢুকলেই Continue Game / New Game বাছাই আসবে — আগের জায়গা থেকেই খেলা চালিয়ে যাওয়া যাবে, Puzzle-এ Level-সহ","Leave a game midway and re-enter to choose Continue Game or New Game — resume exactly where you left off, Puzzle level included")},
+    t("মাঝপথে গেম ছেড়ে গেলে আবার ঢুকলেই Continue Game / New Game বাছাই আসবে — আগের জায়গা থেকেই খেলা চালিয়ে যাওয়া যাবে, Puzzle-এ Level-সহ। চালিয়ে যান button-এর উপরে লেখা থাকবে কার চাল (Tic Tac Toe-তে Computer/আপনি) বা থামানো অবস্থার Score/Level","Leave a game midway and re-enter to choose Continue Game or New Game — resume exactly where you left off, Puzzle level included. Above the Resume button a status line shows whose turn it is (Computer/You in Tic Tac Toe) or the paused score/level")},
    {"✨",t("Premium Graphics ও Animation","Premium graphics & animation"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Premium Graphics ও Animation","Premium graphics & animation"),
@@ -984,7 +1078,7 @@ public class MainActivity extends Activity{
     sSpeed=Math.max(0,Math.min(3,b.getInt("snake_speed",1)));sOver=b.getBoolean("snake_over",false);
     sRecorded=b.getBoolean("snake_recorded",false);sPaused=true;sRunning=false;
     showSnakeKeep(false);sPaused=b.getBoolean("snake_running",false)&&!sOver;
-    if(sPaused){sRunning=true;if(snakePauseBtn!=null)snakePauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));
+    if(sPaused){sRunning=true;refreshSnakeToggle();
      if(snakeBoard!=null)snakeBoard.invalidate();}
     return true;}
    if("puzzle".equals(scr)){pSize=b.getInt("puzzle_size",3);
@@ -1000,7 +1094,7 @@ public class MainActivity extends Activity{
     tttRound=Math.max(1,b.getInt("ttt_round",1));tttXSide=b.getInt("ttt_xside",tttHuman);
     tttOver=b.getBoolean("ttt_over",false);tttRecorded=tttOver;tttWinner=0;tttWinLine=-1;
     tttBusy=false;tttMoveGen++;
-    tttAwaitStart=b.getBoolean("ttt_await",tttMoves()==0)&&!tttOver;
+    tttAwaitStart=(b.getBoolean("ttt_await",false)||tttMoves()>0)&&!tttOver;
     showTicTacToeKeep();return true;}
    if("fruit".equals(scr)){fSpeedLevel=Math.max(0,Math.min(2,b.getInt("fruit_speed",0)));
     fScore=b.getInt("fruit_score",0);fLives=b.getInt("fruit_lives",3);fCombo=b.getInt("fruit_combo",0);
@@ -1014,6 +1108,7 @@ public class MainActivity extends Activity{
       Integer.parseInt(f[3]),Integer.parseInt(f[4]));it.y=Float.parseFloat(f[1]);fruitItems.add(it);}
     fRunning=b.getBoolean("fruit_running",false)&&!fOver;fPaused=fRunning;
     showFruit();fRunning=b.getBoolean("fruit_running",false)&&!fOver;fPaused=fRunning;
+    refreshFruitToggle();
     if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
     if(fruitBoard!=null)fruitBoard.invalidate();return true;}
   }catch(Exception ignored){return false;}
@@ -1026,13 +1121,14 @@ public class MainActivity extends Activity{
   sp().edit().putBoolean("notif_perm_asked",true).apply();
   requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},201);}
  protected void onPause(){super.onPause();activityResumed=false;
+  updatePopupShown=false;handler.removeCallbacks(updateTick);
   if(hasLock())getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   if(externalLaunch&&externalLaunchAt==0)externalLaunchAt=System.currentTimeMillis();
   if(!externalLaunch)sp().edit().putLong("last_active",System.currentTimeMillis()).apply();
   if("quiz".equals(screen)&&!qAnswered&&!qPaused&&qIdx<qRound.size()){qPaused=true;bgPausedQuiz=true;qPauseLeftMs=Math.max(0,qDeadlineMs-System.currentTimeMillis());}
   saveScrollPosition();saveCurrentGame();
   if(sRunning&&!sOver){sPaused=true;handler.removeCallbacks(snakeTick);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();}
-  if(fRunning&&!fOver){fPaused=true;if(fruitPauseBtn!=null)fruitPauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));if(fruitBoard!=null)fruitBoard.invalidate();}
+  if(fRunning&&!fOver){fPaused=true;refreshFruitToggle();if(fruitBoard!=null)fruitBoard.invalidate();}
   handler.removeCallbacks(quizTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(fruitTick);
   handler.removeCallbacks(quizBankTick);
   pauseBackgroundSong();stopGameSounds();}
@@ -1057,10 +1153,16 @@ public class MainActivity extends Activity{
   if(unlocked)startBackgroundSong();
   if("puzzle".equals(screen)&&!pWon&&!pPaused){handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}
   if("fruit".equals(screen)&&fRunning&&!fPaused&&!fOver){handler.removeCallbacks(fruitTick);handler.postDelayed(fruitTick,50);}
+  // Returning to a paused game: Continue button + status line above it.
+  if("fruit".equals(screen))refreshFruitToggle();
+  if("puzzle".equals(screen))refreshPuzzleToggle();
+  if("snake".equals(screen))refreshSnakeToggle();
+  if("tictactoe".equals(screen))refreshTttToggle();
   // If it is the Computer's turn when returning, it moves on its own.
   if("tictactoe".equals(screen)&&!tttAwaitStart&&tttMode==0&&!tttOver&&tttTurn!=tttHuman)
    scheduleComputerMove();
-  maybeUpdatePopup();}
+  maybeUpdatePopup();backgroundUpdateCheck(true);
+  handler.removeCallbacks(updateTick);handler.postDelayed(updateTick,15*60000L);}
  public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);palette();
   if(!unlocked||"lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
   switch(screen){
@@ -1068,7 +1170,7 @@ public class MainActivity extends Activity{
    case "puzzle":showPuzzle();break;
    case "tictactoe":showTicTacToeKeep();break;
    case "fruit":{boolean r=fRunning,p=fPaused;showFruit();fRunning=r;fPaused=p;
-    setBigStart(p?t("▶ চালিয়ে যান","▶ Resume"):t("▶ গেম শুরু করুন","▶ Start Game"),!r||p||fOver);
+    refreshFruitToggle();
     if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
     if(fruitBoard!=null)fruitBoard.invalidate();
     handler.removeCallbacks(fruitTick);if(r&&!p&&!fOver)handler.postDelayed(fruitTick,50);break;}
@@ -1205,8 +1307,7 @@ public class MainActivity extends Activity{
     sDir=Integer.parseInt(f[2]);sNextDir=Integer.parseInt(f[3]);
     sScore=Integer.parseInt(f[4]);sSpeed=Integer.parseInt(f[5]);
     sPartialBase=Integer.parseInt(f[6]);sOver=false;sRecorded=false;
-    showSnakeKeep(false);sPaused=true;sRunning=true;
-    if(snakePauseBtn!=null)snakePauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));
+    showSnakeKeep(false);sPaused=true;sRunning=true;refreshSnakeToggle();
     if(snakeBoard!=null)snakeBoard.invalidate();return;}
    if("puzzle".equals(g)){pSize=Integer.parseInt(f[0]);
     String[] ts=f[1].split(",");pTiles=new int[pSize*pSize];
@@ -1214,7 +1315,7 @@ public class MainActivity extends Activity{
     pMoves=Integer.parseInt(f[2]);pSecs=Integer.parseInt(f[3]);
     pPartialBase=Integer.parseInt(f[4]);pInitialCorrect=Integer.parseInt(f[5]);
     if(f.length>6)pLevel=Math.max(1,Integer.parseInt(f[6]));
-    pWon=false;pStarted=true;pRecorded=false;pPaused=false;
+    pWon=false;pStarted=true;pRecorded=false;pPaused=true;
     showPuzzle();return;}
    if("tictactoe".equals(g)){
     for(int i=0;i<9;i++)ttt[i]=Character.getNumericValue(f[0].charAt(i));
@@ -1222,7 +1323,7 @@ public class MainActivity extends Activity{
     if(f.length>6){tttHuman=Integer.parseInt(f[4]);tttFirst=Integer.parseInt(f[5]);tttRound=Integer.parseInt(f[6]);}
     tttXSide=f.length>7?Integer.parseInt(f[7]):tttHuman;
     tttOver=false;tttRecorded=false;tttWinner=0;tttWinLine=-1;tttHint=-1;
-    tttAwaitStart=false;tttBusy=false;tttMoveGen++;
+    tttAwaitStart=tttMoves()>0;tttBusy=false;tttMoveGen++;
     showTicTacToeKeep();return;}
    fSpeedLevel=Integer.parseInt(f[0]);fScore=Integer.parseInt(f[1]);
    fLives=Integer.parseInt(f[2]);fCombo=Integer.parseInt(f[3]);
@@ -1236,7 +1337,7 @@ public class MainActivity extends Activity{
      it[5],Integer.parseInt(it[3]),Integer.parseInt(it[4]));
     fi.y=Float.parseFloat(it[1]);fruitItems.add(fi);}
    fRunning=true;fPaused=true;showFruit();fRunning=true;fPaused=true;
-   if(fruitPauseBtn!=null)fruitPauseBtn.setText(t("▶ চালিয়ে যান","▶ Resume"));
+   refreshFruitToggle();
    if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
    if(fruitBoard!=null)fruitBoard.invalidate();
   }catch(Exception ex){clearSavedGame(g);openGameFresh(g);}}
@@ -2248,7 +2349,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();}
  String snakeScoreText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(sScore)+"  •  "+t("সেরা: ","Best: ")+num(Math.max(sScore,sp().getInt("best_snake",0)))+"  •  "+t("লম্বা: ","Length: ")+num(snake.size());}
- void gameOverSnake(){clearSavedGame("snake");sOver=true;sRunning=false;feedbackEvent("crash",false);if(snakeBoard!=null)snakeBoard.invalidate();
+ void gameOverSnake(){clearSavedGame("snake");sOver=true;sRunning=false;feedbackEvent("crash",false);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();
   int earned=0;
   if(!sRecorded){sRecorded=true;sp().edit().putInt("best_snake_length",Math.max(sp().getInt("best_snake_length",0),snake.size())).putInt("stat_snake_food",sp().getInt("stat_snake_food",0)+sScore/10).apply();earned=recordGame("snake",sScore,Math.max(0,sScore*3/2+(sScore>0?10:0)-sPartialBase));}
   String msg=t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
@@ -2317,6 +2418,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   gridWrap.setElevation(dp(12));gridWrap.setPadding(dp(6),dp(6),dp(6),dp(6));
   gridWrap.addView(puzzleGrid);
   FrameLayout boardWrap=wrapBigStart(gridWrap,t("▶ গেম শুরু করুন","▶ Start Game"),()->{
+   if(pWon){pLevel++;sp().edit().putInt("puzzle_level",pLevel).apply();
+    startPuzzle();showPuzzle();return;}
    pAwaitStart=false;pPaused=false;playGameSound("start");renderPuzzle();
    handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);
    setBigStart("",false);});
@@ -2324,10 +2427,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));l.addView(boardWrap);
   scaffold(l,"games",true);
   if(!pStarted||pTiles.length!=pSize*pSize)startPuzzle();
-  pAwaitStart=!pWon&&pMoves==0&&pSecs==0;
+  pAwaitStart=!pWon&&(pPaused||(pMoves==0&&pSecs==0));
   if(pAwaitStart)pPaused=true;
   renderPuzzle();updatePuzzleInfo();
-  setBigStart(pWon?t("▶ Next Level","▶ Next Level"):t("▶ গেম শুরু করুন","▶ Start Game"),pAwaitStart||pWon);
+  refreshPuzzleToggle();
   handler.removeCallbacks(puzzleTick);
   if(!pWon&&!pPaused&&!pAwaitStart)handler.postDelayed(puzzleTick,1000);}
  /** Premium visual hint (user rule): NO text tip/dialog. Pressing Hint
@@ -2539,7 +2642,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     .withEndAction(applyMove).start();}
   else applyMove.run();}
  void checkPuzzleWin(){
-  if(isPuzzleSolved()){clearSavedGame("puzzle");pWon=true;handler.removeCallbacks(puzzleTick);vibrate(60);
+  if(isPuzzleSolved()){clearSavedGame("puzzle");pWon=true;pPaused=false;pAwaitStart=false;handler.removeCallbacks(puzzleTick);refreshPuzzleToggle();vibrate(60);
    int base=(pSize==3?160:320)+Math.min(200,pLevel*10);
    int points=Math.max(60,base-Math.min(70,pSecs/2)-Math.min(50,pMoves/3));
    int earned=points;
@@ -2677,8 +2780,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     beginTttRound();});
   tttHintBtn=addHintOverlay(boardWrap,"tictactoe",()->useTttHint());
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));l.addView(boardWrap);
-  setBigStart(tttOver?t("▶ পরের Round","▶ Next Round"):t("▶ গেম শুরু করুন","▶ Start Game"),
-   tttAwaitStart||tttOver);
+  refreshTttToggle();
   scaffold(l,"games",true);
   if(!tttAwaitStart&&tttMode==0&&!tttOver&&tttTurn!=tttHuman)scheduleComputerMove();}
  class TttBoard extends View{
@@ -2772,7 +2874,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    int mv=tttComputerMove();if(mv>=0)placeTtt(mv,tttTurn);}},520);}
  boolean checkTttEnd(){int w=tttWinnerOf(ttt);
   if(w==0&&!tttFull(ttt))return false;
-  tttOver=true;tttWinner=w;tttWinLine=tttWinLineOf(ttt);clearSavedGame("tictactoe");
+  tttOver=true;tttWinner=w;tttWinLine=tttWinLineOf(ttt);clearSavedGame("tictactoe");refreshTttToggle();
   if(tttBoard!=null)tttBoard.invalidate();
   if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());
   if(!tttRecorded){tttRecorded=true;
@@ -3159,24 +3261,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setShadowLayer(dp(3),0,dp(1),0xAA000000);
       cv.drawText(f.text,f.x*W,f.y*H-dp(34+40*age),p);
       p.setShadowLayer(0,0,0,0);p.setTypeface(Typeface.DEFAULT);}}
-    if(!fRunning&&!fOver){p.setColor(0xB302140C);
-     cv.drawRoundRect(dp(18),H*0.34f,W-dp(18),H*0.64f,dp(24),dp(24),p);
-     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
-     cv.drawRoundRect(dp(18),H*0.34f,W-dp(18),H*0.64f,dp(24),dp(24),p);
-     p.setStyle(Paint.Style.FILL);
-     float sc=animOn()?1f+0.05f*(float)Math.sin(now/300.0):1f;
-     p.setColor(0xFFFFFFFF);p.setTextSize(dp(25*sc));p.setTypeface(Typeface.DEFAULT_BOLD);
-     cv.drawText(bn()?"▶ শুরু চাপুন":"▶ Press Start",W/2f,H*0.48f,p);
-     p.setTextSize(dp(15));p.setTypeface(Typeface.DEFAULT);p.setColor(0xFFEDE3C8);
-     cv.drawText(bn()?"আঙুল সরিয়ে ঝুড়ি নাড়ান":"Drag to move the basket",W/2f,H*0.57f,p);
-     if(animOn())postInvalidateDelayed(90);}
-    if(fPaused&&fRunning){p.setColor(0xB302140C);
-     cv.drawRoundRect(dp(18),H*0.36f,W-dp(18),H*0.62f,dp(24),dp(24),p);
-     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
-     cv.drawRoundRect(dp(18),H*0.36f,W-dp(18),H*0.62f,dp(24),dp(24),p);
-     p.setStyle(Paint.Style.FILL);
-     p.setColor(0xFFFFFFFF);p.setTextSize(dp(26));p.setTypeface(Typeface.DEFAULT_BOLD);
-     cv.drawText(bn()?"⏸ থামানো আছে":"⏸ Paused",W/2f,H*0.52f,p);}
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
     cv.drawRoundRect(dp(2),dp(2),W-dp(2),H-dp(2),dp(24),dp(24),p);
     p.setStyle(Paint.Style.FILL);
@@ -3200,8 +3284,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   fruitHintBtn=addHintOverlay(boardWrap,"fruit",()->useFruitHint());
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));
   l.addView(boardWrap);addGap(l,4);
-  setBigStart(fOver?t("↻ আবার খেলুন","↻ Play Again"):fPaused?t("▶ চালিয়ে যান","▶ Resume"):t("▶ গেম শুরু করুন","▶ Start Game"),
-   !fRunning||fPaused||fOver);
+  refreshFruitToggle();
   // Basket controls split to both edges (◀ bottom-left, ▶ bottom-right)
   // in thumb reach like Snake; press moves instantly, holding keeps
   // moving. Dragging on the board also works.
@@ -3294,7 +3377,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
   if(fruitBoard!=null)fruitBoard.invalidate();
   if(fLives<=0||fTimeMs<=0)finishFruit();}
- void finishFruit(){if(fOver)return;clearSavedGame("fruit");fOver=true;fRunning=false;handler.removeCallbacks(fruitTick);
+ void finishFruit(){if(fOver)return;clearSavedGame("fruit");fOver=true;fRunning=false;fPaused=false;handler.removeCallbacks(fruitTick);refreshFruitToggle();
   SharedPreferences.Editor e=sp().edit();
   if(fCaught>sp().getInt("best_fruit_caught",0))e.putInt("best_fruit_caught",fCaught);e.putInt("stat_fruit_caught",sp().getInt("stat_fruit_caught",0)+fCaught);
   if(fBestCombo>sp().getInt("best_fruit_combo",0))e.putInt("best_fruit_combo",fBestCombo);
@@ -3938,14 +4021,25 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void maybeAutoBackup(){if(!sp().getString("backup_folder_uri","").isEmpty())
   new Thread(()->writeAutoBackup()).start();}
  // ---------- update ----------
- void backgroundUpdateCheck(){if(!Prefs.autoUpdate(this))return;
-  long last=Math.max(sp().getLong("last_update_check",0),sp().getLong("last_update_attempt",0));
-  if(System.currentTimeMillis()-last>15*60000L)UpdateChecker.check(this,false,(status,msg)->runOnUiThread(()->maybeUpdatePopup()));}
+ Runnable updateTick=new Runnable(){public void run(){
+  backgroundUpdateCheck(true);
+  if(activityResumed)handler.postDelayed(this,15*60000L);}};
+ /** Entering/resuming the app checks at once (user rule): if a new
+     update is available the popup appears immediately with the
+     numbered changelog. Only a 45-second throttle stops repeated
+     foreground/background flips from hammering GitHub (rate limit);
+     the 15-minute alarm + updateTick cover periodic checks. */
+ void backgroundUpdateCheck(){backgroundUpdateCheck(false);}
+ void backgroundUpdateCheck(boolean force){if(!Prefs.autoUpdate(this))return;
+  long last=sp().getLong("last_update_attempt",0);
+  long wait=force?45000L:15*60000L;
+  if(System.currentTimeMillis()-last>wait)
+   UpdateChecker.check(this,false,(status,msg)->runOnUiThread(()->maybeUpdatePopup()));}
  void maybeUpdatePopup(){if(!unlocked||!activityResumed||updatePopupShown||dialogShowing)return;
   if("lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
   String pending=UpdateChecker.pendingVersion(this);if(pending.isEmpty())return;
-  if(pending.equals(sp().getString("update_snooze_version",""))
-   &&System.currentTimeMillis()<sp().getLong("update_snooze_until",0))return;
+  // No snooze: Cancel closes for now, popup returns next open/resume.
+  sp().edit().remove("update_snooze_version").remove("update_snooze_until").apply();
   updatePopupShown=true;showUpdatePopup(pending);}
  void showUpdatePopup(String version){
   palette();
@@ -3960,7 +4054,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   ScrollView listScroll=new ScrollView(this);listScroll.addView(listBox);
   listScroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(Math.min(240,56+Math.max(1,items.size())*38))));
   box.addView(listScroll);addGap(box,12);
-  LinearLayout r=row();Button later=btn(t("পরে (Later)","Later"),false);later.setLayoutParams(weight());
+  LinearLayout r=row();Button later=btn(t("✕ Cancel","✕ Cancel"),false);later.setLayoutParams(weight());
   Button update=btn(t("⬆️ Update করুন","⬆️ Update"),true);update.setLayoutParams(weight());
   r.addView(later);View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(10),1));r.addView(g);r.addView(update);
   box.addView(r);
@@ -3968,8 +4062,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(d.getWindow()!=null){d.getWindow().setGravity(Gravity.BOTTOM);
    d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
    d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));}
-  later.setOnClickListener(v->{sp().edit().putString("update_snooze_version",version)
-   .putLong("update_snooze_until",System.currentTimeMillis()+6*3600000L).apply();d.dismiss();});
+  // Cancel: close only — shows again on next app open/resume.
+  later.setOnClickListener(v->d.dismiss());
+  d.setOnCancelListener(dlg->{});
   update.setOnClickListener(v->{d.dismiss();downloadUpdate();});
   registerDialog(d);d.show();if(d.getWindow()!=null)silenceClickSounds(d.getWindow().getDecorView());}
  void downloadUpdate(){
