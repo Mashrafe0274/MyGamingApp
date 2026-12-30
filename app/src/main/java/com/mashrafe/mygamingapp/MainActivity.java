@@ -122,6 +122,9 @@ public class MainActivity extends Activity{
  // Quiz 50/50 Lifeline: Free ৫টি/দিন.
  // Premium/Gold (সব মেয়াদে): সব গেমে Hint সম্পূর্ণ Unlimited ∞,
  // কোনো Limit নেই — user rule 2026-12-30.
+ // Per-click (user rule): একবার Hint চাপলে একটা clue; move-এর পর
+ // clue মুছে যাবে, পরের clue নিজে নিজে আসবে না — আবার Hint
+ // চাপতে হবে। Premium = unlimited চাপ, Free = প্রতি চাপে ১টি কাটে.
  // Counts persist in prefs per day, so leaving/restarting cannot farm them.
  // A hint is consumed only when a real visual clue is actually shown.
  Button snakeHintBtn,puzzleHintBtn,fruitHintBtn;
@@ -660,7 +663,7 @@ public class MainActivity extends Activity{
     t("Tic Tac Toe","Tic Tac Toe"),t("Computer-এর বিপক্ষে (সহজ/সাধারণ/কঠিন) বা এক ফোনে ২ জন খেলোয়াড়","Vs computer (Easy/Normal/Hard) or 2 players on one phone")},
    {"🔥",t("Hard Level","Hard levels"),t("৩ মাস থেকে Snake Extreme ও Fruit Catch Turbo","From 3 months: Snake Extreme & Fruit Catch Turbo"),
     t("সাধারণ Level","Normal levels"),t("Tic Tac Toe সহজ/সাধারণ/কঠিন/Extreme, Fruit Catch সাধারণ/দ্রুত, Snake ধীর/সাধারণ/দ্রুত, Puzzle Level ধাপে ধাপে কঠিন","Tic Tac Toe Easy/Normal/Hard/Extreme, Fruit Catch Normal/Fast, Snake Slow/Normal/Fast, Puzzle levels get harder")},
-   {"🆘",t("♾️ Unlimited Hint — সব গেমে","♾️ Unlimited hints — all games"),t("সব গেমে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। Hint চাপলেই board-এর ভেতরে visual clue (glow/arrow) দেখা যাবে, তারপর নিজে move করবেন","Completely unlimited ∞ hints in ALL games — no limit at all, every Gold duration. Tap Hint and the visual clue (glow/arrow) shows inside the board; you make the move yourself"),
+   {"🆘",t("♾️ Unlimited Hint — সব গেমে","♾️ Unlimited hints — all games"),t("সব গেমে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। প্রতিবার Hint চাপলে board-এর ভেতরে একটা visual clue (glow/arrow) দেখা যাবে, নিজে move করলে clue মুছে যাবে, পরের clue-র জন্য আবার Hint চাপতে হবে","Completely unlimited ∞ hints in ALL games — no limit at all, every Gold duration. Each Hint tap shows one visual clue (glow/arrow) inside the board; it clears after your move — tap again for the next clue"),
     t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),t("Free Limit: Snake/Puzzle/Fruit Catch/Tic Tac Toe Hint দিনে ৩টি করে — বাকি সংখ্যা গেমেই দেখা যায়, Restart করে বাড়ানো যায় না","Free limits: Snake/Puzzle/Fruit Catch/Tic Tac Toe hints 3/day each — remaining count shown in game, restarting cannot farm more")},
    {"🎨",t("Gold Theme ও Accent","Gold themes & accents"),t("৬ মাসে Neon Accent, ১ বছরে Royal Purple Theme + Royal Gold Accent, Lifetime-এ Ocean Theme + Hot Pink Accent","6 months: Neon accent; 1 year: Royal Purple theme + Royal Gold accent; Lifetime: Ocean theme + Hot Pink accent"),
     t("সাধারণ Theme ও Accent","Normal themes & accents"),t("Dark, Mid, Light + ৬টি Accent Color","Dark, Mid, Light + 6 accent colours")},
@@ -688,7 +691,7 @@ public class MainActivity extends Activity{
     t("সাধারণ Level","Normal levels"),
     t("Tic Tac Toe সহজ/সাধারণ/কঠিন/Extreme, Fruit Catch সাধারণ/দ্রুত, Snake ধীর/সাধারণ/দ্রুত Speed, Puzzle Level ধাপে ধাপে কঠিন (3×3 থেকে 4×4)","Tic Tac Toe Easy/Normal/Hard/Extreme, Fruit Catch Normal/Fast, Snake Slow/Normal/Fast, Puzzle levels get harder (3×3 to 4×4)")},
    {"🆘",t("♾️ Unlimited Hint — সব গেমে","♾️ Unlimited hints — all games"),
-    t("সব গেমে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। Hint চাপলেই board-এর ভেতরে visual clue (glow/arrow) দেখা যাবে, তারপর নিজে move করবেন","Completely unlimited ∞ hints in ALL games — no limit at all, every Gold duration. Tap Hint and the visual clue (glow/arrow) shows inside the board; you make the move yourself"),
+    t("সব গেমে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। প্রতিবার Hint চাপলে board-এর ভেতরে একটা visual clue (glow/arrow) দেখা যাবে, নিজে move করলে clue মুছে যাবে, পরের clue-র জন্য আবার Hint চাপতে হবে","Completely unlimited ∞ hints in ALL games — no limit at all, every Gold duration. Each Hint tap shows one visual clue (glow/arrow) inside the board; it clears after your move — tap again for the next clue"),
     t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),
     t("Free Limit: Snake/Puzzle/Fruit Catch/Tic Tac Toe Hint দিনে ৩টি করে — বাকি সংখ্যা গেমেই দেখা যায়, Restart করে বাড়ানো যায় না","Free limits: Snake/Puzzle/Fruit Catch/Tic Tac Toe hints 3/day each — remaining count shown in game, restarting cannot farm more")},
    {"🐍",t("Snake ও Puzzle — সব সুবিধা","Snake & Puzzle — everything"),
@@ -1393,8 +1396,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   b.setOnClickListener(v->showGameHelp(game));return b;}
  void showGameHelp(String game){String title,msg;
   String hintFree=t("💡 Hint: Free-তে দিনে ","💡 Hint: Free ")
-   +num(freeHintLimit(game))+t("টি, Premium/Gold-এ Unlimited ∞ (কোনো Limit নেই)। Clue Game-এর ভিতরেই দেখাবে, আপনি নিজে খেলবেন।",
-    "/day, Premium/Gold unlimited ∞ (no limit). The clue shows inside the game; you make the move.");
+   +num(freeHintLimit(game))+t("টি, Premium/Gold-এ Unlimited ∞ (কোনো Limit নেই)। একবার Hint চাপলে একটা clue দেখাবে; move-এর পর clue মুছে যাবে, পরের clue-র জন্য আবার Hint চাপতে হবে। আপনি নিজে খেলবেন।",
+    "/day, Premium/Gold unlimited ∞ (no limit). One tap shows one clue; after your move it clears — tap Hint again for the next clue. You make the move.");
   switch(game){
    case "snake":title=t("🐍 Snake — কীভাবে খেলবেন","🐍 Snake — How to play");
     msg=t("🎯 খাবার খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ খাবার খেলে Score +১০, খেলা শেষে তার চেয়ে বেশি Points পাবেন। Speed যত বেশি, ঝুঁকি তত বেশি।\n\n",
@@ -2225,9 +2228,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(snakeBoard!=null)snakeBoard.invalidate();}
  void setDir(int d){int last=sDirQueue.isEmpty()?sDir:sDirQueue.peekLast();
   if(d==last||Math.abs(d-last)==2)return; // no U-turn, even with rapid double turns
-  if(sDirQueue.size()<2)sDirQueue.addLast(d);sNextDir=d;}
+  if(sDirQueue.size()<2)sDirQueue.addLast(d);sNextDir=d;
+  sHintDir=-1; // per-click hint: player moved, clue clears, no auto next
+  if(snakeBoard!=null)snakeBoard.invalidate();}
  void resetSnake(){snake.clear();snake.add(new Point(10,10));snake.add(new Point(9,10));snake.add(new Point(8,10));
-  sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;placeFood();}
+  sDir=1;sNextDir=1;sDirQueue.clear();sHintDir=-1;sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;placeFood();}
  void placeFood(){Random r=new Random();do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
  void stepSnake(){if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
   if(sDir==0)ny--;else if(sDir==1)nx++;else if(sDir==2)ny++;else nx--;
@@ -2237,7 +2242,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   List<Point> body=new ArrayList<>(snake);if(!eat&&!body.isEmpty())body.remove(body.size()-1);
   if(nx<0||ny<0||nx>=GRID||ny>=GRID||body.contains(nh)){gameOverSnake();return;}
   snake.addFirst(nh);
-  if(eat){sScore+=10;feedbackEvent("eat",true);
+  if(eat){sScore+=10;sHintDir=-1;feedbackEvent("eat",true);
    if(animOn())snakeFx.add(new Fx((nh.x+0.5f)/GRID,(nh.y+0.5f)/GRID,"",0xFFFFD700,0));
    popPulse(snakeScoreTv,1.18f);placeFood();}else snake.removeLast();
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
@@ -2509,7 +2514,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(Math.abs(bx-x)+Math.abs(by-y)!=1){vibrate(40);shakeView(idx<pBtns.length?pBtns[idx]:null);return;}
   final int fBlank=blank;
   final boolean[] applied={false};
-  final boolean wasHint=pHintIdx>=0;
   final long beforeCode=encodeTiles(pTiles);
   Runnable applyMove=()->{if(applied[0])return;applied[0]=true;pAnimating=false;
    if(pTiles[idx]==0||pTiles[fBlank]!=0)return; // stale tap: never count
@@ -2523,9 +2527,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    playGameSound("slide");vibrate(12);renderPuzzle();updatePuzzleInfo();
    if(fBlank<pBtns.length)popPulse(pBtns[fBlank],1.07f);
    checkPuzzleWin();
-   // Premium unlimited: clue refreshes itself to the next correct
-   // move after every move — never stuck on the old tile/arrow.
-   if(wasHint&&!pWon&&hintUnlimited("puzzle"))showPuzzleHintClue();};
+   // Per-click hint (user rule): clue already cleared above and does
+   // NOT auto-show the next one. Tap Hint again for the next clue —
+   // Premium unlimited taps, Free 1 consumed per tap.
+   };
   Button tileBtn=idx<pBtns.length?pBtns[idx]:null;
   if(animOn()&&tileBtn!=null){pAnimating=true;
    float step=tileBtn.getWidth()+dp(6);
@@ -3247,7 +3252,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   feedbackEvent("hint",true);refreshHintButtons();
   if(fruitBoard!=null)fruitBoard.invalidate();}
  void startFruit(){fruitItems.clear();fScore=0;fLives=3;fCombo=0;fBestCombo=0;fCaught=0;fMissed=0;
-  fTimeMs=45000;fSpawnMs=0;fDeadlineElapsed=SystemClock.elapsedRealtime()+45000;fLastTickElapsed=SystemClock.elapsedRealtime();basketX=0.5f;fOver=false;fRecorded=false;fPartialBase=0;fPaused=false;fRunning=true;
+  fTimeMs=45000;fSpawnMs=0;fDeadlineElapsed=SystemClock.elapsedRealtime()+45000;fLastTickElapsed=SystemClock.elapsedRealtime();basketX=0.5f;fOver=false;fRecorded=false;fPartialBase=0;fPaused=false;fRunning=true;fHintX=-1;
   showFruit();fRunning=true;fPaused=false;
   if(fruitInfoTv!=null)fruitInfoTv.setText(fruitInfoText());
   if(fruitBoard!=null)fruitBoard.invalidate();
@@ -3270,7 +3275,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Iterator<FruitItem> it=fruitItems.iterator();
   while(it.hasNext()){FruitItem item=it.next();item.y+=item.speed*dtMs/1000f;
    boolean atBasket=item.y>=0.88f&&item.y<=0.99f&&Math.abs(item.x-basketX)<=0.12f;
-   if(atBasket){it.remove();
+   if(atBasket){it.remove();if(Math.abs(item.x-fHintX)<0.001f)fHintX=-1;
     if(item.kind==2){fLives--;fCombo=0;fScore=Math.max(0,fScore-20);feedbackEvent("bomb",false);
      if(animOn())fruitFx.add(new Fx(item.x,0.90f,"💔",0xFFF87171,2));
      shakeView(fruitInfoTv);
@@ -3281,7 +3286,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       item.kind==1?0xFFFFD700:0xFF6EE7B7,0));
      popPulse(fruitInfoTv,1.10f);
      if(bonus>0)toast(t("🔥 Combo বোনাস +","🔥 Combo bonus +")+num(bonus));}}
-   else if(item.y>1.02f){it.remove();
+   else if(item.y>1.02f){it.remove();if(Math.abs(item.x-fHintX)<0.001f)fHintX=-1;
     if(item.kind==0){fMissed++;fLives--;fCombo=0;feedbackEvent("miss",false);
      if(animOn())fruitFx.add(new Fx(item.x,0.94f,"💔",0xFFF87171,1));
      shakeView(fruitInfoTv);}
