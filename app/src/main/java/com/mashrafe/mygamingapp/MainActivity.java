@@ -81,9 +81,19 @@ public class MainActivity extends Activity{
  List<TrafficCar> traffic=new ArrayList<>();Random racingRandom=new Random();
  static final float[] RACE_LANES={0.112f,0.306f,0.50f,0.694f,0.888f}; // v3.3 five lanes, road 0.015..0.985
  static final float RACE_ROAD_L=0.015f,RACE_ROAD_R=0.985f;
- static final float[] RACE_REL={0.24f,0.38f,0.54f,0.72f}; // Easy slow .. Extreme fastest
- static final int[] RACE_KMH={52,88,128,173};
+ // v3.4 speed model: rSpeedFrac 1.0 = that mode's top speed.
+ // Cruising 65/95/130/160 km/h; holding ⚡ Speed accelerates to
+ // the mode maximum — Easy 180, Normal 200, Hard 220, Extreme
+ // 240 km/h — releasing settles back to cruising, 🛑 Brake
+ // drops toward 25 km/h.
+ static final int[] RACE_MAX_KMH={180,200,220,240};
+ static final int[] RACE_KMH={65,95,130,160}; // cruising km/h per mode
+ static final float RACE_MAX_REL=0.72f; // board speed at 180 km/h
  int rMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
+ boolean rLeftHeld=false,rRightHeld=false,rBrakeHeld=false,rSpeedHeld=false; // multi-touch state
+ void syncRaceControls(){rSteerDir=rLeftHeld&&!rRightHeld?-1:rRightHeld&&!rLeftHeld?1:0;
+  rThrottle=rBrakeHeld?-1:rSpeedHeld?1:0;} // brake wins if both pedals held
+ void clearRaceControls(){rLeftHeld=rRightHeld=rBrakeHeld=rSpeedHeld=false;syncRaceControls();}
  float rDistance=0,carX=0.5f,carTargetX=0.5f,roadOffset=0,rRamp=0;
  float carVelX=0,rSpeedFrac=0; // physics: lateral velocity + longitudinal speed fraction (inertia/braking)
  boolean rRunning=false,rPaused=false,rOver=false,rRecorded=false;
@@ -310,7 +320,7 @@ public class MainActivity extends Activity{
   int rate=22050;
   int durMs;double[][] notes=null;
   switch(event){
-   case "overtake":durMs=420;break;
+   case "overtake":durMs=(int)(560-220*Math.min(1f,Math.max(0f,rSpeedFrac)));break; // faster pass = shorter sweep
    case "engineRev":durMs=750;break;
    case "steer":durMs=260;break;
    case "coin":durMs=340;break;
@@ -347,12 +357,26 @@ public class MainActivity extends Activity{
    double t=(double)i/rate,u=(double)i/pcm.length,v=0;
    double white=noise.nextDouble()*2-1;
    switch(event){
-    case "overtake":{ // car sweeping past: noise band rises then falls, doppler tone drops
-     double alpha=0.03+0.42*Math.sin(Math.PI*u);
-     lp+=alpha*(white-lp);lp2+=0.08*(lp-lp2);
-     double env=Math.pow(Math.sin(Math.PI*u),1.4);
-     phase+=2*Math.PI*(950-520*u)*pitch/rate;
-     v=(lp-lp2)*2.6*env+Math.sin(phase)*0.10*env;break;}
+    case "overtake":{ // realistic pass-by: approaching car grows,
+     // sweeps past with a doppler pitch drop, then recedes behind.
+     double spd=Math.min(1,Math.max(0.15,rSpeedFrac*RACE_MAX_KMH[rMode]/240.0));
+     // asymmetric envelope: builds up, peaks just before closest
+     // point (u=0.42), then decays longer as it falls behind
+     double env=u<0.42?Math.pow(u/0.42,1.6):Math.exp(-(u-0.42)*3.4);
+     // band-passed air rush: filter opens as it nears, closes after
+     double alpha=0.02+(0.16+0.40*spd)*env;
+     lp+=alpha*(white-lp);lp2+=0.05*(lp-lp2);
+     double rush=(lp-lp2)*(2.2+2.4*spd); // louder/fuller at speed
+     // other car's engine+tyre tone: doppler from high to low
+     double f=((1500+700*spd)-(900+500*spd)*u)*pitch;
+     phase+=2*Math.PI*f/rate;
+     double tone=Math.sin(phase)*(0.05+0.10*spd)
+      +Math.sin(phase*0.5)*(0.10+0.14*spd); // low engine body
+     // deep rumble of the passing body + high tyre hiss
+     phase2+=2*Math.PI*(72+55*spd)*(1-0.35*u)/rate;
+     double rumble=Math.sin(phase2)*0.34;
+     double hiss=(white-lp)*0.16*spd;
+     v=(rush+tone+rumble+hiss)*env;break;}
     case "engineRev":{ // starter rev: pitch climbs, blips, settles
      double f=(58+150*Math.sin(Math.PI*Math.min(1,u*1.15))*(0.75+0.25*Math.sin(u*22)))*pitch;
      phase+=2*Math.PI*f/rate;
@@ -458,21 +482,29 @@ public class MainActivity extends Activity{
     synchronized(this){if(!engineOn){track.release();return;}engineTrack=track;}
     track.play();
     short[] chunk=new short[1024];
-    double phase=0,lp=0,freq=70;Random noise=new Random(23);
+    double phase=0,lp=0,lp2=0,freq=70;Random noise=new Random(23);
     while(engineOn&&"racing".equals(screen)&&rRunning&&!rPaused&&!rOver
      &&activityResumed&&unlocked&&sp().getBoolean("sound",true)
      &&effectVolume()>0){
      String style=sp().getString("sound_style","classic");
-     double gain=("soft".equals(style)?0.20:0.30)*(effectVolume()/100.0);
-     double target=50+rMode*11+rSpeedFrac*82+Math.abs(carVelX)*20;
+     // v3.4: engine roars harder as speed climbs to 180 km/h —
+     // louder, higher revs, extra harmonics, exhaust + wind rush.
+     double spd=Math.min(1,Math.max(0,rSpeedFrac*RACE_MAX_KMH[rMode]/240.0));
+     double gain=(("soft".equals(style)?0.24:0.36)+0.30*spd
+      +(rThrottle>0?0.07:0))*(effectVolume()/100.0);
+     double target=52+spd*178+(rThrottle>0?26:0)
+      +Math.abs(carVelX)*22;
      for(int i=0;i<chunk.length;i++){
-      freq+=(target-freq)*0.0016;
+      freq+=(target-freq)*0.0028; // revs chase the throttle fast
       phase+=2*Math.PI*freq/rate;
       double white=noise.nextDouble()*2-1;
-      lp+=0.14*(white-lp);
-      double putter=0.78+0.22*Math.sin(phase*0.5);
-      double v=(Math.sin(phase)*0.60+Math.sin(phase*2)*0.34
-       +Math.sin(phase*3)*0.18+lp*0.30)*putter;
+      lp+=0.18*(white-lp);lp2+=0.05*(lp-lp2);
+      double putter=0.80+0.20*Math.sin(phase*0.5);
+      double exhaust=(lp-lp2)*(0.55+0.85*spd);
+      double wind=(white-lp)*(0.05+0.38*spd*spd);
+      double v=(Math.sin(phase)*0.62+Math.sin(phase*2)*0.38
+       +Math.sin(phase*3)*0.22+Math.sin(phase*4)*0.11*spd
+       +exhaust+wind)*putter;
       chunk[i]=(short)Math.max(-32767,Math.min(32767,v*gain*25000));
      }
      if(track.write(chunk,0,chunk.length)<0)break;
@@ -576,7 +608,7 @@ public class MainActivity extends Activity{
  void pauseGamesForDialog(){
   if("quiz".equals(screen)&&!qAnswered&&!qPaused&&qIdx<qRound.size()){qPaused=true;dialogPausedQuiz=true;qPauseLeftMs=Math.max(0,qDeadlineMs-System.currentTimeMillis());handler.removeCallbacks(quizTick);}
   if(sRunning&&!sPaused&&!sOver){sPaused=true;dialogPausedSnake=true;handler.removeCallbacks(snakeTick);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();}
-  if(rRunning&&!rPaused&&!rOver){rPaused=true;rSteerDir=0;rThrottle=0;dialogPausedRacing=true;handler.removeCallbacks(racingTick);stopEngineSound();refreshRacingToggle();if(racingBoard!=null)racingBoard.invalidate();}
+  if(rRunning&&!rPaused&&!rOver){rPaused=true;clearRaceControls();dialogPausedRacing=true;handler.removeCallbacks(racingTick);stopEngineSound();refreshRacingToggle();if(racingBoard!=null)racingBoard.invalidate();}
   if("puzzle".equals(screen)&&!pWon&&!pPaused&&!pAwaitStart){pPaused=true;dialogPausedPuzzle=true;handler.removeCallbacks(puzzleTick);refreshPuzzleToggle();renderPuzzle();}
   pauseBackgroundSong();}
  void resumeGamesAfterDialog(){
@@ -1464,7 +1496,7 @@ public class MainActivity extends Activity{
   if("quiz".equals(screen)&&!qAnswered&&!qPaused&&qIdx<qRound.size()){qPaused=true;bgPausedQuiz=true;qPauseLeftMs=Math.max(0,qDeadlineMs-System.currentTimeMillis());}
   saveScrollPosition();saveCurrentGame();
   if(sRunning&&!sOver){sPaused=true;handler.removeCallbacks(snakeTick);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();}
-  if(rRunning&&!rOver){rPaused=true;rSteerDir=0;refreshRacingToggle();if(racingBoard!=null)racingBoard.invalidate();}
+  if(rRunning&&!rOver){rPaused=true;clearRaceControls();refreshRacingToggle();if(racingBoard!=null)racingBoard.invalidate();}
   handler.removeCallbacks(quizTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(racingTick);
   handler.removeCallbacks(quizBankTick);
   pauseBackgroundSong();stopGameSounds();}
@@ -1687,7 +1719,7 @@ public class MainActivity extends Activity{
    if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
    if(racingBoard!=null)racingBoard.invalidate();
   }catch(Exception ex){clearSavedGame(g);openGameFresh(g);}}
- void stopTimers(){stopEngineSound();handler.removeCallbacks(snakeTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(quizTick);handler.removeCallbacks(racingTick);sRunning=false;rRunning=false;rSteerDir=0;rThrottle=0;}
+ void stopTimers(){stopEngineSound();handler.removeCallbacks(snakeTick);handler.removeCallbacks(puzzleTick);handler.removeCallbacks(quizTick);handler.removeCallbacks(racingTick);sRunning=false;rRunning=false;clearRaceControls();}
  // ---------- scaffold ----------
  Bitmap cachedProfile=null;long cachedProfileMtime=-1;
  Bitmap profileBitmap(){try{File f=new File(getFilesDir(),"profile.jpg");
@@ -1853,8 +1885,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ নিচে দুই পাশে ◀ ▶ Steering, মাঝখানে 🛑 Brake ও ⚡ Speed বোতাম — চেপে ধরলে কাজ করবে। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Speed ও Points তত বেশি।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ steering on both sides, 🛑 Brake and ⚡ Speed pedals in the middle — hold them. Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean more speed and more points.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ বাম হাতে ◀ ▶ Steering, ডান হাতে 🛑 Brake ও ⚡ Speed — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ steering under your left thumb, 🛑 Brake and ⚡ Speed under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ Mode যত কঠিন, জিতলে Points তত বেশি। ড্র হলেও Points পাবেন।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Harder mode, more points for a win. Draws earn points too.\n\n")+hintFree;}
@@ -3593,11 +3625,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    new int[]{0,1,2},
    new Runnable[]{()->startQuiz(),()->showQuizStart(),()->showHome()},false);}
  // ---------- Car Racing (replaced Fruit Catch in v2.8) ----------
+ int raceKmh(){return Math.round(RACE_MAX_KMH[rMode]
+  *Math.max(0f,Math.min(1f,rSpeedFrac)));}
  String racingInfoText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(rScore)
   +"  •  "+t("সেরা: ","Best: ")+num(Math.max(rScore,sp().getInt("best_racing",0)))
   +"  •  🪙 "+num(rCoins)
   +"\n🏁 "+num((int)rDistance)+t(" মিটার"," m")
-  +"  •  "+num((int)(RACE_KMH[rMode]*Math.max(0.12f,rSpeedFrac)))+" km/h";}
+  +"  •  "+(rThrottle>0?"⚡ ":"")+num(raceKmh())+" km/h";}
  int racingScoreNow(){
   int base=(int)(rDistance/8)+rCoins*25+rOvertaken*10;
   return (int)(base*(1f+rMode*0.25f));}
@@ -4093,10 +4127,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));
   l.addView(boardWrap);addGap(l,4);
   refreshRacingToggle();
-  // Steering split to both edges (◀ bottom-left, ▶ bottom-right) in
-  // thumb reach; press steers instantly, holding keeps steering.
+  // v3.4 two-hand controls: ◀ ▶ steering together on the LEFT
+  // (left thumb), 🛑 Brake + ⚡ Speed on the RIGHT (right thumb).
+  // Multi-touch: steer and pedal can be held at the same time.
   // Dragging/swiping on the board also steers.
   LinearLayout controls=row();controls.setGravity(Gravity.CENTER_VERTICAL);
+  controls.setMotionEventSplittingEnabled(true);
   Button left=btn("◀",false);Button right=btn("▶",false);
   for(Button b:new Button[]{left,right}){
    b.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(52)));
@@ -4111,52 +4147,73 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Button brake=btn(t("🛑 Brake","🛑 Brake"),false);
   Button speed=btn(t("⚡ Speed","⚡ Speed"),true);
   for(Button b:new Button[]{brake,speed}){
-   b.setLayoutParams(new LinearLayout.LayoutParams(0,dp(52),1f));
+   b.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(52)));
    compactBtn(b,52,15);b.setPadding(dp(2),0,dp(2),dp(2));}
   brake.setContentDescription(t("Brake — চেপে ধরলে গাড়ি ধীরে হবে",
    "Brake — hold to slow down"));
   speed.setContentDescription(t("Speed — চেপে ধরলে গাড়ি জোরে চলবে",
    "Speed — hold to accelerate"));
   holdPedal(brake,-1);holdPedal(speed,1);
+  // left hand: ◀ ▶ side by side; right hand: Brake + Speed
   controls.addView(left);
-  View cg1=new View(this);cg1.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));
-  controls.addView(cg1);controls.addView(brake);
-  View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));
+  View cg1=new View(this);cg1.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));
+  controls.addView(cg1);controls.addView(right);
+  View cgMid=new View(this);cgMid.setLayoutParams(new LinearLayout.LayoutParams(0,1,1f));
+  controls.addView(cgMid);
+  controls.addView(brake);
+  View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));
   controls.addView(cg2);controls.addView(speed);
-  View cg3=new View(this);cg3.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));
-  controls.addView(cg3);
-  controls.addView(right);l.addView(controls);
+  l.addView(controls);
   scaffold(l,"games",true);}
  void steerCarTo(float x){
   // Sets the target only; stepRacing moves the car toward it at a
   // capped speed with swept collision, so a fast drag can never
   // teleport through a traffic car.
   float m=playerHalfW()+0.012f;carTargetX=Math.max(RACE_ROAD_L+m,Math.min(RACE_ROAD_R-m,x));}
+ // Multi-touch hold: each button tracks its own pointer id, so
+ // steering (left thumb) and Brake/Speed (right thumb) work at the
+ // same time, and lifting one finger never cancels the other.
+ // Parent scroll containers are told not to intercept the gesture.
  void holdSteer(Button b,int dirSign){
   b.setOnClickListener(v->steerCarTo(carTargetX+dirSign*0.14f));
+  final int[] activePointer={-1};
   b.setOnTouchListener((v,e)->{
-   if(e.getAction()==MotionEvent.ACTION_DOWN){
-    rSteerDir=dirSign;steerCarTo(carTargetX+dirSign*0.05f);vibrate(10);
-    if(animOn())v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(80).start();
+   int action=e.getActionMasked(),idx=e.getActionIndex();
+   int pid=e.getPointerId(idx);
+   if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+    if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(true);
+    if(activePointer[0]==-1){activePointer[0]=pid;
+     if(dirSign<0)rLeftHeld=true;else rRightHeld=true;syncRaceControls();
+     steerCarTo(carTargetX+dirSign*0.05f);vibrate(10);
+     if(animOn())v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(80).start();}
     return true;}
-   if(e.getAction()==MotionEvent.ACTION_UP
-    ||e.getAction()==MotionEvent.ACTION_CANCEL){
-    if(rSteerDir==dirSign)rSteerDir=0;
-    if(animOn())v.animate().scaleX(1f).scaleY(1f).setDuration(180)
-     .setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
+   if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP
+    ||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_OUTSIDE){
+    if(action==MotionEvent.ACTION_CANCEL||pid==activePointer[0]){
+     activePointer[0]=-1;
+     if(dirSign<0)rLeftHeld=false;else rRightHeld=false;syncRaceControls();
+     if(animOn())v.animate().scaleX(1f).scaleY(1f).setDuration(180)
+      .setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();}
     return true;}
    return true;});}
  void holdPedal(Button b,int val){
+  final int[] activePointer={-1};
   b.setOnTouchListener((v,e)->{
-   if(e.getAction()==MotionEvent.ACTION_DOWN){
-    rThrottle=val;vibrate(10);
-    if(animOn())v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(80).start();
+   int action=e.getActionMasked(),idx=e.getActionIndex();
+   int pid=e.getPointerId(idx);
+   if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN){
+    if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(true);
+    if(activePointer[0]==-1){activePointer[0]=pid;
+     if(val<0)rBrakeHeld=true;else rSpeedHeld=true;syncRaceControls();vibrate(10);
+     if(animOn())v.animate().scaleX(0.93f).scaleY(0.93f).setDuration(80).start();}
     return true;}
-   if(e.getAction()==MotionEvent.ACTION_UP
-    ||e.getAction()==MotionEvent.ACTION_CANCEL){
-    if(rThrottle==val)rThrottle=0;
-    if(animOn())v.animate().scaleX(1f).scaleY(1f).setDuration(180)
-     .setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
+   if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP
+    ||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_OUTSIDE){
+    if(action==MotionEvent.ACTION_CANCEL||pid==activePointer[0]){
+     activePointer[0]=-1;
+     if(val<0)rBrakeHeld=false;else rSpeedHeld=false;syncRaceControls();
+     if(animOn())v.animate().scaleX(1f).scaleY(1f).setDuration(180)
+      .setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();}
     return true;}
    return true;});}
  void resumeRacing(){rPaused=false;
@@ -4164,7 +4221,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   setBigStart("",false);if(racingBoard!=null)racingBoard.invalidate();}
  void startRacing(){traffic.clear();racingFx.clear();
   rScore=0;rCoins=0;rOvertaken=0;rDistance=0;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
-  rSpawnMs=350;rCoinMs=1400;rSteerDir=0;rThrottle=0;carTargetX=carX;carVelX=0;rSpeedFrac=0.35f;
+  rSpawnMs=350;rCoinMs=1400;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
@@ -4246,21 +4303,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rRamp=Math.min(1f,rRamp+dt/6f);
   // Longitudinal physics: speed accelerates gradually (inertia),
   // hard steering scrubs speed off like braking, then it recovers.
-  float targetFrac=0.55f+0.45f*rRamp;
+  // v3.4: frac 1.0 = mode top speed (180/200/220/240 km/h).
+  // Cruising per mode, ⚡ Speed boosts to the mode maximum,
+  // 🛑 Brake toward 25 km/h.
+  float cruiseFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode];
+  float targetFrac=cruiseFrac*(0.72f+0.28f*rRamp);
   float scrub=Math.min(0.30f,Math.abs(carVelX)*0.22f);
   targetFrac*=1f-scrub;
-  // Pedals (hold): Speed accelerates past cruising speed, Brake
-  // slows hard and fast; releasing returns to cruising speed.
-  float accel=targetFrac>rSpeedFrac?0.22f:0.85f; // brake faster than accelerate
-  if(rThrottle>0){targetFrac=1.28f*(1f-scrub*0.5f);accel=0.55f;}
-  else if(rThrottle<0){targetFrac=0.16f;accel=1.9f;
-   if(rSpeedFrac>0.55f)playGameSound("steer");} // tyre squeal under braking
+  float accel=targetFrac>rSpeedFrac?0.16f:0.55f; // settle faster than build
+  if(rThrottle>0){targetFrac=1f-scrub*0.25f;accel=0.30f;} // -> mode max km/h
+  else if(rThrottle<0){targetFrac=25f/RACE_MAX_KMH[rMode];accel=1.15f;
+   if(rSpeedFrac>0.45f)playGameSound("steer");} // tyre squeal under braking
   if(rSpeedFrac<targetFrac)rSpeedFrac=Math.min(targetFrac,rSpeedFrac+accel*dt);
   else rSpeedFrac=Math.max(targetFrac,rSpeedFrac-accel*dt);
+  rSpeedFrac=Math.max(0f,Math.min(1f,rSpeedFrac)); // never past mode max
   if(Math.abs(carVelX)>0.85f)playGameSound("steer");
-  float rel=RACE_REL[rMode]*rSpeedFrac;
+  float rel=RACE_MAX_REL*raceKmh()/180f; // board speed follows km/h
   roadOffset+=rel*dt;
-  rDistance+=RACE_KMH[rMode]/3.6f*rSpeedFrac*dt;
+  rDistance+=raceKmh()/3.6f*dt;
   if(rSteerDir!=0)steerCarTo(carTargetX+rSteerDir*0.95f*dt);
   rSpawnMs-=dtMs;
   int spawnEvery=new int[]{1250,950,720,520}[rMode]; // Easy sparse traffic
@@ -4357,7 +4417,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(racingBoard!=null)racingBoard.invalidate();}
  void finishRacing(){if(rOver)return;clearSavedGame("racing");
   stopEngineSound();
-  rOver=true;rRunning=false;rPaused=false;rSteerDir=0;rThrottle=0;
+  rOver=true;rRunning=false;rPaused=false;clearRaceControls();
   handler.removeCallbacks(racingTick);refreshRacingToggle();
   feedbackEvent("crash",false);
   if(animOn())racingFx.add(new Fx(carX,0.84f,"💥",0xFFF87171,2));
