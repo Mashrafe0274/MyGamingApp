@@ -339,7 +339,9 @@ public class MainActivity extends Activity{
   int price=shopPrice(cost);
   if(garageCoins()<price)return false;
   addGarageCoins(-price);return true;}
- void addGarageCoins(int n){sp().edit().putInt("garage_coins",Math.max(0,garageCoins()+n)).apply();}
+ void addGarageCoins(int n){int v=Math.max(0,garageCoins()+n);
+  sp().edit().putInt("garage_coins",v)
+   .putInt("stat_garage_coins_max",Math.max(sp().getInt("stat_garage_coins_max",0),v)).apply();}
  void addBonusPoints(String game,int pts){if(pts<=0)return;ensurePerGamePoints();
   SharedPreferences.Editor e=sp().edit();
   e.putInt("total_points",totalPoints()+pts)
@@ -388,7 +390,8 @@ public class MainActivity extends Activity{
   if(v>sp().getInt(key,0))sp().edit().putInt(key,v).apply();}
  void missionCheck(String g){missionResetIfNewDay();
   if(missionClaimed(g)||missionProgress(g)<missionTarget(g))return;
-  sp().edit().putBoolean("mission_claimed_"+g,true).apply();
+  sp().edit().putBoolean("mission_claimed_"+g,true)
+   .putInt("stat_missions_done",sp().getInt("stat_missions_done",0)+1).apply();
   int coins=missionRewardCoins(g);addGarageCoins(coins);addBonusPoints(g,50);
   playGameSound("star");
   toast(t("🎯 Daily Mission শেষ! +","🎯 Daily Mission complete! +")+num(coins)
@@ -410,7 +413,8 @@ public class MainActivity extends Activity{
   int n=sp().getInt("weekly_games",0)+1;
   sp().edit().putInt("weekly_games",n).apply();
   if(n>=20&&!sp().getBoolean("weekly_claimed",false)){
-   sp().edit().putBoolean("weekly_claimed",true).apply();
+   sp().edit().putBoolean("weekly_claimed",true)
+    .putInt("stat_weekly_done",sp().getInt("stat_weekly_done",0)+1).apply();
    addGarageCoins(300);addBonusPoints(g,200);playGameSound("star");
    toast(t("📅 Weekly Challenge শেষ! +৩০০ Coin +২০০ Points",
     "📅 Weekly Challenge complete! +300 coins +200 points"));}}
@@ -428,7 +432,8 @@ public class MainActivity extends Activity{
    toast(t("আজকের Login Reward আগেই নেওয়া হয়েছে ✅","Today's login reward already claimed ✅"));return;}
   int day=(sp().getInt("login_day",0)%7)+1;
   int coins=loginRewardCoins(day);
-  sp().edit().putInt("login_day",day).putString("login_claim_day",today).apply();
+  sp().edit().putInt("login_day",day).putString("login_claim_day",today)
+   .putInt("stat_login_claims",sp().getInt("stat_login_claims",0)+1).apply();
   addGarageCoins(coins);playGameSound("star");
   toast(t("📆 Day ","📆 Day ")+num(day)+t(" Login Reward: +"," login reward: +")
    +num(coins)+" Coin 🎁");}
@@ -455,7 +460,8 @@ public class MainActivity extends Activity{
     if(!"spin".equals(screen))return;
     int[] prizes={10,25,50,50,100,100,200,500};
     int win=prizes[new Random().nextInt(prizes.length)];
-    sp().edit().putString("spin_day",todayKey()).apply();
+    sp().edit().putString("spin_day",todayKey())
+     .putInt("stat_spins",sp().getInt("stat_spins",0)+1).apply();
     addGarageCoins(win);playGameSound("star");
     alert(t("🎡 Spin Wheel","🎡 Spin Wheel"),
      t("🎉 আপনি জিতেছেন +","🎉 You won +")+num(win)+" Coin!\n🪙 "
@@ -2676,7 +2682,7 @@ public class MainActivity extends Activity{
     {t("📸 Score Share ও 🎵 নিজের Music","📸 Score share & 🎵 your music"),
      t("Score-এর ছবি বানিয়ে Share; Sound পেজে ▶ শুনুন Preview; ৬টি আলাদা Built-in Background Track (Calm/Arcade/Focus/Drive/Night/Energy); একসঙ্গে অনেক গান যোগ করে নিজের Playlist (Shuffle/Repeatসহ) Background Music হিসেবে শুধু গেমে","Share your score as an image; ▶ Preview on the Sound page; 6 distinct built-in background tracks (Calm/Arcade/Focus/Drive/Night/Energy); add many songs at once into your own playlist (with shuffle/repeat) as in-game background music"),yes},
     {t("🏆 Badge / Achievement","🏆 Badges / achievements"),
-     t("৫৩টি Badge, ৮টি Category — লক্ষ্য কঠিন, খেলে আনলক","53 badges in 8 categories — hard goals, unlock by playing"),
+     t("৮২টি Badge, ১০টি Category — লক্ষ্য কঠিন, খেলে আনলক","82 badges in 10 categories — hard goals, unlock by playing"),
      t("👑 সব Badge +\nGold Member Badge ও Lifetime Badge","👑 All badges +\nGold Member badge & Lifetime badge")}},
    {{t("🎨  Theme, Profile ও ভাষা","🎨  Themes, Profile & Language")},
     {t("Theme ও Accent Color","Themes & accent colours"),
@@ -4399,33 +4405,33 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   out.add(new Badge("⭐","Racing Score ১,৫০০","Racing Score 1,500","Car Racing-এ Score ১,৫০০+","Score 1,500+ in Car Racing",sp().getInt("best_racing",0)>=1500,prog.apply(sp().getInt("best_racing",0),1500),"racing"));
   out.add(new Badge("🎮","৫০ বার Car Racing","50 Racing Games","মোট ৫০ বার Car Racing খেলুন","Play 50 Car Racing games",sp().getInt("played_racing",0)>=50,prog.apply(sp().getInt("played_racing",0),50),"racing"));
   // Points milestones (harder but balanced, v4.8)
-  int[] pointGoals={15000,60000,120000,250000,600000,1250000};
-  String[] pointIcons={"⭐","🌟","💎","🏅","👑","💠"};
-  String[] pointBn={"১৫,০০০","৬০,০০০","১,২০,০০০","২,৫০,০০০","৬,০০,০০০","১২,৫০,০০০"};
-  String[] pointEn={"15,000","60,000","120,000","250,000","600,000","1,250,000"};
+  int[] pointGoals={15000,60000,120000,250000,600000,1250000,2500000};
+  String[] pointIcons={"⭐","🌟","💎","🏅","👑","💠","🔱"};
+  String[] pointBn={"১৫,০০০","৬০,০০০","১,২০,০০০","২,৫০,০০০","৬,০০,০০০","১২,৫০,০০০","২৫,০০,০০০"};
+  String[] pointEn={"15,000","60,000","120,000","250,000","600,000","1,250,000","2,500,000"};
   for(int i=0;i<pointGoals.length;i++){int goal=pointGoals[i];
    out.add(new Badge(pointIcons[i],pointBn[i]+" Points",pointEn[i]+" Points",
     "মোট "+pointBn[i]+" Points জমান","Earn "+pointEn[i]+" total points",
     pts>=goal,num(Math.min(pts,goal))+"/"+(bn()?pointBn[i]:pointEn[i]),"points"));}
   // Streak
-  int[] streakGoals={7,14,30,60,120,365};
-  String[] streakBn={"৭","১৪","৩০","৬০","১২০","৩৬৫"};
+  int[] streakGoals={7,14,30,60,120,365,730};
+  String[] streakBn={"৭","১৪","৩০","৬০","১২০","৩৬৫","৭৩০"};
   for(int i=0;i<streakGoals.length;i++){int g=streakGoals[i];
    out.add(new Badge(i<2?"🔥":"📅",streakBn[i]+" দিনের Streak",g+"-Day Streak",
     "টানা "+streakBn[i]+" দিন খেলুন","Play "+g+" days in a row",
     sp().getInt("best_streak",0)>=g,prog.apply(sp().getInt("best_streak",0),g),"streak"));}
   // Level (1,000 points per level since v4.8)
-  int[] levelGoals={3,5,10,20,35,50};
-  String[] levelBn={"৩","৫","১০","২০","৩৫","৫০"};
-  String[] levelIcons={"🌱","🚀","🏆","👑","💎","🌟"};
+  int[] levelGoals={3,5,10,20,35,50,75};
+  String[] levelBn={"৩","৫","১০","২০","৩৫","৫০","৭৫"};
+  String[] levelIcons={"🌱","🚀","🏆","👑","💎","🌟","🔱"};
   for(int i=0;i<levelGoals.length;i++){int g=levelGoals[i];
    out.add(new Badge(levelIcons[i],"Level "+levelBn[i],"Level "+g,
     "Level "+levelBn[i]+"-এ পৌঁছান","Reach Level "+g,
     level()>=g,prog.apply(level(),g),"level"));}
   // Games played / consistency
   out.add(new Badge("🎮","১০টি গেম","10 Games Finished","যেকোনো ১০টি গেম শেষ করুন","Finish any 10 games",played>=10,prog.apply(played,10),"games"));
-  int[] gameGoals={50,150,300,750,1500};
-  String[] gameBn={"৫০","১৫০","৩০০","৭৫০","১,৫০০"};
+  int[] gameGoals={50,150,300,750,1500,3000};
+  String[] gameBn={"৫০","১৫০","৩০০","৭৫০","১,৫০০","৩,০০০"};
   for(int i=0;i<gameGoals.length;i++){int g=gameGoals[i];
    out.add(new Badge("🎯",gameBn[i]+"টি গেম",g+" Games",
     "মোট "+gameBn[i]+"টি গেম খেলুন","Play "+g+" games total",
@@ -4434,6 +4440,44 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    sp().getInt("played_snake",0)),sp().getInt("played_racing",0));
   out.add(new Badge("🌈","সব গেম খেলোয়াড়","All-Games Player","৩টি গেমই অন্তত ১০ বার করে খেলুন","Play all 3 games at least 10 times each",allThree>=10,prog.apply(allThree,10),"games"));
   out.add(new Badge("📆","১০০ দিন খেলা","100 Days Played","মোট ১০০ দিন খেলুন","Play on 100 different days",sp().getInt("stat_days_played",0)>=100,prog.apply(sp().getInt("stat_days_played",0),100),"games"));
+  // v7.1: many more badges (82 total, 10 categories)
+  out.add(new Badge("🌌","২৫০টি জয়","250 Wins","Tic Tac Toe-তে ২৫০টি জয়","Win 250 Tic Tac Toe games",sp().getInt("ttt_wins",0)>=250,prog.apply(sp().getInt("ttt_wins",0),250),"tictactoe"));
+  out.add(new Badge("🔥","টানা ৫ জয়","5-Win Streak","Tic Tac Toe-তে টানা ৫টি জয়","Win 5 Tic Tac Toe games in a row",sp().getInt("ttt_best_streak",0)>=5,prog.apply(sp().getInt("ttt_best_streak",0),5),"tictactoe"));
+  out.add(new Badge("🎖️","Champion ৩ বার","Champion x3","Tic Tac Toe Tournament ৩ বার জিতুন","Win the Tic Tac Toe tournament 3 times",sp().getInt("ttt_champion_badges",0)>=3,prog.apply(sp().getInt("ttt_champion_badges",0),3),"tictactoe"));
+  out.add(new Badge("🐉","Snake Score ২,০০০","Snake Score 2,000","Snake-এ Score ২,০০০+","Score 2,000+ in Snake",sp().getInt("best_snake",0)>=2000,prog.apply(sp().getInt("best_snake",0),2000),"snake"));
+  out.add(new Badge("📏","লম্বা সাপ ৬০","Long Snake 60","Snake-এর দৈর্ঘ্য ৬০ করুন","Grow the snake to length 60",sp().getInt("best_snake_length",0)>=60,prog.apply(sp().getInt("best_snake_length",0),60),"snake"));
+  out.add(new Badge("🍽️","১,৫০০টি খাবার","1,500 Snake Foods","Snake-এ মোট ১,৫০০টি খাবার খান","Eat 1,500 foods in Snake in total",sp().getInt("stat_snake_food",0)>=1500,prog.apply(sp().getInt("stat_snake_food",0),1500),"snake"));
+  out.add(new Badge("🌍","মোট ৫০,০০০ মিটার","50,000 Metres Total","Car Racing-এ মোট ৫০,০০০ মিটার চালান","Drive 50,000 metres in total",sp().getInt("stat_racing_distance",0)>=50000,prog.apply(sp().getInt("stat_racing_distance",0),50000),"racing"));
+  out.add(new Badge("🪙","মোট ১,০০০ Coin","1,000 Coins Total","Car Racing-এ মোট ১,০০০টি Coin নিন","Collect 1,000 racing coins in total",sp().getInt("stat_racing_coins",0)>=1000,prog.apply(sp().getInt("stat_racing_coins",0),1000),"racing"));
+  out.add(new Badge("🏁","১০,০০০ মিটার","10,000 Metres","এক রেসে ১০,০০০ মিটার যান","Drive 10,000 metres in one race",sp().getInt("best_racing_distance",0)>=10000,prog.apply(sp().getInt("best_racing_distance",0),10000),"racing"));
+  out.add(new Badge("💨","১০০টি Overtake","100 Overtakes","এক রেসে ১০০টি গাড়ি পেছনে ফেলুন","Overtake 100 cars in one race",sp().getInt("best_racing_overtaken",0)>=100,prog.apply(sp().getInt("best_racing_overtaken",0),100),"racing"));
+  out.add(new Badge("🌈","সব গেমে ১০০ বার","100 Each Game","৩টি গেমই অন্তত ১০০ বার করে খেলুন","Play all 3 games at least 100 times each",allThree>=100,prog.apply(allThree,100),"games"));
+  out.add(new Badge("📆","৩৬৫ দিন খেলা","365 Days Played","মোট ৩৬৫ দিন খেলুন","Play on 365 different days",sp().getInt("stat_days_played",0)>=365,prog.apply(sp().getInt("stat_days_played",0),365),"games"));
+  // Mission & rewards
+  int[] missionGoals={10,50,150};String[] missionBn={"১০","৫০","১৫০"};
+  for(int i=0;i<missionGoals.length;i++){int g=missionGoals[i];
+   out.add(new Badge("🎯",missionBn[i]+"টি Daily Mission",g+" Daily Missions",
+    "মোট "+missionBn[i]+"টি Daily Mission শেষ করুন","Complete "+g+" Daily Missions in total",
+    sp().getInt("stat_missions_done",0)>=g,prog.apply(sp().getInt("stat_missions_done",0),g),"missions"));}
+  out.add(new Badge("📅","Weekly Challenge ৪ বার","Weekly Challenge x4","Weekly Challenge ৪ বার শেষ করুন","Complete the Weekly Challenge 4 times",sp().getInt("stat_weekly_done",0)>=4,prog.apply(sp().getInt("stat_weekly_done",0),4),"missions"));
+  out.add(new Badge("🏆","Weekly Challenge ১২ বার","Weekly Challenge x12","Weekly Challenge ১২ বার শেষ করুন","Complete the Weekly Challenge 12 times",sp().getInt("stat_weekly_done",0)>=12,prog.apply(sp().getInt("stat_weekly_done",0),12),"missions"));
+  out.add(new Badge("📆","Login Reward ৩০ বার","30 Login Rewards","Login Reward ৩০ বার নিন","Claim the login reward 30 times",sp().getInt("stat_login_claims",0)>=30,prog.apply(sp().getInt("stat_login_claims",0),30),"missions"));
+  out.add(new Badge("🎡","Spin Wheel ৩০ বার","30 Spin Wheels","Spin Wheel ৩০ বার ঘোরান","Spin the wheel 30 times",sp().getInt("stat_spins",0)>=30,prog.apply(sp().getInt("stat_spins",0),30),"missions"));
+  // Garage & collection
+  java.util.function.BiFunction<String,Integer,Integer> ownedCount=(key,n)->{
+   int c=0;for(int i=0;i<n;i++)if(shopOwned(key,i))c++;return c;};
+  int carTypes=ownedCount.apply("garage_types_owned",GARAGE_TYPE_COST.length);
+  int carColors=ownedCount.apply("garage_colors_owned",GARAGE_COLOR_COST.length);
+  int horns=ownedCount.apply("garage_horns_owned",HORN_COST.length);
+  int skins=ownedCount.apply("snake_skin_",SNAKE_SKIN_COST.length);
+  int themes=ownedCount.apply("ttt_theme_",TTT_THEME_COST.length);
+  int coinsMax=Math.max(sp().getInt("stat_garage_coins_max",0),garageCoins());
+  out.add(new Badge("🚗","৩ ধরনের গাড়ি","3 Car Types","Garage-এ ৩ ধরনের গাড়ি কিনুন","Own 3 car types in the Garage",carTypes>=3,prog.apply(carTypes,3),"garage"));
+  out.add(new Badge("🎨","৫টি গাড়ির রং","5 Car Colours","Garage-এ ৫টি গাড়ির রং কিনুন","Own 5 car colours in the Garage",carColors>=5,prog.apply(carColors,5),"garage"));
+  out.add(new Badge("📯","৩ ধরনের Horn","3 Horn Types","Garage-এ ৩ ধরনের Horn কিনুন","Own 3 horn types in the Garage",horns>=3,prog.apply(horns,3),"garage"));
+  out.add(new Badge("🐍","৩টি Snake Skin","3 Snake Skins","Garage-এ ৩টি Snake Skin কিনুন","Own 3 Snake skins in the Garage",skins>=3,prog.apply(skins,3),"garage"));
+  out.add(new Badge("❌⭕","৩টি X/O Theme","3 X/O Themes","Garage-এ ৩টি Tic Tac Toe Theme কিনুন","Own 3 Tic Tac Toe themes in the Garage",themes>=3,prog.apply(themes,3),"garage"));
+  out.add(new Badge("🪙","৫,০০০ Coin জমানো","5,000 Coins Saved","একসঙ্গে ৫,০০০ Garage Coin জমান","Hold 5,000 Garage coins at once",coinsMax>=5000,prog.apply(coinsMax,5000),"garage"));
   // Gold Member (once earned, badge stays earned even after expiry)
   if(goldTier()>sp().getInt("gold_ever_tier",0))
    sp().edit().putInt("gold_ever_tier",goldTier()).apply();
@@ -4462,6 +4506,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    {"racing","🏎️ Car Racing"},
    {"points",t("⭐ Points","⭐ Points")},{"streak",t("🔥 Streak","🔥 Streak")},
    {"level",t("🏆 Level","🏆 Level")},{"games",t("🎮 গেম খেলা","🎮 Games Played")},
+   {"missions",t("🎯 Mission ও Reward","🎯 Missions & Rewards")},
+   {"garage",t("🛠️ Garage ও Collection","🛠️ Garage & Collection")},
    {"gold",t("👑 Gold Member","👑 Gold Member")}};
   List<Badge> allBadges=badges();
   for(String[] g:groups){int total=0,got=0;

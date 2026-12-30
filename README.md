@@ -297,7 +297,7 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
 ## v6.3 — Puzzle বাদ, Premium Home, Shop Preview ও Full Bug Fix
 
 - 🧩 Puzzle গেম পুরো App থেকে বাদ — এখন ৩টি গেম: Car Racing, Snake,
-  Tic Tac Toe (৫৩টি Badge, ৮টি Category)। পুরোনো Points/Level কমবে না
+  Tic Tac Toe (৮২টি Badge, ১০টি Category)। পুরোনো Points/Level কমবে না
 - 🛒 Coin Shop/Garage/সব Setup Screen এখন পুরো Scroll হয়, Option ছোট
   Compact — এক পেজে ধরানোর মতো; নিচের Button আর কেটে যায় না
 - 🚗 Coin Shop/Garage-এ গাড়ির আসল Preview + দাম সবসময় দেখা যায়;
@@ -370,3 +370,14 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
 **v7.0:** 📯 Horn ঠিক — SoundPool autoPause-এর পর autoResume না থাকায় Horn চুপ থাকত; এখন সব Sound Style-এ আসল bundled Horn বাজবে, Race শুরুর আগে/Pause অবস্থায় চাপলেও শব্দ হবে। ⛽ Fuel Bottle তুললে Tank পুরো Full (১০০%) ভরবে। 🏁 Race Mode-এর Finish Line সাজানো — Checkered Line, সোনালি Arch, FINISH Banner ও রঙিন Bunting, কাছে এলে বড় হয়ে আসবে। 🏆 Race Prize Position অনুযায়ী — 🥇১ম ৫০০, 🥈২য় ৩৫০, 🥉৩য় ২৫০, ৪র্থ ১৫০, ৫ম ৮০ Coin + Bonus Score; শেষে Medal, Final Standings ও Prize তালিকাসহ Summary।
  Normal Drive-এও Performance (দূরত্ব + Overtake×২৫) অনুযায়ী Grade Prize — 👑S ৪০০, 🥇A ৩০০, 🥈B ২২০, 🥉C ১৫০, 🎖️D ৯০, 🏅E ৫০ Coin, শেষে Summary।
  Garage-এ Coin দিয়ে ৬ ধরনের Horn কেনা যাবে — 📯 Classic (Free), 🚛 Truck ৮০, 🏎️ Sports ১২০, 🎵 Musical ১৮০, 🚂 Train ২৫০, 👑 Royal ৩৫০ Coin (Premium/Gold-এ ৫০% ছাড়), কেনার আগে Preview শোনা যাবে।
+
+**v7.1:** 🏆 Achievement-এ আরও অনেক Badge — এখন মোট **৮২টি Badge, ১০টি
+Category** (আগে ৫৩টি, ৮টি)। নতুন দুটি Category: 🎯 Mission ও Reward
+(Daily Mission ১০/৫০/১৫০, Weekly Challenge ৪/১২ বার, Login Reward ৩০ বার,
+Spin Wheel ৩০ বার) আর 🛠️ Garage ও Collection (৩ ধরনের গাড়ি, ৫টি রং,
+৩ ধরনের Horn, ৩টি Snake Skin, ৩টি X/O Theme, একসঙ্গে ৫,০০০ Coin)।
+সঙ্গে Tic Tac Toe-তে ২৫০ জয়/টানা ৫ জয়/Champion ৩ বার, Snake-এ Score
+২,০০০/দৈর্ঘ্য ৬০/মোট ১,৫০০ খাবার, Car Racing-এ মোট ৫০,০০০ মিটার/মোট
+১,০০০ Coin/এক রেসে ১০,০০০ মিটার/১০০ Overtake, Points ২৫,০০,০০০,
+Streak ৭৩০ দিন, Level ৭৫, মোট ৩,০০০ গেম, সব গেমে ১০০ বার করে ও ৩৬৫
+দিন খেলার Badge। নতুন Badge আনলক হলেই আগের মতো Points বোনাস পাওয়া যাবে।
