@@ -1,0 +1,2662 @@
+[
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "প্রাচীন অলিম্পিক গেমস প্রথম কত খ্রিস্টপূর্বাব্দে অনুষ্ঠিত হয়?",
+  "qEn": "In which year BC were the ancient Olympic Games first held?",
+  "bn": [
+   "৭৭৬ খ্রিস্টপূর্বাব্দ",
+   "৫০০ খ্রিস্টপূর্বাব্দ",
+   "৩৩৬ খ্রিস্টপূর্বাব্দ",
+   "১০০ খ্রিস্টপূর্বাব্দ"
+  ],
+  "en": [
+   "776 BC",
+   "500 BC",
+   "336 BC",
+   "100 BC"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "পশ্চিম রোমান সাম্রাজ্যের পতন হয় কত সালে?",
+  "qEn": "In which year did the Western Roman Empire fall?",
+  "bn": [
+   "৪৭৬ সাল",
+   "৩৩০ সাল",
+   "৬৪১ সাল",
+   "৮০০ সাল"
+  ],
+  "en": [
+   "476 AD",
+   "330 AD",
+   "641 AD",
+   "800 AD"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "মহান আলেকজান্ডার কোথায় মারা যান?",
+  "qEn": "Where did Alexander the Great die?",
+  "bn": [
+   "ব্যাবিলন",
+   "এথেন্স",
+   "আলেকজান্দ্রিয়া",
+   "পার্সেপোলিস"
+  ],
+  "en": [
+   "Babylon",
+   "Athens",
+   "Alexandria",
+   "Persepolis"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "দিল্লি সালতানাতের প্রতিষ্ঠাতা কে?",
+  "qEn": "Who founded the Delhi Sultanate?",
+  "bn": [
+   "কুতুবউদ্দিন আইবক",
+   "ইলতুৎমিশ",
+   "আলাউদ্দিন খলজি",
+   "মুহাম্মদ বিন তুঘলক"
+  ],
+  "en": [
+   "Qutb-ud-Din Aibak",
+   "Iltutmish",
+   "Alauddin Khalji",
+   "Muhammad bin Tughluq"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "হলদিঘাটের যুদ্ধ হয় কত সালে?",
+  "qEn": "In which year was the Battle of Haldighati fought?",
+  "bn": [
+   "১৫৭৬ সাল",
+   "১৫২৬ সাল",
+   "১৫৫৬ সাল",
+   "১৬০৫ সাল"
+  ],
+  "en": [
+   "1576",
+   "1526",
+   "1556",
+   "1605"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "মারাঠা সাম্রাজ্যের প্রতিষ্ঠাতা কে?",
+  "qEn": "Who founded the Maratha Empire?",
+  "bn": [
+   "শিবাজী",
+   "বাজিরাও",
+   "সম্ভাজি",
+   "শাহু"
+  ],
+  "en": [
+   "Shivaji",
+   "Bajirao",
+   "Sambhaji",
+   "Shahu"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "ব্রিটিশ ইস্ট ইন্ডিয়া কোম্পানি প্রতিষ্ঠিত হয় কত সালে?",
+  "qEn": "In which year was the British East India Company founded?",
+  "bn": [
+   "১৬০০ সাল",
+   "১৪৯৮ সাল",
+   "১৬৫০ সাল",
+   "১৭০৭ সাল"
+  ],
+  "en": [
+   "1600",
+   "1498",
+   "1650",
+   "1707"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "পাল বংশের প্রতিষ্ঠাতা কে?",
+  "qEn": "Who founded the Pala dynasty?",
+  "bn": [
+   "গোপাল",
+   "ধর্মপাল",
+   "দেবপাল",
+   "মহীপাল"
+  ],
+  "en": [
+   "Gopala",
+   "Dharmapala",
+   "Devapala",
+   "Mahipala"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "রাজা শশাঙ্কের রাজধানী কোথায় ছিল?",
+  "qEn": "Where was King Shashanka's capital?",
+  "bn": [
+   "কর্ণসুবর্ণ",
+   "পুণ্ড্রনগর",
+   "গৌড়",
+   "সমতট"
+  ],
+  "en": [
+   "Karnasubarna",
+   "Pundranagar",
+   "Gaur",
+   "Samatata"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "বারো ভূঁইয়ার প্রধান নেতা কে ছিলেন?",
+  "qEn": "Who was the chief leader of the Baro Bhuiyans?",
+  "bn": [
+   "ঈশা খাঁ",
+   "কেদার রায়",
+   "প্রতাপাদিত্য",
+   "মুসা খাঁ"
+  ],
+  "en": [
+   "Isa Khan",
+   "Kedar Roy",
+   "Pratapaditya",
+   "Musa Khan"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "বাংলার মুঘল সুবাদার শায়েস্তা খাঁ কোন সম্রাটের আমলে দায়িত্ব পালন করেন?",
+  "qEn": "Under which emperor did Shaista Khan serve as Mughal governor of Bengal?",
+  "bn": [
+   "আওরঙ্গজেব",
+   "আকবর",
+   "জাহাঙ্গীর",
+   "শাহজাহান"
+  ],
+  "en": [
+   "Aurangzeb",
+   "Akbar",
+   "Jahangir",
+   "Shah Jahan"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "ভাষা আন্দোলনে ছাত্রদের ওপর গুলি চলে কোন তারিখে?",
+  "qEn": "On which date were students shot during the Language Movement?",
+  "bn": [
+   "২১ ফেব্রুয়ারি ১৯৫২",
+   "২১ ফেব্রুয়ারি ১৯৪৮",
+   "১১ মার্চ ১৯৪৮",
+   "২৬ ফেব্রুয়ারি ১৯৫২"
+  ],
+  "en": [
+   "21 February 1952",
+   "21 February 1948",
+   "11 March 1948",
+   "26 February 1952"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "১৯৫৪ সালে যুক্তফ্রন্ট সরকারের মুখ্যমন্ত্রী কে ছিলেন?",
+  "qEn": "Who was the Chief Minister of the United Front government in 1954?",
+  "bn": [
+   "এ কে ফজলুল হক",
+   "হোসেন শহীদ সোহরাওয়ার্দী",
+   "মওলানা ভাসানী",
+   "আতাউর রহমান খান"
+  ],
+  "en": [
+   "A. K. Fazlul Huq",
+   "Huseyn Shaheed Suhrawardy",
+   "Maulana Bhasani",
+   "Ataur Rahman Khan"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "পাকিস্তানে আইয়ুব খান সামরিক শাসন জারি করেন কত সালে?",
+  "qEn": "In which year did Ayub Khan impose martial law in Pakistan?",
+  "bn": [
+   "১৯৫৮ সাল",
+   "১৯৫৪ সাল",
+   "১৯৬২ সাল",
+   "১৯৬৯ সাল"
+  ],
+  "en": [
+   "1958",
+   "1954",
+   "1962",
+   "1969"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "বঙ্গবন্ধুর ৭ মার্চের ভাষণ কোথায় দেওয়া হয়?",
+  "qEn": "Where was Bangabandhu's 7 March speech delivered?",
+  "bn": [
+   "রেসকোর্স ময়দান, ঢাকা",
+   "পল্টন ময়দান, ঢাকা",
+   "লালদীঘি ময়দান, চট্টগ্রাম",
+   "ঢাকা বিশ্ববিদ্যালয়"
+  ],
+  "en": [
+   "Racecourse Ground, Dhaka",
+   "Paltan Ground, Dhaka",
+   "Laldighi Ground, Chattogram",
+   "University of Dhaka"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "মুজিবনগর সরকার শপথ নেয় কোন তারিখে?",
+  "qEn": "On which date did the Mujibnagar Government take oath?",
+  "bn": [
+   "১৭ এপ্রিল ১৯৭১",
+   "১০ এপ্রিল ১৯৭১",
+   "২৫ মার্চ ১৯৭১",
+   "১৬ ডিসেম্বর ১৯৭১"
+  ],
+  "en": [
+   "17 April 1971",
+   "10 April 1971",
+   "25 March 1971",
+   "16 December 1971"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "হিরোশিমায় পারমাণবিক বোমা ফেলা হয় কোন তারিখে?",
+  "qEn": "On which date was the atomic bomb dropped on Hiroshima?",
+  "bn": [
+   "৬ আগস্ট ১৯৪৫",
+   "৯ আগস্ট ১৯৪৫",
+   "২ সেপ্টেম্বর ১৯৪৫",
+   "৭ ডিসেম্বর ১৯৪১"
+  ],
+  "en": [
+   "6 August 1945",
+   "9 August 1945",
+   "2 September 1945",
+   "7 December 1941"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "বাংলাদেশকে প্রথম স্বীকৃতি দেয় কোন দেশ?",
+  "qEn": "Which country first recognised Bangladesh?",
+  "bn": [
+   "ভুটান",
+   "ভারত",
+   "নেপাল",
+   "শ্রীলঙ্কা"
+  ],
+  "en": [
+   "Bhutan",
+   "India",
+   "Nepal",
+   "Sri Lanka"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "বাংলাদেশ জাতিসংঘের সদস্য হয় কত সালে?",
+  "qEn": "In which year did Bangladesh join the United Nations?",
+  "bn": [
+   "১৯৭৪ সাল",
+   "১৯৭১ সাল",
+   "১৯৭২ সাল",
+   "১৯৭৫ সাল"
+  ],
+  "en": [
+   "1974",
+   "1971",
+   "1972",
+   "1975"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "স্বাধীন বাংলাদেশের প্রথম জাতীয় সংসদ নির্বাচন হয় কত সালে?",
+  "qEn": "In which year was independent Bangladesh's first national election held?",
+  "bn": [
+   "১৯৭৩ সাল",
+   "১৯৭২ সাল",
+   "১৯৭৫ সাল",
+   "১৯৭৯ সাল"
+  ],
+  "en": [
+   "1973",
+   "1972",
+   "1975",
+   "1979"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "কাগজ আবিষ্কারের জন্য বিখ্যাত চীনা উদ্ভাবক কে?",
+  "qEn": "Which Chinese inventor is famous for inventing paper?",
+  "bn": [
+   "কাই লুন",
+   "বি শেং",
+   "ঝাং হেং",
+   "সুন জু"
+  ],
+  "en": [
+   "Cai Lun",
+   "Bi Sheng",
+   "Zhang Heng",
+   "Sun Tzu"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "বারুদ প্রথম আবিষ্কৃত হয় কোন দেশে?",
+  "qEn": "In which country was gunpowder first invented?",
+  "bn": [
+   "চীন",
+   "ভারত",
+   "আরব",
+   "গ্রিস"
+  ],
+  "en": [
+   "China",
+   "India",
+   "Arabia",
+   "Greece"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "ইউরোপে রেনেসাঁস (নবজাগরণ) শুরু হয় কোন দেশে?",
+  "qEn": "In which country did the European Renaissance begin?",
+  "bn": [
+   "ইতালি",
+   "ফ্রান্স",
+   "স্পেন",
+   "ইংল্যান্ড"
+  ],
+  "en": [
+   "Italy",
+   "France",
+   "Spain",
+   "England"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "মার্টিন লুথার তাঁর ৯৫ দফা প্রস্তাব প্রকাশ করেন কত সালে?",
+  "qEn": "In which year did Martin Luther publish his 95 Theses?",
+  "bn": [
+   "১৫১৭ সাল",
+   "১৪৯২ সাল",
+   "১৫৪৫ সাল",
+   "১৬০০ সাল"
+  ],
+  "en": [
+   "1517",
+   "1492",
+   "1545",
+   "1600"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "স্প্যানিশ আর্মাডা পরাজিত হয় কত সালে?",
+  "qEn": "In which year was the Spanish Armada defeated?",
+  "bn": [
+   "১৫৮৮ সাল",
+   "১৫০০ সাল",
+   "১৬০৩ সাল",
+   "১৬৬৬ সাল"
+  ],
+  "en": [
+   "1588",
+   "1500",
+   "1603",
+   "1666"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "আমেরিকার গৃহযুদ্ধ শেষ হয় কত সালে?",
+  "qEn": "In which year did the American Civil War end?",
+  "bn": [
+   "১৮৬৫ সাল",
+   "১৮৬১ সাল",
+   "১৮৭০ সাল",
+   "১৮৭৭ সাল"
+  ],
+  "en": [
+   "1865",
+   "1861",
+   "1870",
+   "1877"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "আর্চডিউক ফ্রান্‌ৎস ফার্দিনান্দকে হত্যা করা হয় কোন শহরে?",
+  "qEn": "In which city was Archduke Franz Ferdinand assassinated?",
+  "bn": [
+   "সারায়েভো",
+   "ভিয়েনা",
+   "বেলগ্রেড",
+   "প্রাগ"
+  ],
+  "en": [
+   "Sarajevo",
+   "Vienna",
+   "Belgrade",
+   "Prague"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "লীগ অব নেশনস প্রতিষ্ঠিত হয় কত সালে?",
+  "qEn": "In which year was the League of Nations founded?",
+  "bn": [
+   "১৯২০ সাল",
+   "১৯১৪ সাল",
+   "১৯১৮ সাল",
+   "১৯৪৫ সাল"
+  ],
+  "en": [
+   "1920",
+   "1914",
+   "1918",
+   "1945"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "কোরীয় যুদ্ধ শুরু হয় কত সালে?",
+  "qEn": "In which year did the Korean War begin?",
+  "bn": [
+   "১৯৫০ সাল",
+   "১৯৪৫ সাল",
+   "১৯৫৩ সাল",
+   "১৯৬০ সাল"
+  ],
+  "en": [
+   "1950",
+   "1945",
+   "1953",
+   "1960"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "ভিয়েতনাম যুদ্ধ শেষ হয় কত সালে?",
+  "qEn": "In which year did the Vietnam War end?",
+  "bn": [
+   "১৯৭৫ সাল",
+   "১৯৬৮ সাল",
+   "১৯৭৩ সাল",
+   "১৯৮০ সাল"
+  ],
+  "en": [
+   "1975",
+   "1968",
+   "1973",
+   "1980"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "কিউবান ক্ষেপণাস্ত্র সংকট হয় কত সালে?",
+  "qEn": "In which year was the Cuban Missile Crisis?",
+  "bn": [
+   "১৯৬২ সাল",
+   "১৯৫৯ সাল",
+   "১৯৬৫ সাল",
+   "১৯৭০ সাল"
+  ],
+  "en": [
+   "1962",
+   "1959",
+   "1965",
+   "1970"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "নেলসন ম্যান্ডেলা দক্ষিণ আফ্রিকার প্রেসিডেন্ট হন কত সালে?",
+  "qEn": "In which year did Nelson Mandela become President of South Africa?",
+  "bn": [
+   "১৯৯৪ সাল",
+   "১৯৯০ সাল",
+   "১৯৯২ সাল",
+   "১৯৯৯ সাল"
+  ],
+  "en": [
+   "1994",
+   "1990",
+   "1992",
+   "1999"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "ভারতের প্রথম প্রধানমন্ত্রী কে ছিলেন?",
+  "qEn": "Who was the first Prime Minister of India?",
+  "bn": [
+   "জওহরলাল নেহরু",
+   "মহাত্মা গান্ধী",
+   "সর্দার প্যাটেল",
+   "লাল বাহাদুর শাস্ত্রী"
+  ],
+  "en": [
+   "Jawaharlal Nehru",
+   "Mahatma Gandhi",
+   "Sardar Patel",
+   "Lal Bahadur Shastri"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "গণপ্রজাতন্ত্রী চীন প্রতিষ্ঠিত হয় কত সালে?",
+  "qEn": "In which year was the People's Republic of China founded?",
+  "bn": [
+   "১৯৪৯ সাল",
+   "১৯১১ সাল",
+   "১৯৩৭ সাল",
+   "১৯৫৫ সাল"
+  ],
+  "en": [
+   "1949",
+   "1911",
+   "1937",
+   "1955"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইতিহাস",
+  "catEn": "History",
+  "qBn": "জাপানে মেইজি পুনরুদ্ধার শুরু হয় কত সালে?",
+  "qEn": "In which year did the Meiji Restoration begin in Japan?",
+  "bn": [
+   "১৮৬৮ সাল",
+   "১৮৫৩ সাল",
+   "১৮৮৯ সাল",
+   "১৯০৫ সাল"
+  ],
+  "en": [
+   "1868",
+   "1853",
+   "1889",
+   "1905"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘ঘরে বাইরে’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Ghare Baire'?",
+  "bn": [
+   "রবীন্দ্রনাথ ঠাকুর",
+   "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "বঙ্কিমচন্দ্র চট্টোপাধ্যায়",
+   "মানিক বন্দ্যোপাধ্যায়"
+  ],
+  "en": [
+   "Rabindranath Tagore",
+   "Sarat Chandra Chattopadhyay",
+   "Bankim Chandra Chattopadhyay",
+   "Manik Bandopadhyay"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘রক্তকরবী’ নাটকের রচয়িতা কে?",
+  "qEn": "Who wrote the play 'Raktakarabi'?",
+  "bn": [
+   "রবীন্দ্রনাথ ঠাকুর",
+   "কাজী নজরুল ইসলাম",
+   "দ্বিজেন্দ্রলাল রায়",
+   "মুনীর চৌধুরী"
+  ],
+  "en": [
+   "Rabindranath Tagore",
+   "Kazi Nazrul Islam",
+   "Dwijendralal Roy",
+   "Munier Chowdhury"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘ধূসর পাণ্ডুলিপি’ কাব্যগ্রন্থের কবি কে?",
+  "qEn": "Who is the poet of 'Dhushor Pandulipi'?",
+  "bn": [
+   "জীবনানন্দ দাশ",
+   "আল মাহমুদ",
+   "শামসুর রাহমান",
+   "সুকান্ত ভট্টাচার্য"
+  ],
+  "en": [
+   "Jibanananda Das",
+   "Al Mahmud",
+   "Shamsur Rahman",
+   "Sukanta Bhattacharya"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘ইছামতী’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Ichhamati'?",
+  "bn": [
+   "বিভূতিভূষণ বন্দ্যোপাধ্যায়",
+   "তারাশঙ্কর বন্দ্যোপাধ্যায়",
+   "মানিক বন্দ্যোপাধ্যায়",
+   "শরৎচন্দ্র চট্টোপাধ্যায়"
+  ],
+  "en": [
+   "Bibhutibhushan Bandyopadhyay",
+   "Tarashankar Bandyopadhyay",
+   "Manik Bandopadhyay",
+   "Sarat Chandra Chattopadhyay"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘শ্রীকান্ত’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Srikanta'?",
+  "bn": [
+   "শরৎচন্দ্র চট্টোপাধ্যায়",
+   "রবীন্দ্রনাথ ঠাকুর",
+   "বঙ্কিমচন্দ্র চট্টোপাধ্যায়",
+   "প্রভাতকুমার মুখোপাধ্যায়"
+  ],
+  "en": [
+   "Sarat Chandra Chattopadhyay",
+   "Rabindranath Tagore",
+   "Bankim Chandra Chattopadhyay",
+   "Prabhat Kumar Mukhopadhyay"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘কপালকুণ্ডলা’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Kapalkundala'?",
+  "bn": [
+   "বঙ্কিমচন্দ্র চট্টোপাধ্যায়",
+   "মীর মশাররফ হোসেন",
+   "রমেশচন্দ্র দত্ত",
+   "দীনবন্ধু মিত্র"
+  ],
+  "en": [
+   "Bankim Chandra Chattopadhyay",
+   "Mir Mosharraf Hossain",
+   "Ramesh Chandra Dutt",
+   "Dinabandhu Mitra"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘শঙ্খনীল কারাগার’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Shankhanil Karagar'?",
+  "bn": [
+   "হুমায়ূন আহমেদ",
+   "আখতারুজ্জামান ইলিয়াস",
+   "হাসান আজিজুল হক",
+   "সেলিনা হোসেন"
+  ],
+  "en": [
+   "Humayun Ahmed",
+   "Akhtaruzzaman Elias",
+   "Hasan Azizul Huq",
+   "Selina Hossain"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘হাঙর নদী গ্রেনেড’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Hangor Nodi Grenade'?",
+  "bn": [
+   "সেলিনা হোসেন",
+   "রিজিয়া রহমান",
+   "জাহানারা ইমাম",
+   "সুফিয়া কামাল"
+  ],
+  "en": [
+   "Selina Hossain",
+   "Rizia Rahman",
+   "Jahanara Imam",
+   "Sufia Kamal"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘মা’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Maa'?",
+  "bn": [
+   "আনিসুল হক",
+   "হুমায়ূন আহমেদ",
+   "মুহম্মদ জাফর ইকবাল",
+   "ইমদাদুল হক মিলন"
+  ],
+  "en": [
+   "Anisul Hoque",
+   "Humayun Ahmed",
+   "Muhammed Zafar Iqbal",
+   "Imdadul Haq Milan"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘সারেং বউ’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Sareng Bou'?",
+  "bn": [
+   "শহীদুল্লা কায়সার",
+   "জহির রায়হান",
+   "আবু ইসহাক",
+   "সৈয়দ ওয়ালীউল্লাহ"
+  ],
+  "en": [
+   "Shahidullah Kaiser",
+   "Zahir Raihan",
+   "Abu Ishaq",
+   "Syed Waliullah"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘চাঁদের অমাবস্যা’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Chander Amabashya'?",
+  "bn": [
+   "সৈয়দ ওয়ালীউল্লাহ",
+   "শওকত ওসমান",
+   "আখতারুজ্জামান ইলিয়াস",
+   "আহমদ ছফা"
+  ],
+  "en": [
+   "Syed Waliullah",
+   "Shawkat Osman",
+   "Akhtaruzzaman Elias",
+   "Ahmed Sofa"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘আগুনপাখি’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Agunpakhi'?",
+  "bn": [
+   "হাসান আজিজুল হক",
+   "হুমায়ূন আহমেদ",
+   "আখতারুজ্জামান ইলিয়াস",
+   "সেলিনা হোসেন"
+  ],
+  "en": [
+   "Hasan Azizul Huq",
+   "Humayun Ahmed",
+   "Akhtaruzzaman Elias",
+   "Selina Hossain"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘সুলতানার স্বপ্ন’ (Sultana's Dream) গল্পের লেখক কে?",
+  "qEn": "Who wrote 'Sultana's Dream'?",
+  "bn": [
+   "বেগম রোকেয়া",
+   "সুফিয়া কামাল",
+   "কামিনী রায়",
+   "স্বর্ণকুমারী দেবী"
+  ],
+  "en": [
+   "Begum Rokeya",
+   "Sufia Kamal",
+   "Kamini Roy",
+   "Swarnakumari Devi"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘একেই কি বলে সভ্যতা?’ প্রহসনের রচয়িতা কে?",
+  "qEn": "Who wrote the farce 'Ekei Ki Bole Sabhyata?'?",
+  "bn": [
+   "মাইকেল মধুসূদন দত্ত",
+   "দীনবন্ধু মিত্র",
+   "গিরিশচন্দ্র ঘোষ",
+   "রবীন্দ্রনাথ ঠাকুর"
+  ],
+  "en": [
+   "Michael Madhusudan Dutt",
+   "Dinabandhu Mitra",
+   "Girish Chandra Ghosh",
+   "Rabindranath Tagore"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘স্বাধীনতা তুমি’ কবিতার কবি কে?",
+  "qEn": "Who wrote the poem 'Swadhinata Tumi'?",
+  "bn": [
+   "শামসুর রাহমান",
+   "আল মাহমুদ",
+   "নির্মলেন্দু গুণ",
+   "রফিক আজাদ"
+  ],
+  "en": [
+   "Shamsur Rahman",
+   "Al Mahmud",
+   "Nirmalendu Goon",
+   "Rafiq Azad"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘যে জলে আগুন জ্বলে’ কাব্যগ্রন্থের কবি কে?",
+  "qEn": "Who is the poet of 'Je Jole Agun Jole'?",
+  "bn": [
+   "হেলাল হাফিজ",
+   "রুদ্র মুহম্মদ শহীদুল্লাহ",
+   "আবুল হাসান",
+   "নির্মলেন্দু গুণ"
+  ],
+  "en": [
+   "Helal Hafiz",
+   "Rudra Muhammad Shahidullah",
+   "Abul Hasan",
+   "Nirmalendu Goon"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘সাঁঝের মায়া’ কাব্যগ্রন্থের কবি কে?",
+  "qEn": "Who is the poet of 'Sanjher Maya'?",
+  "bn": [
+   "সুফিয়া কামাল",
+   "বেগম রোকেয়া",
+   "কামিনী রায়",
+   "আহসান হাবীব"
+  ],
+  "en": [
+   "Sufia Kamal",
+   "Begum Rokeya",
+   "Kamini Roy",
+   "Ahsan Habib"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘পদ্মা মেঘনা যমুনা’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Padma Meghna Jamuna'?",
+  "bn": [
+   "আবু জাফর শামসুদ্দীন",
+   "শহীদুল্লা কায়সার",
+   "আবু ইসহাক",
+   "সরদার জয়েনউদ্দীন"
+  ],
+  "en": [
+   "Abu Jafar Shamsuddin",
+   "Shahidullah Kaiser",
+   "Abu Ishaq",
+   "Sardar Jainuddin"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘রোমিও অ্যান্ড জুলিয়েট’ নাটকের রচয়িতা কে?",
+  "qEn": "Who wrote the play 'Romeo and Juliet'?",
+  "bn": [
+   "উইলিয়াম শেকসপিয়র",
+   "ক্রিস্টোফার মার্লো",
+   "জন মিল্টন",
+   "জর্জ বার্নার্ড শ"
+  ],
+  "en": [
+   "William Shakespeare",
+   "Christopher Marlowe",
+   "John Milton",
+   "George Bernard Shaw"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘অলিভার টুইস্ট’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Oliver Twist'?",
+  "bn": [
+   "চার্লস ডিকেন্স",
+   "টমাস হার্ডি",
+   "জর্জ এলিয়ট",
+   "উইলিয়াম থ্যাকারে"
+  ],
+  "en": [
+   "Charles Dickens",
+   "Thomas Hardy",
+   "George Eliot",
+   "William Thackeray"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘এমা’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Emma'?",
+  "bn": [
+   "জেন অস্টেন",
+   "শার্লট ব্রন্টি",
+   "এমিলি ব্রন্টি",
+   "জর্জ এলিয়ট"
+  ],
+  "en": [
+   "Jane Austen",
+   "Charlotte Bronte",
+   "Emily Bronte",
+   "George Eliot"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘উদারিং হাইটস’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Wuthering Heights'?",
+  "bn": [
+   "এমিলি ব্রন্টি",
+   "শার্লট ব্রন্টি",
+   "অ্যান ব্রন্টি",
+   "জেন অস্টেন"
+  ],
+  "en": [
+   "Emily Bronte",
+   "Charlotte Bronte",
+   "Anne Bronte",
+   "Jane Austen"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘দ্য ইডিয়ট’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'The Idiot'?",
+  "bn": [
+   "ফিওদর দস্তয়েভস্কি",
+   "লিও তলস্তয়",
+   "আন্তন চেখভ",
+   "ইভান তুর্গেনেভ"
+  ],
+  "en": [
+   "Fyodor Dostoevsky",
+   "Leo Tolstoy",
+   "Anton Chekhov",
+   "Ivan Turgenev"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘দ্য চেরি অর্চার্ড’ নাটকের রচয়িতা কে?",
+  "qEn": "Who wrote the play 'The Cherry Orchard'?",
+  "bn": [
+   "আন্তন চেখভ",
+   "হেনরিক ইবসেন",
+   "ম্যাক্সিম গোর্কি",
+   "লিও তলস্তয়"
+  ],
+  "en": [
+   "Anton Chekhov",
+   "Henrik Ibsen",
+   "Maxim Gorky",
+   "Leo Tolstoy"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘আ ডলস হাউস’ নাটকের রচয়িতা কে?",
+  "qEn": "Who wrote the play 'A Doll's House'?",
+  "bn": [
+   "হেনরিক ইবসেন",
+   "আন্তন চেখভ",
+   "অগাস্ট স্ট্রিন্ডবার্গ",
+   "জর্জ বার্নার্ড শ"
+  ],
+  "en": [
+   "Henrik Ibsen",
+   "Anton Chekhov",
+   "August Strindberg",
+   "George Bernard Shaw"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘দ্য মেটামরফোসিস’ গল্পের লেখক কে?",
+  "qEn": "Who wrote 'The Metamorphosis'?",
+  "bn": [
+   "ফ্রান্‌ৎস কাফকা",
+   "আলবের কামু",
+   "জঁ-পল সার্ত্র",
+   "টমাস মান"
+  ],
+  "en": [
+   "Franz Kafka",
+   "Albert Camus",
+   "Jean-Paul Sartre",
+   "Thomas Mann"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘দ্য স্ট্রেঞ্জার’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'The Stranger'?",
+  "bn": [
+   "আলবের কামু",
+   "ফ্রান্‌ৎস কাফকা",
+   "জঁ-পল সার্ত্র",
+   "আন্দ্রে জিদ"
+  ],
+  "en": [
+   "Albert Camus",
+   "Franz Kafka",
+   "Jean-Paul Sartre",
+   "Andre Gide"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘আ ফেয়ারওয়েল টু আর্মস’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote 'A Farewell to Arms'?",
+  "bn": [
+   "আর্নেস্ট হেমিংওয়ে",
+   "এফ. স্কট ফিটজেরাল্ড",
+   "জন স্টাইনবেক",
+   "উইলিয়াম ফকনার"
+  ],
+  "en": [
+   "Ernest Hemingway",
+   "F. Scott Fitzgerald",
+   "John Steinbeck",
+   "William Faulkner"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘দ্য গ্রেপস অব র‍্যাথ’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote 'The Grapes of Wrath'?",
+  "bn": [
+   "জন স্টাইনবেক",
+   "আর্নেস্ট হেমিংওয়ে",
+   "উইলিয়াম ফকনার",
+   "হারপার লি"
+  ],
+  "en": [
+   "John Steinbeck",
+   "Ernest Hemingway",
+   "William Faulkner",
+   "Harper Lee"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘মিসেস ড্যালোওয়ে’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote the novel 'Mrs Dalloway'?",
+  "bn": [
+   "ভার্জিনিয়া উলফ",
+   "জেন অস্টেন",
+   "জেমস জয়েস",
+   "ডি. এইচ. লরেন্স"
+  ],
+  "en": [
+   "Virginia Woolf",
+   "Jane Austen",
+   "James Joyce",
+   "D. H. Lawrence"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘মার্ডার অন দ্য ওরিয়েন্ট এক্সপ্রেস’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote 'Murder on the Orient Express'?",
+  "bn": [
+   "আগাথা ক্রিস্টি",
+   "আর্থার কোনান ডয়েল",
+   "এডগার অ্যালান পো",
+   "ড্যাফনি ডু মরিয়ার"
+  ],
+  "en": [
+   "Agatha Christie",
+   "Arthur Conan Doyle",
+   "Edgar Allan Poe",
+   "Daphne du Maurier"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘দ্য ক্রনিকলস অব নার্নিয়া’ সিরিজের লেখক কে?",
+  "qEn": "Who wrote 'The Chronicles of Narnia' series?",
+  "bn": [
+   "সি. এস. লুইস",
+   "জে. আর. আর. টলকিন",
+   "জে. কে. রাউলিং",
+   "রোয়াল্ড ডাল"
+  ],
+  "en": [
+   "C. S. Lewis",
+   "J. R. R. Tolkien",
+   "J. K. Rowling",
+   "Roald Dahl"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘অ্যাডভেঞ্চারস অব হাকলবেরি ফিন’ উপন্যাসের লেখক কে?",
+  "qEn": "Who wrote 'Adventures of Huckleberry Finn'?",
+  "bn": [
+   "মার্ক টোয়েন",
+   "হারম্যান মেলভিল",
+   "নাথানিয়েল হথর্ন",
+   "জ্যাক লন্ডন"
+  ],
+  "en": [
+   "Mark Twain",
+   "Herman Melville",
+   "Nathaniel Hawthorne",
+   "Jack London"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "কবি পাবলো নেরুদা কোন দেশের?",
+  "qEn": "Poet Pablo Neruda was from which country?",
+  "bn": [
+   "চিলি",
+   "পেরু",
+   "মেক্সিকো",
+   "আর্জেন্টিনা"
+  ],
+  "en": [
+   "Chile",
+   "Peru",
+   "Mexico",
+   "Argentina"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাহিত্য",
+  "catEn": "Literature",
+  "qBn": "‘শ্রীকৃষ্ণকীর্তন’ কাব্যের রচয়িতা কে?",
+  "qEn": "Who wrote 'Shrikrishna Kirtan'?",
+  "bn": [
+   "বড়ু চণ্ডীদাস",
+   "বিজয় গুপ্ত",
+   "আলাওল",
+   "মুকুন্দরাম"
+  ],
+  "en": [
+   "Baru Chandidas",
+   "Bijay Gupta",
+   "Alaol",
+   "Mukundaram"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "বাষ্পীয় ইঞ্জিনের উন্নত রূপের জন্য বিখ্যাত উদ্ভাবক কে?",
+  "qEn": "Which inventor is famous for the improved steam engine?",
+  "bn": [
+   "জেমস ওয়াট",
+   "থমাস নিউকমেন",
+   "জর্জ স্টিফেনসন",
+   "রিচার্ড ট্রেভিথিক"
+  ],
+  "en": [
+   "James Watt",
+   "Thomas Newcomen",
+   "George Stephenson",
+   "Richard Trevithick"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "প্রথম সফল বাষ্পীয় লোকোমোটিভের জন্য বিখ্যাত প্রকৌশলী কে?",
+  "qEn": "Which engineer is famous for the early successful steam locomotive?",
+  "bn": [
+   "জর্জ স্টিফেনসন",
+   "জেমস ওয়াট",
+   "কার্ল বেঞ্জ",
+   "রুডলফ ডিজেল"
+  ],
+  "en": [
+   "George Stephenson",
+   "James Watt",
+   "Carl Benz",
+   "Rudolf Diesel"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "গরম বাতাসের বেলুন আবিষ্কার করেন কোন ভাইয়েরা?",
+  "qEn": "Which brothers invented the hot air balloon?",
+  "bn": [
+   "মঁগলফিয়ে ভাইয়েরা",
+   "রাইট ভাইয়েরা",
+   "লুমিয়ের ভাইয়েরা",
+   "গ্রিম ভাইয়েরা"
+  ],
+  "en": [
+   "The Montgolfier brothers",
+   "The Wright brothers",
+   "The Lumiere brothers",
+   "The Brothers Grimm"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "নিরাপদ লিফট (এলিভেটর) আবিষ্কারের জন্য বিখ্যাত কে?",
+  "qEn": "Who is famous for inventing the safety elevator?",
+  "bn": [
+   "এলিশা ওটিস",
+   "থমাস এডিসন",
+   "আলেকজান্ডার গ্রাহাম বেল",
+   "স্যামুয়েল মোর্স"
+  ],
+  "en": [
+   "Elisha Otis",
+   "Thomas Edison",
+   "Alexander Graham Bell",
+   "Samuel Morse"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "সেলাই মেশিনের পেটেন্টের জন্য বিখ্যাত উদ্ভাবক কে?",
+  "qEn": "Which inventor is famous for patenting the sewing machine?",
+  "bn": [
+   "এলিয়াস হাউ",
+   "আইজ্যাক সিঙ্গার",
+   "থমাস এডিসন",
+   "জন ডানলপ"
+  ],
+  "en": [
+   "Elias Howe",
+   "Isaac Singer",
+   "Thomas Edison",
+   "John Dunlop"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "স্টেথোস্কোপ আবিষ্কার করেন কে?",
+  "qEn": "Who invented the stethoscope?",
+  "bn": [
+   "রেনে লেনেক",
+   "এডওয়ার্ড জেনার",
+   "আলেকজান্ডার ফ্লেমিং",
+   "উইলহেল্ম রন্টগেন"
+  ],
+  "en": [
+   "Rene Laennec",
+   "Edward Jenner",
+   "Alexander Fleming",
+   "Wilhelm Roentgen"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "ব্যারোমিটার (বায়ুচাপ মাপার যন্ত্র) আবিষ্কার করেন কে?",
+  "qEn": "Who invented the barometer?",
+  "bn": [
+   "ইভানজেলিস্তা টরিচেলি",
+   "গ্যালিলিও গ্যালিলেই",
+   "আইজ্যাক নিউটন",
+   "ব্লেজ প্যাসকেল"
+  ],
+  "en": [
+   "Evangelista Torricelli",
+   "Galileo Galilei",
+   "Isaac Newton",
+   "Blaise Pascal"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "বৈদ্যুতিক ব্যাটারি আবিষ্কার করেন কে?",
+  "qEn": "Who invented the electric battery?",
+  "bn": [
+   "আলেসান্দ্রো ভোল্টা",
+   "মাইকেল ফ্যারাডে",
+   "আন্দ্রে অ্যাম্পিয়ার",
+   "জর্জ ওম"
+  ],
+  "en": [
+   "Alessandro Volta",
+   "Michael Faraday",
+   "Andre Ampere",
+   "Georg Ohm"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "এক মাইলে কত ফুট?",
+  "qEn": "How many feet are there in one mile?",
+  "bn": [
+   "৫,২৮০ ফুট",
+   "১,৭৬০ ফুট",
+   "৩,২৮০ ফুট",
+   "৬,০০০ ফুট"
+  ],
+  "en": [
+   "5,280 feet",
+   "1,760 feet",
+   "3,280 feet",
+   "6,000 feet"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "এক দিনে কত সেকেন্ড?",
+  "qEn": "How many seconds are there in one day?",
+  "bn": [
+   "৮৬,৪০০ সেকেন্ড",
+   "৩,৬০০ সেকেন্ড",
+   "৪৩,২০০ সেকেন্ড",
+   "১,৪৪০ সেকেন্ড"
+  ],
+  "en": [
+   "86,400 seconds",
+   "3,600 seconds",
+   "43,200 seconds",
+   "1,440 seconds"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "এক মিটারে কত মিলিমিটার?",
+  "qEn": "How many millimetres are there in one metre?",
+  "bn": [
+   "১,০০০",
+   "১০০",
+   "১০,০০০",
+   "৫০০"
+  ],
+  "en": [
+   "1,000",
+   "100",
+   "10,000",
+   "500"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "এক গ্রোসে কতটি জিনিস থাকে?",
+  "qEn": "How many items are there in one gross?",
+  "bn": [
+   "১৪৪টি",
+   "১২টি",
+   "১০০টি",
+   "৭২টি"
+  ],
+  "en": [
+   "144",
+   "12",
+   "100",
+   "72"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "বেকার্স ডজন বলতে কতটি বোঝায়?",
+  "qEn": "How many does a baker's dozen mean?",
+  "bn": [
+   "১৩টি",
+   "১০টি",
+   "১২টি",
+   "১৪টি"
+  ],
+  "en": [
+   "13",
+   "10",
+   "12",
+   "14"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "খাঁটি সোনা কত ক্যারেট হয়?",
+  "qEn": "How many karats is pure gold?",
+  "bn": [
+   "২৪ ক্যারেট",
+   "১৮ ক্যারেট",
+   "২২ ক্যারেট",
+   "২৫ ক্যারেট"
+  ],
+  "en": [
+   "24 karats",
+   "18 karats",
+   "22 karats",
+   "25 karats"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "শব্দের তীব্রতা মাপার একক কোনটি?",
+  "qEn": "What is the unit for measuring sound intensity?",
+  "bn": [
+   "ডেসিবেল",
+   "হার্টজ",
+   "ওয়াট",
+   "লুমেন"
+  ],
+  "en": [
+   "Decibel",
+   "Hertz",
+   "Watt",
+   "Lumen"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "তাপমাত্রার এসআই একক কোনটি?",
+  "qEn": "What is the SI unit of temperature?",
+  "bn": [
+   "কেলভিন",
+   "সেলসিয়াস",
+   "ফারেনহাইট",
+   "জুল"
+  ],
+  "en": [
+   "Kelvin",
+   "Celsius",
+   "Fahrenheit",
+   "Joule"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "আলোর তীব্রতার (দীপন প্রাবল্য) একক কোনটি?",
+  "qEn": "What is the unit of luminous intensity?",
+  "bn": [
+   "ক্যান্ডেলা",
+   "লুমেন",
+   "লাক্স",
+   "ওয়াট"
+  ],
+  "en": [
+   "Candela",
+   "Lumen",
+   "Lux",
+   "Watt"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "বৈদ্যুতিক আধানের একক কোনটি?",
+  "qEn": "What is the unit of electric charge?",
+  "bn": [
+   "কুলম্ব",
+   "অ্যাম্পিয়ার",
+   "ভোল্ট",
+   "ওম"
+  ],
+  "en": [
+   "Coulomb",
+   "Ampere",
+   "Volt",
+   "Ohm"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "কোন পাখি পেছনের দিকে উড়তে পারে?",
+  "qEn": "Which bird can fly backwards?",
+  "bn": [
+   "হামিংবার্ড",
+   "চড়ুই",
+   "কাক",
+   "পেঁচা"
+  ],
+  "en": [
+   "Hummingbird",
+   "Sparrow",
+   "Crow",
+   "Owl"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "কোন মাছের পুরুষটি ডিম বহন করে?",
+  "qEn": "In which fish does the male carry the eggs?",
+  "bn": [
+   "সি-হর্স (সমুদ্রঘোড়া)",
+   "হাঙর",
+   "রুই",
+   "ইলিশ"
+  ],
+  "en": [
+   "Seahorse",
+   "Shark",
+   "Rohu",
+   "Hilsa"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "গিরগিটি প্রধানত কীসের জন্য বিখ্যাত?",
+  "qEn": "Chameleons are mainly famous for what?",
+  "bn": [
+   "রং বদলানো",
+   "দ্রুত দৌড়ানো",
+   "উড়তে পারা",
+   "গান গাওয়া"
+  ],
+  "en": [
+   "Changing colour",
+   "Running fast",
+   "Flying",
+   "Singing"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "উদ্ভিদবিজ্ঞানের হিসেবে টমেটো আসলে কী?",
+  "qEn": "Botanically, a tomato is actually what?",
+  "bn": [
+   "ফল",
+   "সবজি",
+   "মূল",
+   "পাতা"
+  ],
+  "en": [
+   "A fruit",
+   "A vegetable",
+   "A root",
+   "A leaf"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "চিনাবাদাম কোন ধরনের উদ্ভিদের ফল?",
+  "qEn": "Peanuts belong to which plant group?",
+  "bn": [
+   "শিম জাতীয় (লেগিউম)",
+   "ঘাস জাতীয়",
+   "কন্দ জাতীয়",
+   "লতা জাতীয়"
+  ],
+  "en": [
+   "Legume family",
+   "Grass family",
+   "Tuber family",
+   "Vine family"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "রেশম পোকা প্রধানত কোন গাছের পাতা খায়?",
+  "qEn": "Silkworms mainly eat the leaves of which tree?",
+  "bn": [
+   "তুঁত গাছ",
+   "আম গাছ",
+   "কাঁঠাল গাছ",
+   "বাঁশ"
+  ],
+  "en": [
+   "Mulberry tree",
+   "Mango tree",
+   "Jackfruit tree",
+   "Bamboo"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "বাঁশ কোন ধরনের উদ্ভিদ?",
+  "qEn": "Bamboo belongs to which plant family?",
+  "bn": [
+   "ঘাস জাতীয়",
+   "গাছ জাতীয় কাঠ",
+   "লতা",
+   "গুল্ম"
+  ],
+  "en": [
+   "Grass family",
+   "Woody tree",
+   "Vine",
+   "Shrub"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "ভেনাস ফ্লাইট্র্যাপ উদ্ভিদ কী ধরে খায়?",
+  "qEn": "What does the Venus flytrap plant catch and eat?",
+  "bn": [
+   "পতঙ্গ",
+   "ছোট পাখি",
+   "মাছ",
+   "ব্যাঙ"
+  ],
+  "en": [
+   "Insects",
+   "Small birds",
+   "Fish",
+   "Frogs"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "বিশ্বের সবচেয়ে বড় ফুল কোনটি?",
+  "qEn": "Which is the largest flower in the world?",
+  "bn": [
+   "র‍্যাফ্লেশিয়া",
+   "সূর্যমুখী",
+   "পদ্ম",
+   "গোলাপ"
+  ],
+  "en": [
+   "Rafflesia",
+   "Sunflower",
+   "Lotus",
+   "Rose"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "বিশ্বের সবচেয়ে লম্বা গাছের প্রজাতি কোনটি?",
+  "qEn": "Which is the tallest tree species in the world?",
+  "bn": [
+   "কোস্ট রেডউড",
+   "বাওবাব",
+   "ইউক্যালিপটাস",
+   "সিকোইয়া জায়ান্ট"
+  ],
+  "en": [
+   "Coast redwood",
+   "Baobab",
+   "Eucalyptus",
+   "Giant sequoia"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "চা গাছের উৎপত্তি কোন দেশে?",
+  "qEn": "Tea originated in which country?",
+  "bn": [
+   "চীন",
+   "ভারত",
+   "শ্রীলঙ্কা",
+   "জাপান"
+  ],
+  "en": [
+   "China",
+   "India",
+   "Sri Lanka",
+   "Japan"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "কফির উৎপত্তি কোন দেশে বলে মনে করা হয়?",
+  "qEn": "Coffee is believed to have originated in which country?",
+  "bn": [
+   "ইথিওপিয়া",
+   "ব্রাজিল",
+   "কলম্বিয়া",
+   "ভিয়েতনাম"
+  ],
+  "en": [
+   "Ethiopia",
+   "Brazil",
+   "Colombia",
+   "Vietnam"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "কিমচি কোন দেশের বিখ্যাত খাবার?",
+  "qEn": "Kimchi is a famous food of which country?",
+  "bn": [
+   "কোরিয়া",
+   "জাপান",
+   "চীন",
+   "থাইল্যান্ড"
+  ],
+  "en": [
+   "Korea",
+   "Japan",
+   "China",
+   "Thailand"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "পায়েয়া (পায়েলা) কোন দেশের বিখ্যাত খাবার?",
+  "qEn": "Paella is a famous food of which country?",
+  "bn": [
+   "স্পেন",
+   "ইতালি",
+   "ফ্রান্স",
+   "পর্তুগাল"
+  ],
+  "en": [
+   "Spain",
+   "Italy",
+   "France",
+   "Portugal"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "ভ্যানিলা পাওয়া যায় কোন ধরনের উদ্ভিদ থেকে?",
+  "qEn": "Vanilla comes from which kind of plant?",
+  "bn": [
+   "অর্কিড",
+   "গোলাপ",
+   "লিলি",
+   "সূর্যমুখী"
+  ],
+  "en": [
+   "Orchid",
+   "Rose",
+   "Lily",
+   "Sunflower"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "আনারসের উৎপত্তি কোন মহাদেশে?",
+  "qEn": "Pineapple originated on which continent?",
+  "bn": [
+   "দক্ষিণ আমেরিকা",
+   "আফ্রিকা",
+   "এশিয়া",
+   "ইউরোপ"
+  ],
+  "en": [
+   "South America",
+   "Africa",
+   "Asia",
+   "Europe"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "সাধারণ",
+  "catEn": "General",
+  "qBn": "চ্যানেল টানেল কোন দুটি দেশকে যুক্ত করেছে?",
+  "qEn": "The Channel Tunnel connects which two countries?",
+  "bn": [
+   "যুক্তরাজ্য ও ফ্রান্স",
+   "ফ্রান্স ও স্পেন",
+   "ইতালি ও ফ্রান্স",
+   "ডেনমার্ক ও সুইডেন"
+  ],
+  "en": [
+   "United Kingdom and France",
+   "France and Spain",
+   "Italy and France",
+   "Denmark and Sweden"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "পবিত্র কুরআনে নাম উল্লেখ আছে এমন নবী কতজন?",
+  "qEn": "How many prophets are named in the Holy Quran?",
+  "bn": [
+   "২৫ জন",
+   "২১ জন",
+   "৩০ জন",
+   "৪০ জন"
+  ],
+  "en": [
+   "25",
+   "21",
+   "30",
+   "40"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "উলুল আজম নবী কতজন?",
+  "qEn": "How many Ulul Azm (resolute) prophets are there?",
+  "bn": [
+   "৫ জন",
+   "৪ জন",
+   "৬ জন",
+   "৭ জন"
+  ],
+  "en": [
+   "5",
+   "4",
+   "6",
+   "7"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "হযরত সালেহ (আ.) কোন সম্প্রদায়ের কাছে প্রেরিত হয়েছিলেন?",
+  "qEn": "Prophet Salih (peace be upon him) was sent to which people?",
+  "bn": [
+   "সামুদ সম্প্রদায়",
+   "আদ সম্প্রদায়",
+   "মাদইয়ানবাসী",
+   "বনী ইসরাঈল"
+  ],
+  "en": [
+   "The people of Thamud",
+   "The people of 'Ad",
+   "The people of Madyan",
+   "Bani Israil"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "হযরত ইসহাক (আ.)-এর পিতা কে?",
+  "qEn": "Who was the father of Prophet Ishaq (peace be upon him)?",
+  "bn": [
+   "হযরত ইবরাহীম (আ.)",
+   "হযরত ইসমাঈল (আ.)",
+   "হযরত ইয়াকুব (আ.)",
+   "হযরত লুত (আ.)"
+  ],
+  "en": [
+   "Prophet Ibrahim (peace be upon him)",
+   "Prophet Ismail (peace be upon him)",
+   "Prophet Yaqub (peace be upon him)",
+   "Prophet Lut (peace be upon him)"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "হযরত ইয়াহইয়া (আ.)-এর পিতা কে?",
+  "qEn": "Who was the father of Prophet Yahya (peace be upon him)?",
+  "bn": [
+   "হযরত যাকারিয়া (আ.)",
+   "হযরত ইমরান (আ.)",
+   "হযরত দাউদ (আ.)",
+   "হযরত সুলাইমান (আ.)"
+  ],
+  "en": [
+   "Prophet Zakariya (peace be upon him)",
+   "Imran",
+   "Prophet Dawud (peace be upon him)",
+   "Prophet Sulaiman (peace be upon him)"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "হযরত দাউদ (আ.) কোন শক্তিশালী যোদ্ধাকে পরাজিত করেছিলেন?",
+  "qEn": "Which mighty warrior did Prophet Dawud (peace be upon him) defeat?",
+  "bn": [
+   "জালুত",
+   "ফিরাউন",
+   "নমরুদ",
+   "কারুন"
+  ],
+  "en": [
+   "Jalut (Goliath)",
+   "Firaun (Pharaoh)",
+   "Namrud",
+   "Qarun"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "পবিত্র কুরআনের সবচেয়ে দীর্ঘ আয়াত কোন সূরায় আছে?",
+  "qEn": "The longest verse of the Holy Quran is in which surah?",
+  "bn": [
+   "সূরা আল-বাকারা",
+   "সূরা আলে ইমরান",
+   "সূরা আন-নিসা",
+   "সূরা আল-মায়িদা"
+  ],
+  "en": [
+   "Surah Al-Baqarah",
+   "Surah Aal-e-Imran",
+   "Surah An-Nisa",
+   "Surah Al-Ma'idah"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "সূরা আল-ফালাক ও সূরা আন-নাসকে একসঙ্গে কী বলা হয়?",
+  "qEn": "Surah Al-Falaq and Surah An-Nas together are called what?",
+  "bn": [
+   "মুআউবিজাতাইন",
+   "মুফাসসাল",
+   "হাওয়ামিম",
+   "সাবউন মাসানি"
+  ],
+  "en": [
+   "Al-Mu'awwidhatayn",
+   "Al-Mufassal",
+   "Al-Hawamim",
+   "As-Sab' al-Mathani"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "পবিত্র কুরআন প্রথম গ্রন্থ আকারে সংকলিত হয় কোন খলিফার আমলে?",
+  "qEn": "Under which Caliph was the Holy Quran first compiled into a book?",
+  "bn": [
+   "হযরত আবু বকর (রা.)",
+   "হযরত উমর (রা.)",
+   "হযরত উসমান (রা.)",
+   "হযরত আলী (রা.)"
+  ],
+  "en": [
+   "Abu Bakr (may Allah be pleased with him)",
+   "Umar (may Allah be pleased with him)",
+   "Uthman (may Allah be pleased with him)",
+   "Ali (may Allah be pleased with him)"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "পবিত্র কুরআনের প্রমাণ কপি বিভিন্ন অঞ্চলে পাঠান কোন খলিফা?",
+  "qEn": "Which Caliph sent standard copies of the Holy Quran to different regions?",
+  "bn": [
+   "হযরত উসমান (রা.)",
+   "হযরত আবু বকর (রা.)",
+   "হযরত উমর (রা.)",
+   "হযরত আলী (রা.)"
+  ],
+  "en": [
+   "Uthman (may Allah be pleased with him)",
+   "Abu Bakr (may Allah be pleased with him)",
+   "Umar (may Allah be pleased with him)",
+   "Ali (may Allah be pleased with him)"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "ঈমানের রুকন (স্তম্ভ) কয়টি?",
+  "qEn": "How many articles (pillars) of Iman are there?",
+  "bn": [
+   "৬টি",
+   "৫টি",
+   "৭টি",
+   "৪টি"
+  ],
+  "en": [
+   "6",
+   "5",
+   "7",
+   "4"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "যোহরের নামাজ কোন সময়ে পড়া হয়?",
+  "qEn": "At what time is the Dhuhr prayer performed?",
+  "bn": [
+   "দুপুরে, সূর্য ঢলে পড়ার পর",
+   "ভোরে",
+   "সূর্যাস্তের পরপরই",
+   "গভীর রাতে"
+  ],
+  "en": [
+   "At midday, after the sun passes its peak",
+   "At dawn",
+   "Just after sunset",
+   "In the middle of the night"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "আসরের নামাজ কোন সময়ে পড়া হয়?",
+  "qEn": "At what time is the Asr prayer performed?",
+  "bn": [
+   "বিকেলে",
+   "ভোরে",
+   "দুপুরে",
+   "রাতে"
+  ],
+  "en": [
+   "In the afternoon",
+   "At dawn",
+   "At midday",
+   "At night"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "এশার নামাজ কোন সময়ে পড়া হয়?",
+  "qEn": "At what time is the Isha prayer performed?",
+  "bn": [
+   "রাতে",
+   "সকালে",
+   "দুপুরে",
+   "বিকেলে"
+  ],
+  "en": [
+   "At night",
+   "In the morning",
+   "At midday",
+   "In the afternoon"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "যোহরের ফরজ নামাজ কত রাকাত?",
+  "qEn": "How many rak'ahs are in the obligatory Dhuhr prayer?",
+  "bn": [
+   "৪ রাকাত",
+   "২ রাকাত",
+   "৩ রাকাত",
+   "৫ রাকাত"
+  ],
+  "en": [
+   "4 rak'ahs",
+   "2 rak'ahs",
+   "3 rak'ahs",
+   "5 rak'ahs"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "এশার ফরজ নামাজ কত রাকাত?",
+  "qEn": "How many rak'ahs are in the obligatory Isha prayer?",
+  "bn": [
+   "৪ রাকাত",
+   "২ রাকাত",
+   "৩ রাকাত",
+   "৫ রাকাত"
+  ],
+  "en": [
+   "4 rak'ahs",
+   "2 rak'ahs",
+   "3 rak'ahs",
+   "5 rak'ahs"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "নামাজের জন্য ডাক দেওয়াকে কী বলে?",
+  "qEn": "What is the call to prayer called?",
+  "bn": [
+   "আজান",
+   "ইকামত",
+   "খুতবা",
+   "তাকবির"
+  ],
+  "en": [
+   "Adhan",
+   "Iqamah",
+   "Khutbah",
+   "Takbir"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "জামাত শুরুর ঠিক আগে দেওয়া ডাককে কী বলে?",
+  "qEn": "What is the call given just before the congregational prayer begins?",
+  "bn": [
+   "ইকামত",
+   "আজান",
+   "খুতবা",
+   "দোয়া"
+  ],
+  "en": [
+   "Iqamah",
+   "Adhan",
+   "Khutbah",
+   "Dua"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "মুসলিমরা নামাজে কোন দিকে মুখ করেন?",
+  "qEn": "Towards what do Muslims face in prayer?",
+  "bn": [
+   "পবিত্র কাবা শরীফের দিকে",
+   "পূর্ব দিকে",
+   "পশ্চিম দিকে",
+   "মদিনার দিকে"
+  ],
+  "en": [
+   "Towards the Holy Kaaba",
+   "Towards the east",
+   "Towards the west",
+   "Towards Madinah"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "মসজিদে খুতবা দেওয়ার উঁচু আসনকে কী বলে?",
+  "qEn": "What is the raised platform for delivering the sermon in a mosque called?",
+  "bn": [
+   "মিম্বর",
+   "মিহরাব",
+   "মিনার",
+   "গম্বুজ"
+  ],
+  "en": [
+   "Minbar",
+   "Mihrab",
+   "Minaret",
+   "Dome"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "ব্লু মসজিদ (সুলতান আহমেদ মসজিদ) কোন শহরে অবস্থিত?",
+  "qEn": "In which city is the Blue Mosque (Sultan Ahmed Mosque) located?",
+  "bn": [
+   "ইস্তাম্বুল",
+   "আঙ্কারা",
+   "কায়রো",
+   "দামেস্ক"
+  ],
+  "en": [
+   "Istanbul",
+   "Ankara",
+   "Cairo",
+   "Damascus"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "আল-আজহার মসজিদ কোন শহরে অবস্থিত?",
+  "qEn": "In which city is Al-Azhar Mosque located?",
+  "bn": [
+   "কায়রো",
+   "আলেকজান্দ্রিয়া",
+   "বাগদাদ",
+   "রিয়াদ"
+  ],
+  "en": [
+   "Cairo",
+   "Alexandria",
+   "Baghdad",
+   "Riyadh"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "ষাট গম্বুজ মসজিদ কোন জেলায় অবস্থিত?",
+  "qEn": "In which district is the Sixty Dome Mosque located?",
+  "bn": [
+   "বাগেরহাট",
+   "খুলনা",
+   "সাতক্ষীরা",
+   "যশোর"
+  ],
+  "en": [
+   "Bagerhat",
+   "Khulna",
+   "Satkhira",
+   "Jashore"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "কুসুম্বা মসজিদ কোন জেলায় অবস্থিত?",
+  "qEn": "In which district is Kusumba Mosque located?",
+  "bn": [
+   "নওগাঁ",
+   "রাজশাহী",
+   "বগুড়া",
+   "চাঁপাইনবাবগঞ্জ"
+  ],
+  "en": [
+   "Naogaon",
+   "Rajshahi",
+   "Bogura",
+   "Chapainawabganj"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "মহানবী হযরত মুহাম্মদ (সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম)-এর জন্মের বছরকে কী বলা হয়?",
+  "qEn": "The year of the birth of Prophet Muhammad (peace be upon him) is known as what?",
+  "bn": [
+   "আমুল ফীল (হাতির বছর)",
+   "আমুল হুজন (দুঃখের বছর)",
+   "হিজরতের বছর",
+   "বদরের বছর"
+  ],
+  "en": [
+   "Aam al-Fil (Year of the Elephant)",
+   "Aam al-Huzn (Year of Sorrow)",
+   "Year of Hijrah",
+   "Year of Badr"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "মহানবী হযরত মুহাম্মদ (সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম)-এর দুধমা কে ছিলেন?",
+  "qEn": "Who was the foster mother (wet nurse) of Prophet Muhammad (peace be upon him)?",
+  "bn": [
+   "হালিমা সাদিয়া (রা.)",
+   "আমিনা (রা.)",
+   "খাদিজা (রা.)",
+   "ফাতিমা বিনতে আসাদ (রা.)"
+  ],
+  "en": [
+   "Halimah as-Sa'diyah (may Allah be pleased with her)",
+   "Aminah (may Allah be pleased with her)",
+   "Khadijah (may Allah be pleased with her)",
+   "Fatimah bint Asad (may Allah be pleased with her)"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "মিরাজের রাতে মহানবী হযরত মুহাম্মদ (সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম) প্রথমে কোন মসজিদে যান?",
+  "qEn": "On the night of Mi'raj, to which mosque did Prophet Muhammad (peace be upon him) first travel?",
+  "bn": [
+   "মসজিদুল আকসা",
+   "মসজিদে নববী",
+   "মসজিদে কুবা",
+   "মসজিদুল হারাম থেকে সরাসরি আকাশে"
+  ],
+  "en": [
+   "Masjid al-Aqsa",
+   "Masjid an-Nabawi",
+   "Masjid Quba",
+   "Directly to the heavens from Masjid al-Haram"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "উহুদের যুদ্ধ কোন হিজরি সনে হয়?",
+  "qEn": "In which Hijri year was the Battle of Uhud fought?",
+  "bn": [
+   "৩ হিজরি",
+   "২ হিজরি",
+   "৫ হিজরি",
+   "৮ হিজরি"
+  ],
+  "en": [
+   "3 AH",
+   "2 AH",
+   "5 AH",
+   "8 AH"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "খন্দকের যুদ্ধ কোন হিজরি সনে হয়?",
+  "qEn": "In which Hijri year was the Battle of the Trench (Khandaq) fought?",
+  "bn": [
+   "৫ হিজরি",
+   "৩ হিজরি",
+   "৬ হিজরি",
+   "৮ হিজরি"
+  ],
+  "en": [
+   "5 AH",
+   "3 AH",
+   "6 AH",
+   "8 AH"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "হুদায়বিয়ার সন্ধি কোন হিজরি সনে হয়?",
+  "qEn": "In which Hijri year was the Treaty of Hudaybiyyah made?",
+  "bn": [
+   "৬ হিজরি",
+   "৫ হিজরি",
+   "৭ হিজরি",
+   "৯ হিজরি"
+  ],
+  "en": [
+   "6 AH",
+   "5 AH",
+   "7 AH",
+   "9 AH"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "বিদায় হজের ভাষণ মহানবী হযরত মুহাম্মদ (সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম) কোথায় দেন?",
+  "qEn": "Where did Prophet Muhammad (peace be upon him) deliver the Farewell Sermon?",
+  "bn": [
+   "আরাফাতের ময়দানে",
+   "মিনায়",
+   "মুজদালিফায়",
+   "মসজিদে নববীতে"
+  ],
+  "en": [
+   "The plain of Arafat",
+   "Mina",
+   "Muzdalifah",
+   "Masjid an-Nabawi"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "হিজরি বছরে মোট কয়টি মাস?",
+  "qEn": "How many months are there in the Hijri year?",
+  "bn": [
+   "১২টি",
+   "১০টি",
+   "১১টি",
+   "১৩টি"
+  ],
+  "en": [
+   "12",
+   "10",
+   "11",
+   "13"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "রমজানের পরের মাস কোনটি?",
+  "qEn": "Which month comes after Ramadan?",
+  "bn": [
+   "শাওয়াল",
+   "শাবান",
+   "মুহাররম",
+   "জিলকদ"
+  ],
+  "en": [
+   "Shawwal",
+   "Sha'ban",
+   "Muharram",
+   "Dhul-Qa'dah"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "হজে জামারাতে পাথর নিক্ষেপ করা হয় কোন জায়গায়?",
+  "qEn": "During Hajj, where are pebbles thrown at the Jamarat?",
+  "bn": [
+   "মিনায়",
+   "আরাফাতে",
+   "মুজদালিফায়",
+   "মক্কায় কাবার পাশে"
+  ],
+  "en": [
+   "Mina",
+   "Arafat",
+   "Muzdalifah",
+   "Beside the Kaaba in Makkah"
+  ],
+  "gold": false
+ },
+ {
+  "catBn": "ইসলাম",
+  "catEn": "Islam",
+  "qBn": "পবিত্র কাবা শরীফের কোণে বসানো কালো পাথরকে কী বলে?",
+  "qEn": "What is the black stone set in the corner of the Holy Kaaba called?",
+  "bn": [
+   "হাজরে আসওয়াদ",
+   "মাকামে ইবরাহীম",
+   "হাতিম",
+   "মুলতাজাম"
+  ],
+  "en": [
+   "Hajar al-Aswad",
+   "Maqam Ibrahim",
+   "Hateem",
+   "Multazam"
+  ],
+  "gold": false
+ }
+]

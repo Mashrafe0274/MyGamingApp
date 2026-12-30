@@ -1,0 +1,2282 @@
+[
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "সাজেক উপত্যকা কোন জেলায় অবস্থিত?",
+    "qEn": "Sajek Valley is located in which district?",
+    "bn": [
+      "রাঙামাটি",
+      "বান্দরবান",
+      "খাগড়াছড়ি",
+      "কক্সবাজার"
+    ],
+    "en": [
+      "Rangamati",
+      "Bandarban",
+      "Khagrachhari",
+      "Cox's Bazar"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "রাতারগুল জলাবন কোন জেলায় অবস্থিত?",
+    "qEn": "Ratargul Swamp Forest is located in which district?",
+    "bn": [
+      "সিলেট",
+      "সুনামগঞ্জ",
+      "হবিগঞ্জ",
+      "মৌলভীবাজার"
+    ],
+    "en": [
+      "Sylhet",
+      "Sunamganj",
+      "Habiganj",
+      "Moulvibazar"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "মাধবকুণ্ড জলপ্রপাত কোন জেলায় অবস্থিত?",
+    "qEn": "Madhabkunda Waterfall is located in which district?",
+    "bn": [
+      "মৌলভীবাজার",
+      "সিলেট",
+      "হবিগঞ্জ",
+      "সুনামগঞ্জ"
+    ],
+    "en": [
+      "Moulvibazar",
+      "Sylhet",
+      "Habiganj",
+      "Sunamganj"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "বগা হ্রদ কোন জেলায় অবস্থিত?",
+    "qEn": "Boga Lake is located in which district?",
+    "bn": [
+      "বান্দরবান",
+      "রাঙামাটি",
+      "খাগড়াছড়ি",
+      "চট্টগ্রাম"
+    ],
+    "en": [
+      "Bandarban",
+      "Rangamati",
+      "Khagrachhari",
+      "Chattogram"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "কেন্দ্রীয় শহিদ মিনারের নকশাকার কে?",
+    "qEn": "Who designed the Central Shaheed Minar?",
+    "bn": [
+      "হামিদুর রহমান",
+      "কামরুল হাসান",
+      "নভেরা আহমেদ",
+      "সৈয়দ আব্দুল্লাহ খালিদ"
+    ],
+    "en": [
+      "Hamidur Rahman",
+      "Quamrul Hassan",
+      "Novera Ahmed",
+      "Syed Abdullah Khalid"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "ঢাকা বিশ্ববিদ্যালয়ের ‘অপরাজেয় বাংলা’ ভাস্কর্যের ভাস্কর কে?",
+    "qEn": "Who is the sculptor of 'Aparajeyo Bangla' at the University of Dhaka?",
+    "bn": [
+      "সৈয়দ আব্দুল্লাহ খালিদ",
+      "হামিদুর রহমান",
+      "নিতুন কুণ্ডু",
+      "মৃণাল হক"
+    ],
+    "en": [
+      "Syed Abdullah Khalid",
+      "Hamidur Rahman",
+      "Nitun Kundu",
+      "Mrinal Haque"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "হার্ডিঞ্জ ব্রিজ কোন নদীর ওপর তৈরি?",
+    "qEn": "Hardinge Bridge is built over which river?",
+    "bn": [
+      "পদ্মা",
+      "যমুনা",
+      "মেঘনা",
+      "কর্ণফুলী"
+    ],
+    "en": [
+      "Padma",
+      "Jamuna",
+      "Meghna",
+      "Karnaphuli"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "কর্ণফুলী নদী কোন শহরের পাশ দিয়ে বয়ে গেছে?",
+    "qEn": "The Karnaphuli River flows beside which city?",
+    "bn": [
+      "চট্টগ্রাম",
+      "খুলনা",
+      "বরিশাল",
+      "কুমিল্লা"
+    ],
+    "en": [
+      "Chattogram",
+      "Khulna",
+      "Barishal",
+      "Cumilla"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "সুন্দরবন কোন সালে UNESCO বিশ্ব ঐতিহ্যের তালিকায় ওঠে?",
+    "qEn": "In which year was the Sundarbans inscribed on the UNESCO World Heritage List?",
+    "bn": [
+      "১৯৯৭",
+      "১৯৮৫",
+      "২০০০",
+      "২০১৩"
+    ],
+    "en": [
+      "1997",
+      "1985",
+      "2000",
+      "2013"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "উয়ারী-বটেশ্বর প্রত্নস্থল কোন জেলায় অবস্থিত?",
+    "qEn": "The Wari-Bateshwar archaeological site is in which district?",
+    "bn": [
+      "নরসিংদী",
+      "গাজীপুর",
+      "নারায়ণগঞ্জ",
+      "কিশোরগঞ্জ"
+    ],
+    "en": [
+      "Narsingdi",
+      "Gazipur",
+      "Narayanganj",
+      "Kishoreganj"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "ময়নামতি কোন জেলায় অবস্থিত?",
+    "qEn": "Mainamati is located in which district?",
+    "bn": [
+      "কুমিল্লা",
+      "ফেনী",
+      "ব্রাহ্মণবাড়িয়া",
+      "চাঁদপুর"
+    ],
+    "en": [
+      "Cumilla",
+      "Feni",
+      "Brahmanbaria",
+      "Chandpur"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "সিলেট বিভাগ কোন সালে গঠিত হয়?",
+    "qEn": "In which year was Sylhet Division formed?",
+    "bn": [
+      "১৯৯৫",
+      "১৯৮৪",
+      "২০১০",
+      "২০১৫"
+    ],
+    "en": [
+      "1995",
+      "1984",
+      "2010",
+      "2015"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "রংপুর বিভাগ কোন সালে গঠিত হয়?",
+    "qEn": "In which year was Rangpur Division formed?",
+    "bn": [
+      "২০১০",
+      "১৯৯৫",
+      "২০১৫",
+      "২০০০"
+    ],
+    "en": [
+      "2010",
+      "1995",
+      "2015",
+      "2000"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "আড়িয়াল বিল কোন জেলায় অবস্থিত?",
+    "qEn": "Arial Beel is located in which district?",
+    "bn": [
+      "মুন্সীগঞ্জ",
+      "মানিকগঞ্জ",
+      "ফরিদপুর",
+      "শরীয়তপুর"
+    ],
+    "en": [
+      "Munshiganj",
+      "Manikganj",
+      "Faridpur",
+      "Shariatpur"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "কোন শহরকে বাংলাদেশের ‘রেশম নগরী’ বলা হয়?",
+    "qEn": "Which city is called the 'Silk City' of Bangladesh?",
+    "bn": [
+      "রাজশাহী",
+      "খুলনা",
+      "বরিশাল",
+      "রংপুর"
+    ],
+    "en": [
+      "Rajshahi",
+      "Khulna",
+      "Barishal",
+      "Rangpur"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "বগুড়া কোন খাবারের জন্য সবচেয়ে বিখ্যাত?",
+    "qEn": "Bogura is most famous for which food?",
+    "bn": [
+      "দই",
+      "রসমালাই",
+      "চমচম",
+      "প্যারা সন্দেশ"
+    ],
+    "en": [
+      "Yogurt (doi)",
+      "Rasmalai",
+      "Chamcham",
+      "Pera sandesh"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "কুমিল্লা কোন মিষ্টির জন্য বিখ্যাত?",
+    "qEn": "Cumilla is famous for which sweet?",
+    "bn": [
+      "রসমালাই",
+      "দই",
+      "চমচম",
+      "মুক্তাগাছার মণ্ডা"
+    ],
+    "en": [
+      "Rasmalai",
+      "Yogurt (doi)",
+      "Chamcham",
+      "Muktagachha monda"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "বাংলাদেশে পাটকে কী নামে ডাকা হয়?",
+    "qEn": "What is jute called in Bangladesh?",
+    "bn": [
+      "সোনালি আঁশ",
+      "রুপালি আঁশ",
+      "সবুজ সোনা",
+      "সাদা সোনা"
+    ],
+    "en": [
+      "Golden fibre",
+      "Silver fibre",
+      "Green gold",
+      "White gold"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "১৯৫৬ সালে মুক্তি পাওয়া বাংলাদেশের প্রথম পূর্ণদৈর্ঘ্য চলচ্চিত্র কোনটি?",
+    "qEn": "Which was the first full-length film of Bangladesh, released in 1956?",
+    "bn": [
+      "মুখ ও মুখোশ",
+      "আসিয়া",
+      "সূর্য দীঘল বাড়ী",
+      "জীবন থেকে নেয়া"
+    ],
+    "en": [
+      "Mukh O Mukhosh",
+      "Asiya",
+      "Surjo Dighal Bari",
+      "Jibon Theke Neya"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "বাংলাদেশ টেলিভিশন (বিটিভি) কোন সালে সম্প্রচার শুরু করে?",
+    "qEn": "In which year did Bangladesh Television (BTV) start broadcasting?",
+    "bn": [
+      "১৯৬৪",
+      "১৯৫৬",
+      "১৯৭১",
+      "১৯৮০"
+    ],
+    "en": [
+      "1964",
+      "1956",
+      "1971",
+      "1980"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "শিল্পী জয়নুল আবেদিন কোন সালের দুর্ভিক্ষের ছবি এঁকে বিখ্যাত হন?",
+    "qEn": "Artist Zainul Abedin became famous for sketches of the famine of which year?",
+    "bn": [
+      "১৯৪৩",
+      "১৯৪৭",
+      "১৯৫২",
+      "১৯৭৪"
+    ],
+    "en": [
+      "1943",
+      "1947",
+      "1952",
+      "1974"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "চিত্রশিল্পী এস এম সুলতান কোন জেলার মানুষ ছিলেন?",
+    "qEn": "Painter S M Sultan was from which district?",
+    "bn": [
+      "নড়াইল",
+      "যশোর",
+      "খুলনা",
+      "কুষ্টিয়া"
+    ],
+    "en": [
+      "Narail",
+      "Jashore",
+      "Khulna",
+      "Kushtia"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "বাংলাদেশের প্রথম রাষ্ট্রপতি কে ছিলেন?",
+    "qEn": "Who was the first President of Bangladesh?",
+    "bn": [
+      "শেখ মুজিবুর রহমান",
+      "তাজউদ্দীন আহমদ",
+      "আবু সাদাত মোহাম্মদ সায়েম",
+      "জিয়াউর রহমান"
+    ],
+    "en": [
+      "Sheikh Mujibur Rahman",
+      "Tajuddin Ahmad",
+      "Abu Sadat Mohammad Sayem",
+      "Ziaur Rahman"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "বাংলাদেশের প্রথম প্রধান বিচারপতি কে ছিলেন?",
+    "qEn": "Who was the first Chief Justice of Bangladesh?",
+    "bn": [
+      "আবু সাদাত মোহাম্মদ সায়েম",
+      "শাহাবুদ্দিন আহমদ",
+      "মুহাম্মদ হাবিবুর রহমান",
+      "কামালউদ্দিন হোসেন"
+    ],
+    "en": [
+      "Abu Sadat Mohammad Sayem",
+      "Shahabuddin Ahmed",
+      "Muhammad Habibur Rahman",
+      "Kamaluddin Hossain"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "ভারত ছাড়া আর কোন দেশের সঙ্গে বাংলাদেশের স্থলসীমান্ত আছে?",
+    "qEn": "Besides India, with which other country does Bangladesh share a land border?",
+    "bn": [
+      "মিয়ানমার",
+      "নেপাল",
+      "ভুটান",
+      "চীন"
+    ],
+    "en": [
+      "Myanmar",
+      "Nepal",
+      "Bhutan",
+      "China"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "বাংলাদেশের সবচেয়ে দক্ষিণের উপজেলা কোনটি?",
+    "qEn": "Which is the southernmost upazila of Bangladesh?",
+    "bn": [
+      "টেকনাফ",
+      "উখিয়া",
+      "মহেশখালী",
+      "কুতুবদিয়া"
+    ],
+    "en": [
+      "Teknaf",
+      "Ukhia",
+      "Maheshkhali",
+      "Kutubdia"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "নিঝুম দ্বীপ কোন জেলায় অবস্থিত?",
+    "qEn": "Nijhum Dwip is located in which district?",
+    "bn": [
+      "নোয়াখালী",
+      "ভোলা",
+      "লক্ষ্মীপুর",
+      "ফেনী"
+    ],
+    "en": [
+      "Noakhali",
+      "Bhola",
+      "Lakshmipur",
+      "Feni"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "পতেঙ্গা সমুদ্রসৈকত কোন শহরে অবস্থিত?",
+    "qEn": "Patenga Sea Beach is located in which city?",
+    "bn": [
+      "চট্টগ্রাম",
+      "কক্সবাজার",
+      "খুলনা",
+      "বরিশাল"
+    ],
+    "en": [
+      "Chattogram",
+      "Cox's Bazar",
+      "Khulna",
+      "Barishal"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "পদ্মা সেতু কোন দুটি জেলাকে যুক্ত করেছে?",
+    "qEn": "Padma Bridge connects which two districts?",
+    "bn": [
+      "মুন্সীগঞ্জ ও শরীয়তপুর",
+      "মানিকগঞ্জ ও ফরিদপুর",
+      "নারায়ণগঞ্জ ও মুন্সীগঞ্জ",
+      "ঢাকা ও মাদারীপুর"
+    ],
+    "en": [
+      "Munshiganj and Shariatpur",
+      "Manikganj and Faridpur",
+      "Narayanganj and Munshiganj",
+      "Dhaka and Madaripur"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বাংলাদেশ",
+    "catEn": "Bangladesh",
+    "qBn": "যমুনা সেতু কোন দুটি জেলাকে যুক্ত করেছে?",
+    "qEn": "Jamuna Bridge connects which two districts?",
+    "bn": [
+      "সিরাজগঞ্জ ও টাঙ্গাইল",
+      "পাবনা ও কুষ্টিয়া",
+      "বগুড়া ও জামালপুর",
+      "গাইবান্ধা ও কুড়িগ্রাম"
+    ],
+    "en": [
+      "Sirajganj and Tangail",
+      "Pabna and Kushtia",
+      "Bogura and Jamalpur",
+      "Gaibandha and Kurigram"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "ফিলিপাইনের রাজধানী কোনটি?",
+    "qEn": "What is the capital of the Philippines?",
+    "bn": [
+      "ম্যানিলা",
+      "জাকার্তা",
+      "হ্যানয়",
+      "ব্যাংকক"
+    ],
+    "en": [
+      "Manila",
+      "Jakarta",
+      "Hanoi",
+      "Bangkok"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "ভিয়েতনামের রাজধানী কোনটি?",
+    "qEn": "What is the capital of Vietnam?",
+    "bn": [
+      "হ্যানয়",
+      "হো চি মিন সিটি",
+      "নমপেন",
+      "ভিয়েনতিয়েন"
+    ],
+    "en": [
+      "Hanoi",
+      "Ho Chi Minh City",
+      "Phnom Penh",
+      "Vientiane"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "পাকিস্তানের রাজধানী কোনটি?",
+    "qEn": "What is the capital of Pakistan?",
+    "bn": [
+      "ইসলামাবাদ",
+      "করাচি",
+      "লাহোর",
+      "পেশোয়ার"
+    ],
+    "en": [
+      "Islamabad",
+      "Karachi",
+      "Lahore",
+      "Peshawar"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "ইরানের রাজধানী কোনটি?",
+    "qEn": "What is the capital of Iran?",
+    "bn": [
+      "তেহরান",
+      "বাগদাদ",
+      "কাবুল",
+      "আঙ্কারা"
+    ],
+    "en": [
+      "Tehran",
+      "Baghdad",
+      "Kabul",
+      "Ankara"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "গ্রিসের রাজধানী কোনটি?",
+    "qEn": "What is the capital of Greece?",
+    "bn": [
+      "অ্যাথেন্স",
+      "রোম",
+      "মাদ্রিদ",
+      "লিসবন"
+    ],
+    "en": [
+      "Athens",
+      "Rome",
+      "Madrid",
+      "Lisbon"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "পর্তুগালের রাজধানী কোনটি?",
+    "qEn": "What is the capital of Portugal?",
+    "bn": [
+      "লিসবন",
+      "মাদ্রিদ",
+      "প্যারিস",
+      "রোম"
+    ],
+    "en": [
+      "Lisbon",
+      "Madrid",
+      "Paris",
+      "Rome"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "নিউজিল্যান্ডের রাজধানী কোনটি?",
+    "qEn": "What is the capital of New Zealand?",
+    "bn": [
+      "ওয়েলিংটন",
+      "অকল্যান্ড",
+      "ক্রাইস্টচার্চ",
+      "হ্যামিল্টন"
+    ],
+    "en": [
+      "Wellington",
+      "Auckland",
+      "Christchurch",
+      "Hamilton"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "কেনিয়ার রাজধানী কোনটি?",
+    "qEn": "What is the capital of Kenya?",
+    "bn": [
+      "নাইরোবি",
+      "আদ্দিস আবাবা",
+      "কাম্পালা",
+      "দার এস সালাম"
+    ],
+    "en": [
+      "Nairobi",
+      "Addis Ababa",
+      "Kampala",
+      "Dar es Salaam"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "ইন্দোনেশিয়ার মুদ্রার নাম কী?",
+    "qEn": "What is the currency of Indonesia?",
+    "bn": [
+      "রুপিয়াহ",
+      "রিঙ্গিত",
+      "বাথ",
+      "পেসো"
+    ],
+    "en": [
+      "Rupiah",
+      "Ringgit",
+      "Baht",
+      "Peso"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "দক্ষিণ কোরিয়ার মুদ্রার নাম কী?",
+    "qEn": "What is the currency of South Korea?",
+    "bn": [
+      "ওন",
+      "ইয়েন",
+      "ইউয়ান",
+      "ডং"
+    ],
+    "en": [
+      "Won",
+      "Yen",
+      "Yuan",
+      "Dong"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "সংযুক্ত আরব আমিরাতের মুদ্রার নাম কী?",
+    "qEn": "What is the currency of the United Arab Emirates?",
+    "bn": [
+      "দিরহাম",
+      "রিয়াল",
+      "দিনার",
+      "লিরা"
+    ],
+    "en": [
+      "Dirham",
+      "Riyal",
+      "Dinar",
+      "Lira"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "আর্জেন্টিনার সরকারি ভাষা কোনটি?",
+    "qEn": "What is the official language of Argentina?",
+    "bn": [
+      "স্প্যানিশ",
+      "পর্তুগিজ",
+      "ইতালীয়",
+      "ফরাসি"
+    ],
+    "en": [
+      "Spanish",
+      "Portuguese",
+      "Italian",
+      "French"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "ইরানের সরকারি ভাষা কোনটি?",
+    "qEn": "What is the official language of Iran?",
+    "bn": [
+      "ফারসি",
+      "আরবি",
+      "তুর্কি",
+      "উর্দু"
+    ],
+    "en": [
+      "Persian (Farsi)",
+      "Arabic",
+      "Turkish",
+      "Urdu"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "ব্রান্ডেনবুর্গ গেট কোন শহরে অবস্থিত?",
+    "qEn": "The Brandenburg Gate is located in which city?",
+    "bn": [
+      "বার্লিন",
+      "ভিয়েনা",
+      "প্রাগ",
+      "ওয়ারশ"
+    ],
+    "en": [
+      "Berlin",
+      "Vienna",
+      "Prague",
+      "Warsaw"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "গোল্ডেন গেট ব্রিজ কোন শহরে অবস্থিত?",
+    "qEn": "The Golden Gate Bridge is located in which city?",
+    "bn": [
+      "সান ফ্রান্সিসকো",
+      "নিউ ইয়র্ক",
+      "লস অ্যাঞ্জেলেস",
+      "শিকাগো"
+    ],
+    "en": [
+      "San Francisco",
+      "New York",
+      "Los Angeles",
+      "Chicago"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "নায়াগ্রা জলপ্রপাত কোন দুটি দেশের সীমান্তে অবস্থিত?",
+    "qEn": "Niagara Falls lies on the border of which two countries?",
+    "bn": [
+      "যুক্তরাষ্ট্র ও কানাডা",
+      "যুক্তরাষ্ট্র ও মেক্সিকো",
+      "কানাডা ও গ্রিনল্যান্ড",
+      "ব্রাজিল ও আর্জেন্টিনা"
+    ],
+    "en": [
+      "United States and Canada",
+      "United States and Mexico",
+      "Canada and Greenland",
+      "Brazil and Argentina"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "গ্র্যান্ড ক্যানিয়ন কোন নদীর প্রবাহে তৈরি হয়েছে?",
+    "qEn": "The Grand Canyon was formed by which river?",
+    "bn": [
+      "কলোরাডো নদী",
+      "মিসিসিপি নদী",
+      "মিসৌরি নদী",
+      "রিও গ্রান্দে"
+    ],
+    "en": [
+      "Colorado River",
+      "Mississippi River",
+      "Missouri River",
+      "Rio Grande"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "বিশ্বের গভীরতম মিঠাপানির হ্রদ কোনটি?",
+    "qEn": "Which is the deepest freshwater lake in the world?",
+    "bn": [
+      "বৈকাল হ্রদ",
+      "ভিক্টোরিয়া হ্রদ",
+      "সুপিরিয়র হ্রদ",
+      "তাঙ্গানিকা হ্রদ"
+    ],
+    "en": [
+      "Lake Baikal",
+      "Lake Victoria",
+      "Lake Superior",
+      "Lake Tanganyika"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "এশিয়ার সবচেয়ে লম্বা নদী কোনটি?",
+    "qEn": "Which is the longest river in Asia?",
+    "bn": [
+      "ইয়াংজি",
+      "মেকং",
+      "গঙ্গা",
+      "হোয়াংহো"
+    ],
+    "en": [
+      "Yangtze",
+      "Mekong",
+      "Ganges",
+      "Yellow River"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "ইউরোপের সবচেয়ে লম্বা নদী কোনটি?",
+    "qEn": "Which is the longest river in Europe?",
+    "bn": [
+      "ভলগা",
+      "দানিয়ুব",
+      "রাইন",
+      "সেন"
+    ],
+    "en": [
+      "Volga",
+      "Danube",
+      "Rhine",
+      "Seine"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "বিশ্বের সবচেয়ে বড় উপদ্বীপ কোনটি?",
+    "qEn": "Which is the largest peninsula in the world?",
+    "bn": [
+      "আরব উপদ্বীপ",
+      "ভারতীয় উপদ্বীপ",
+      "ইন্দোচীন উপদ্বীপ",
+      "আলাস্কা উপদ্বীপ"
+    ],
+    "en": [
+      "Arabian Peninsula",
+      "Indian Peninsula",
+      "Indochina Peninsula",
+      "Alaska Peninsula"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "বিশ্বের সবচেয়ে বড় উপসাগর কোনটি?",
+    "qEn": "Which is the largest bay in the world?",
+    "bn": [
+      "বঙ্গোপসাগর",
+      "হাডসন উপসাগর",
+      "মেক্সিকো উপসাগর",
+      "পারস্য উপসাগর"
+    ],
+    "en": [
+      "Bay of Bengal",
+      "Hudson Bay",
+      "Gulf of Mexico",
+      "Persian Gulf"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "মাদাগাস্কার দ্বীপ কোন মহাসাগরে অবস্থিত?",
+    "qEn": "The island of Madagascar is in which ocean?",
+    "bn": [
+      "ভারত মহাসাগর",
+      "আটলান্টিক মহাসাগর",
+      "প্রশান্ত মহাসাগর",
+      "আর্কটিক মহাসাগর"
+    ],
+    "en": [
+      "Indian Ocean",
+      "Atlantic Ocean",
+      "Pacific Ocean",
+      "Arctic Ocean"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "আতাকামা মরুভূমি প্রধানত কোন দেশে অবস্থিত?",
+    "qEn": "The Atacama Desert is mainly located in which country?",
+    "bn": [
+      "চিলি",
+      "পেরু",
+      "বলিভিয়া",
+      "আর্জেন্টিনা"
+    ],
+    "en": [
+      "Chile",
+      "Peru",
+      "Bolivia",
+      "Argentina"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "গোবি মরুভূমি কোন দুটি দেশে ছড়িয়ে আছে?",
+    "qEn": "The Gobi Desert spreads across which two countries?",
+    "bn": [
+      "মঙ্গোলিয়া ও চীন",
+      "চীন ও কাজাখস্তান",
+      "মঙ্গোলিয়া ও রাশিয়া",
+      "চীন ও ভারত"
+    ],
+    "en": [
+      "Mongolia and China",
+      "China and Kazakhstan",
+      "Mongolia and Russia",
+      "China and India"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "সেরেঙ্গেটি জাতীয় উদ্যান কোন দেশে অবস্থিত?",
+    "qEn": "Serengeti National Park is located in which country?",
+    "bn": [
+      "তানজানিয়া",
+      "কেনিয়া",
+      "উগান্ডা",
+      "জাম্বিয়া"
+    ],
+    "en": [
+      "Tanzania",
+      "Kenya",
+      "Uganda",
+      "Zambia"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "গালাপাগোস দ্বীপপুঞ্জ কোন দেশের অংশ?",
+    "qEn": "The Galapagos Islands are part of which country?",
+    "bn": [
+      "ইকুয়েডর",
+      "পেরু",
+      "চিলি",
+      "কলম্বিয়া"
+    ],
+    "en": [
+      "Ecuador",
+      "Peru",
+      "Chile",
+      "Colombia"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "আন্তর্জাতিক মুদ্রা তহবিলের (IMF) সদর দপ্তর কোথায়?",
+    "qEn": "Where is the headquarters of the International Monetary Fund (IMF)?",
+    "bn": [
+      "ওয়াশিংটন ডি.সি.",
+      "নিউ ইয়র্ক",
+      "জেনেভা",
+      "লন্ডন"
+    ],
+    "en": [
+      "Washington, D.C.",
+      "New York",
+      "Geneva",
+      "London"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "খাদ্য ও কৃষি সংস্থার (FAO) সদর দপ্তর কোথায়?",
+    "qEn": "Where is the headquarters of the Food and Agriculture Organization (FAO)?",
+    "bn": [
+      "রোম",
+      "প্যারিস",
+      "জেনেভা",
+      "ভিয়েনা"
+    ],
+    "en": [
+      "Rome",
+      "Paris",
+      "Geneva",
+      "Vienna"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিশ্ব",
+    "catEn": "World",
+    "qBn": "আফ্রিকান ইউনিয়নের সদর দপ্তর কোথায়?",
+    "qEn": "Where is the headquarters of the African Union?",
+    "bn": [
+      "আদ্দিস আবাবা",
+      "নাইরোবি",
+      "কায়রো",
+      "আক্রা"
+    ],
+    "en": [
+      "Addis Ababa",
+      "Nairobi",
+      "Cairo",
+      "Accra"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "ক্ষমতার একক কোনটি?",
+    "qEn": "What is the unit of power?",
+    "bn": [
+      "ওয়াট",
+      "জুল",
+      "নিউটন",
+      "প্যাসকেল"
+    ],
+    "en": [
+      "Watt",
+      "Joule",
+      "Newton",
+      "Pascal"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "কম্পাঙ্কের একক কোনটি?",
+    "qEn": "What is the unit of frequency?",
+    "bn": [
+      "হার্টজ",
+      "ওয়াট",
+      "ভোল্ট",
+      "অ্যাম্পিয়ার"
+    ],
+    "en": [
+      "Hertz",
+      "Watt",
+      "Volt",
+      "Ampere"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "বাতাসে শব্দের গতি প্রায় কত?",
+    "qEn": "What is the approximate speed of sound in air?",
+    "bn": [
+      "৩৪৩ মিটার/সেকেন্ড",
+      "১৫০ মিটার/সেকেন্ড",
+      "৩,০০০ মিটার/সেকেন্ড",
+      "৩ লক্ষ কিমি/সেকেন্ড"
+    ],
+    "en": [
+      "343 metres per second",
+      "150 metres per second",
+      "3,000 metres per second",
+      "300,000 km per second"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "পৃথিবীতে অভিকর্ষজ ত্বরণের মান প্রায় কত?",
+    "qEn": "What is the approximate acceleration due to gravity on Earth?",
+    "bn": [
+      "৯.৮ মিটার/সেকেন্ড²",
+      "১.৬ মিটার/সেকেন্ড²",
+      "৩.৭ মিটার/সেকেন্ড²",
+      "২৪.৮ মিটার/সেকেন্ড²"
+    ],
+    "en": [
+      "9.8 m/s²",
+      "1.6 m/s²",
+      "3.7 m/s²",
+      "24.8 m/s²"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "ঘর্ষণ বল কোন দিকে কাজ করে?",
+    "qEn": "In which direction does friction act?",
+    "bn": [
+      "গতির বিপরীত দিকে",
+      "গতির দিকে",
+      "সবসময় ওপরের দিকে",
+      "সবসময় নিচের দিকে"
+    ],
+    "en": [
+      "Opposite to motion",
+      "In the direction of motion",
+      "Always upward",
+      "Always downward"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "পানিতে ভাসার নীতির জন্য বিখ্যাত বিজ্ঞানী কে?",
+    "qEn": "Which scientist is famous for the principle of floating in water?",
+    "bn": [
+      "আর্কিমিডিস",
+      "নিউটন",
+      "গ্যালিলিও",
+      "প্যাসকেল"
+    ],
+    "en": [
+      "Archimedes",
+      "Newton",
+      "Galileo",
+      "Pascal"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "নিউট্রনের আধান কেমন?",
+    "qEn": "What is the charge of a neutron?",
+    "bn": [
+      "কোনো আধান নেই",
+      "ধনাত্মক",
+      "ঋণাত্মক",
+      "দুই ধরনেরই"
+    ],
+    "en": [
+      "No charge",
+      "Positive",
+      "Negative",
+      "Both types"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "আইসোটোপে কোনটির সংখ্যা একই থাকে?",
+    "qEn": "In isotopes, the number of what stays the same?",
+    "bn": [
+      "প্রোটন",
+      "নিউট্রন",
+      "ইলেকট্রন ও নিউট্রন দুটোই",
+      "পরমাণুর ভর"
+    ],
+    "en": [
+      "Protons",
+      "Neutrons",
+      "Both electrons and neutrons",
+      "Atomic mass"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "পটাশিয়ামের রাসায়নিক চিহ্ন কোনটি?",
+    "qEn": "What is the chemical symbol of potassium?",
+    "bn": [
+      "K",
+      "P",
+      "Po",
+      "Pt"
+    ],
+    "en": [
+      "K",
+      "P",
+      "Po",
+      "Pt"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "ক্যালসিয়ামের রাসায়নিক চিহ্ন কোনটি?",
+    "qEn": "What is the chemical symbol of calcium?",
+    "bn": [
+      "Ca",
+      "C",
+      "Cl",
+      "Cd"
+    ],
+    "en": [
+      "Ca",
+      "C",
+      "Cl",
+      "Cd"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "তামার রাসায়নিক চিহ্ন কোনটি?",
+    "qEn": "What is the chemical symbol of copper?",
+    "bn": [
+      "Cu",
+      "Co",
+      "Cr",
+      "Ca"
+    ],
+    "en": [
+      "Cu",
+      "Co",
+      "Cr",
+      "Ca"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "কার্বন ডাই-অক্সাইডের রাসায়নিক সংকেত কোনটি?",
+    "qEn": "What is the chemical formula of carbon dioxide?",
+    "bn": [
+      "CO2",
+      "CO",
+      "C2O",
+      "CH4"
+    ],
+    "en": [
+      "CO2",
+      "CO",
+      "C2O",
+      "CH4"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "মিথেন গ্যাসের রাসায়নিক সংকেত কোনটি?",
+    "qEn": "What is the chemical formula of methane gas?",
+    "bn": [
+      "CH4",
+      "CO2",
+      "NH3",
+      "C2H6"
+    ],
+    "en": [
+      "CH4",
+      "CO2",
+      "NH3",
+      "C2H6"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "খাবার লবণের রাসায়নিক সংকেত কোনটি?",
+    "qEn": "What is the chemical formula of table salt?",
+    "bn": [
+      "NaCl",
+      "KCl",
+      "NaOH",
+      "CaCO3"
+    ],
+    "en": [
+      "NaCl",
+      "KCl",
+      "NaOH",
+      "CaCO3"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "ভিনেগারে কোন অ্যাসিড থাকে?",
+    "qEn": "Which acid is present in vinegar?",
+    "bn": [
+      "অ্যাসিটিক অ্যাসিড",
+      "সাইট্রিক অ্যাসিড",
+      "সালফিউরিক অ্যাসিড",
+      "নাইট্রিক অ্যাসিড"
+    ],
+    "en": [
+      "Acetic acid",
+      "Citric acid",
+      "Sulfuric acid",
+      "Nitric acid"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "অ্যাসিড নীল লিটমাস কাগজকে কোন রঙ করে?",
+    "qEn": "An acid turns blue litmus paper which colour?",
+    "bn": [
+      "লাল",
+      "নীলই রাখে",
+      "সবুজ",
+      "হলুদ"
+    ],
+    "en": [
+      "Red",
+      "Keeps it blue",
+      "Green",
+      "Yellow"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "মহাবিশ্বে সবচেয়ে বেশি পরিমাণে কোন মৌল আছে?",
+    "qEn": "Which element is most abundant in the universe?",
+    "bn": [
+      "হাইড্রোজেন",
+      "অক্সিজেন",
+      "কার্বন",
+      "হিলিয়াম"
+    ],
+    "en": [
+      "Hydrogen",
+      "Oxygen",
+      "Carbon",
+      "Helium"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "পৃথিবীর ভূত্বকে সবচেয়ে বেশি পরিমাণে কোন ধাতু আছে?",
+    "qEn": "Which metal is most abundant in Earth's crust?",
+    "bn": [
+      "অ্যালুমিনিয়াম",
+      "লোহা",
+      "তামা",
+      "সোনা"
+    ],
+    "en": [
+      "Aluminium",
+      "Iron",
+      "Copper",
+      "Gold"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "হীরা কোন মৌল দিয়ে তৈরি?",
+    "qEn": "Diamond is made of which element?",
+    "bn": [
+      "কার্বন",
+      "সিলিকন",
+      "অক্সিজেন",
+      "ক্যালসিয়াম"
+    ],
+    "en": [
+      "Carbon",
+      "Silicon",
+      "Oxygen",
+      "Calcium"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "DNA-এর পূর্ণরূপ কোনটি?",
+    "qEn": "What is the full form of DNA?",
+    "bn": [
+      "ডিঅক্সিরাইবোনিউক্লিক অ্যাসিড",
+      "ডাইন্যামিক নিউক্লিক অ্যাসিড",
+      "ডিঅক্সিরাইবোজ নিউট্রিয়েন্ট অ্যাসিড",
+      "ডাবল নিউক্লিয়ার অ্যাসিড"
+    ],
+    "en": [
+      "Deoxyribonucleic acid",
+      "Dynamic nucleic acid",
+      "Deoxyribose nutrient acid",
+      "Double nuclear acid"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "উদ্ভিদকোষে সালোকসংশ্লেষণ কোথায় ঘটে?",
+    "qEn": "Where does photosynthesis occur in a plant cell?",
+    "bn": [
+      "ক্লোরোপ্লাস্টে",
+      "মাইটোকন্ড্রিয়ায়",
+      "নিউক্লিয়াসে",
+      "রাইবোসোমে"
+    ],
+    "en": [
+      "Chloroplast",
+      "Mitochondria",
+      "Nucleus",
+      "Ribosome"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "মানবদেহের সবচেয়ে বড় অঙ্গ কোনটি?",
+    "qEn": "What is the largest organ of the human body?",
+    "bn": [
+      "ত্বক",
+      "যকৃত",
+      "হৃৎপিণ্ড",
+      "ফুসফুস"
+    ],
+    "en": [
+      "Skin",
+      "Liver",
+      "Heart",
+      "Lung"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "মানবদেহের সবচেয়ে ছোট হাড় কোনটি?",
+    "qEn": "What is the smallest bone in the human body?",
+    "bn": [
+      "কানের স্টেপিস",
+      "আঙুলের হাড়",
+      "নাকের হাড়",
+      "কবজির হাড়"
+    ],
+    "en": [
+      "Stapes in the ear",
+      "Finger bone",
+      "Nose bone",
+      "Wrist bone"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "মানবদেহের সবচেয়ে লম্বা হাড় কোনটি?",
+    "qEn": "What is the longest bone in the human body?",
+    "bn": [
+      "উরুর হাড় (ফিমার)",
+      "বাহুর হাড়",
+      "পিঠের হাড়",
+      "পায়ের পাতার হাড়"
+    ],
+    "en": [
+      "Thigh bone (femur)",
+      "Arm bone",
+      "Back bone",
+      "Foot bone"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "শরীরের ভারসাম্য রক্ষায় মস্তিষ্কের কোন অংশ কাজ করে?",
+    "qEn": "Which part of the brain helps maintain body balance?",
+    "bn": [
+      "সেরিবেলাম",
+      "সেরিব্রাম",
+      "মেডুলা",
+      "হাইপোথ্যালামাস"
+    ],
+    "en": [
+      "Cerebellum",
+      "Cerebrum",
+      "Medulla",
+      "Hypothalamus"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "ফুসফুসে গ্যাসের আদান-প্রদান কোথায় ঘটে?",
+    "qEn": "Where does gas exchange occur in the lungs?",
+    "bn": [
+      "অ্যালভিওলাইতে",
+      "শ্বাসনালিতে",
+      "ডায়াফ্রামে",
+      "ব্রঙ্কাসে"
+    ],
+    "en": [
+      "Alveoli",
+      "Trachea",
+      "Diaphragm",
+      "Bronchus"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "আমাদের সৌরজগত কোন ছায়াপথে আছে?",
+    "qEn": "Our solar system is in which galaxy?",
+    "bn": [
+      "মিল্কিওয়ে",
+      "অ্যান্ড্রোমিডা",
+      "ট্রায়াঙ্গুলাম",
+      "সোমব্রেরো"
+    ],
+    "en": [
+      "Milky Way",
+      "Andromeda",
+      "Triangulum",
+      "Sombrero"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "আলোকবর্ষ দিয়ে কী মাপা হয়?",
+    "qEn": "What is measured in light-years?",
+    "bn": [
+      "দূরত্ব",
+      "সময়",
+      "গতি",
+      "তাপমাত্রা"
+    ],
+    "en": [
+      "Distance",
+      "Time",
+      "Speed",
+      "Temperature"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "চন্দ্রগ্রহণের সময় সূর্য ও চাঁদের মাঝখানে কোনটি আসে?",
+    "qEn": "During a lunar eclipse, what comes between the Sun and the Moon?",
+    "bn": [
+      "পৃথিবী",
+      "মঙ্গল",
+      "শুক্র",
+      "বৃহস্পতি"
+    ],
+    "en": [
+      "Earth",
+      "Mars",
+      "Venus",
+      "Jupiter"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "বিজ্ঞান",
+    "catEn": "Science",
+    "qBn": "গ্রহাণু বলয় কোন দুটি গ্রহের মাঝখানে অবস্থিত?",
+    "qEn": "The asteroid belt lies between which two planets?",
+    "bn": [
+      "মঙ্গল ও বৃহস্পতি",
+      "পৃথিবী ও মঙ্গল",
+      "বৃহস্পতি ও শনি",
+      "শুক্র ও পৃথিবী"
+    ],
+    "en": [
+      "Mars and Jupiter",
+      "Earth and Mars",
+      "Jupiter and Saturn",
+      "Venus and Earth"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "প্রথম ফুটবল বিশ্বকাপ কোন সালে হয়েছিল?",
+    "qEn": "In which year was the first FIFA World Cup held?",
+    "bn": [
+      "১৯৩০",
+      "১৯২৪",
+      "১৯৩৮",
+      "১৯৫০"
+    ],
+    "en": [
+      "1930",
+      "1924",
+      "1938",
+      "1950"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "প্রথম ক্রিকেট বিশ্বকাপ কোন সালে হয়েছিল?",
+    "qEn": "In which year was the first Cricket World Cup held?",
+    "bn": [
+      "১৯৭৫",
+      "১৯৭৯",
+      "১৯৮৩",
+      "১৯৭১"
+    ],
+    "en": [
+      "1975",
+      "1979",
+      "1983",
+      "1971"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "প্রথম আধুনিক অলিম্পিক কোন সালে হয়েছিল?",
+    "qEn": "In which year were the first modern Olympic Games held?",
+    "bn": [
+      "১৮৯৬",
+      "১৯০০",
+      "১৮৮৮",
+      "১৯২৪"
+    ],
+    "en": [
+      "1896",
+      "1900",
+      "1888",
+      "1924"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "উসাইন বোল্টের ১০০ মিটার দৌড়ের বিশ্বরেকর্ড সময় কত?",
+    "qEn": "What is Usain Bolt's 100 metres world record time?",
+    "bn": [
+      "৯.৫৮ সেকেন্ড",
+      "৯.৬৯ সেকেন্ড",
+      "৯.৭৪ সেকেন্ড",
+      "৯.৮৪ সেকেন্ড"
+    ],
+    "en": [
+      "9.58 seconds",
+      "9.69 seconds",
+      "9.74 seconds",
+      "9.84 seconds"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "মাইকেল ফেলপস কোন খেলার খেলোয়াড়?",
+    "qEn": "Michael Phelps is a player of which sport?",
+    "bn": [
+      "সাঁতার",
+      "জিমন্যাস্টিকস",
+      "অ্যাথলেটিকস",
+      "নৌকা বাইচ"
+    ],
+    "en": [
+      "Swimming",
+      "Gymnastics",
+      "Athletics",
+      "Rowing"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "টেনিস তারকা সেরেনা উইলিয়ামস কোন দেশের?",
+    "qEn": "Tennis star Serena Williams is from which country?",
+    "bn": [
+      "যুক্তরাষ্ট্র",
+      "যুক্তরাজ্য",
+      "কানাডা",
+      "অস্ট্রেলিয়া"
+    ],
+    "en": [
+      "United States",
+      "United Kingdom",
+      "Canada",
+      "Australia"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "শচীন টেন্ডুলকার আন্তর্জাতিক ক্রিকেটে কয়টি সেঞ্চুরি করেছেন?",
+    "qEn": "How many international centuries did Sachin Tendulkar score?",
+    "bn": [
+      "১০০টি",
+      "৯৯টি",
+      "৮৯টি",
+      "১০১টি"
+    ],
+    "en": [
+      "100",
+      "99",
+      "89",
+      "101"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "টেস্ট ক্রিকেটে এক ইনিংসে সর্বোচ্চ ব্যক্তিগত রান কত?",
+    "qEn": "What is the highest individual score in a Test cricket innings?",
+    "bn": [
+      "৪০০* রান",
+      "৩৮০ রান",
+      "৩৭৫ রান",
+      "৪০১ রান"
+    ],
+    "en": [
+      "400 not out",
+      "380",
+      "375",
+      "401"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "টেস্ট ক্রিকেটে সবচেয়ে বেশি উইকেট নেওয়া বোলারের উইকেট কয়টি?",
+    "qEn": "How many wickets did the bowler with the most Test wickets take?",
+    "bn": [
+      "৮০০টি",
+      "৭০৮টি",
+      "৭০০টি",
+      "৬১৯টি"
+    ],
+    "en": [
+      "800",
+      "708",
+      "700",
+      "619"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "২০০৫ সালে বাংলাদেশ প্রথম টেস্ট জয় পায় কোন দলের বিপক্ষে?",
+    "qEn": "Against which team did Bangladesh win their first Test in 2005?",
+    "bn": [
+      "জিম্বাবুয়ে",
+      "কেনিয়া",
+      "ওয়েস্ট ইন্ডিজ",
+      "শ্রীলঙ্কা"
+    ],
+    "en": [
+      "Zimbabwe",
+      "Kenya",
+      "West Indies",
+      "Sri Lanka"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "মাশরাফি বিন মুর্তজার ডাকনাম কী?",
+    "qEn": "What is the nickname of Mashrafe Bin Mortaza?",
+    "bn": [
+      "নড়াইল এক্সপ্রেস",
+      "ঢাকা এক্সপ্রেস",
+      "টাইগার",
+      "ক্যাপ্টেন কুল"
+    ],
+    "en": [
+      "Narail Express",
+      "Dhaka Express",
+      "Tiger",
+      "Captain Cool"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "বাংলাদেশের পক্ষে টেস্টে প্রথম দ্বিশতক করেন কে?",
+    "qEn": "Who scored the first Test double century for Bangladesh?",
+    "bn": [
+      "মুশফিকুর রহিম",
+      "তামিম ইকবাল",
+      "সাকিব আল হাসান",
+      "মুমিনুল হক"
+    ],
+    "en": [
+      "Mushfiqur Rahim",
+      "Tamim Iqbal",
+      "Shakib Al Hasan",
+      "Mominul Haque"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "ম্যারাডোনার বিখ্যাত ‘হ্যান্ড অব গড’ গোল কোন সালের বিশ্বকাপে হয়েছিল?",
+    "qEn": "Maradona's famous 'Hand of God' goal was in the World Cup of which year?",
+    "bn": [
+      "১৯৮৬",
+      "১৯৮২",
+      "১৯৯০",
+      "১৯৭৮"
+    ],
+    "en": [
+      "1986",
+      "1982",
+      "1990",
+      "1978"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "‘ক্রিকেটের হোম’ বলা হয় লর্ডস মাঠ কোন শহরে?",
+    "qEn": "Lord's, called the 'Home of Cricket', is in which city?",
+    "bn": [
+      "লন্ডন",
+      "মেলবোর্ন",
+      "কলকাতা",
+      "ঢাকা"
+    ],
+    "en": [
+      "London",
+      "Melbourne",
+      "Kolkata",
+      "Dhaka"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "ওল্ড ট্র্যাফোর্ড কোন ফুটবল ক্লাবের মাঠ?",
+    "qEn": "Old Trafford is the home ground of which football club?",
+    "bn": [
+      "ম্যানচেস্টার ইউনাইটেড",
+      "লিভারপুল",
+      "আর্সেনাল",
+      "চেলসি"
+    ],
+    "en": [
+      "Manchester United",
+      "Liverpool",
+      "Arsenal",
+      "Chelsea"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "অ্যানফিল্ড কোন ফুটবল ক্লাবের মাঠ?",
+    "qEn": "Anfield is the home ground of which football club?",
+    "bn": [
+      "লিভারপুল",
+      "ম্যানচেস্টার সিটি",
+      "টটেনহ্যাম",
+      "এভারটন"
+    ],
+    "en": [
+      "Liverpool",
+      "Manchester City",
+      "Tottenham",
+      "Everton"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "ব্যাডমিন্টনে একটি গেম সাধারণত কত পয়েন্টে শেষ হয়?",
+    "qEn": "A badminton game usually ends at how many points?",
+    "bn": [
+      "২১ পয়েন্ট",
+      "১৫ পয়েন্ট",
+      "২৫ পয়েন্ট",
+      "১১ পয়েন্ট"
+    ],
+    "en": [
+      "21 points",
+      "15 points",
+      "25 points",
+      "11 points"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "ভলিবলে প্রথম চার সেটের প্রতিটি সাধারণত কত পয়েন্টে শেষ হয়?",
+    "qEn": "Each of the first four sets in volleyball usually ends at how many points?",
+    "bn": [
+      "২৫ পয়েন্ট",
+      "২১ পয়েন্ট",
+      "১৫ পয়েন্ট",
+      "৩০ পয়েন্ট"
+    ],
+    "en": [
+      "25 points",
+      "21 points",
+      "15 points",
+      "30 points"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "কাবাডিতে প্রতি দলে মাঠে কয়জন খেলোয়াড় থাকে?",
+    "qEn": "How many players of each kabaddi team are on the court?",
+    "bn": [
+      "৭ জন",
+      "৯ জন",
+      "১১ জন",
+      "৫ জন"
+    ],
+    "en": [
+      "7",
+      "9",
+      "11",
+      "5"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "রাগবি ইউনিয়নে প্রতি দলে মাঠে কয়জন খেলোয়াড় থাকে?",
+    "qEn": "How many players of each rugby union team are on the field?",
+    "bn": [
+      "১৫ জন",
+      "১৩ জন",
+      "১১ জন",
+      "৯ জন"
+    ],
+    "en": [
+      "15",
+      "13",
+      "11",
+      "9"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "আমেরিকান ফুটবলে একটি টাচডাউনে কত পয়েন্ট পাওয়া যায়?",
+    "qEn": "How many points is a touchdown worth in American football?",
+    "bn": [
+      "৬ পয়েন্ট",
+      "৭ পয়েন্ট",
+      "৩ পয়েন্ট",
+      "২ পয়েন্ট"
+    ],
+    "en": [
+      "6 points",
+      "7 points",
+      "3 points",
+      "2 points"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "বেসবল খেলায় সাধারণত কয়টি ইনিংস থাকে?",
+    "qEn": "How many innings are there usually in a baseball game?",
+    "bn": [
+      "৯টি",
+      "৭টি",
+      "৫টি",
+      "১০টি"
+    ],
+    "en": [
+      "9",
+      "7",
+      "5",
+      "10"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "বক্সিংয়ে বিশ্ব খেতাবের লড়াই সর্বোচ্চ কয় রাউন্ডের হয়?",
+    "qEn": "A world title boxing bout is at most how many rounds?",
+    "bn": [
+      "১২ রাউন্ড",
+      "১৫ রাউন্ড",
+      "১০ রাউন্ড",
+      "৮ রাউন্ড"
+    ],
+    "en": [
+      "12 rounds",
+      "15 rounds",
+      "10 rounds",
+      "8 rounds"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "তায়কোয়ান্দো কোন দেশ থেকে এসেছে?",
+    "qEn": "Taekwondo originated in which country?",
+    "bn": [
+      "কোরিয়া",
+      "জাপান",
+      "চীন",
+      "থাইল্যান্ড"
+    ],
+    "en": [
+      "Korea",
+      "Japan",
+      "China",
+      "Thailand"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "কারাতে কোন দেশ থেকে এসেছে?",
+    "qEn": "Karate originated in which country?",
+    "bn": [
+      "জাপান",
+      "কোরিয়া",
+      "চীন",
+      "ভিয়েতনাম"
+    ],
+    "en": [
+      "Japan",
+      "Korea",
+      "China",
+      "Vietnam"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "স্নুকারে সর্বোচ্চ ব্রেক কত?",
+    "qEn": "What is the maximum break in snooker?",
+    "bn": [
+      "১৪৭",
+      "১৪০",
+      "১৫৫",
+      "১০০"
+    ],
+    "en": [
+      "147",
+      "140",
+      "155",
+      "100"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "ডার্টসে ভেতরের বুলসআইতে কত পয়েন্ট পাওয়া যায়?",
+    "qEn": "How many points is the inner bullseye worth in darts?",
+    "bn": [
+      "৫০ পয়েন্ট",
+      "২৫ পয়েন্ট",
+      "৪০ পয়েন্ট",
+      "১০০ পয়েন্ট"
+    ],
+    "en": [
+      "50 points",
+      "25 points",
+      "40 points",
+      "100 points"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "ডেকাথলনে কয়টি ইভেন্ট থাকে?",
+    "qEn": "How many events are there in a decathlon?",
+    "bn": [
+      "১০টি",
+      "৭টি",
+      "৫টি",
+      "১২টি"
+    ],
+    "en": [
+      "10",
+      "7",
+      "5",
+      "12"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "ট্রায়াথলনে কোন ক্রমে খেলা হয়?",
+    "qEn": "In what order are the triathlon events held?",
+    "bn": [
+      "সাঁতার, সাইক্লিং, দৌড়",
+      "দৌড়, সাঁতার, সাইক্লিং",
+      "সাইক্লিং, দৌড়, সাঁতার",
+      "সাঁতার, দৌড়, সাইক্লিং"
+    ],
+    "en": [
+      "Swim, cycle, run",
+      "Run, swim, cycle",
+      "Cycle, run, swim",
+      "Swim, run, cycle"
+    ],
+    "gold": false
+  },
+  {
+    "catBn": "খেলা",
+    "catEn": "Sports",
+    "qBn": "বাংলাদেশ প্রথম অলিম্পিকে অংশ নেয় কোন সালে?",
+    "qEn": "In which year did Bangladesh first take part in the Olympics?",
+    "bn": [
+      "১৯৮৪",
+      "১৯৮০",
+      "১৯৯২",
+      "১৯৭৬"
+    ],
+    "en": [
+      "1984",
+      "1980",
+      "1992",
+      "1976"
+    ],
+    "gold": false
+  }
+]
