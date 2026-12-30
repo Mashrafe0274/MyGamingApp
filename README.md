@@ -2,7 +2,7 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 6.9 (versionCode 60)
+- **Version:** 7.0 (versionCode 61)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -20,7 +20,7 @@
   (Camera/Restart বোতামের নিচে) উপর-নিচ Vertical Fuel Bar
   (সবুজ→হলুদ→লাল, ২৫%-এ
   Warning), প্রতি ২০–২৫ সেকেন্ডে রাস্তায় লাল Fuel Bottle/Can
-  (উপরে ছোট করে পরের Bottle-এর দূরত্ব মিটারে) তুললে ৬০% Fuel ও গাড়িতে Fuel ভরার আসল শব্দ,
+  (উপরে ছোট করে পরের Bottle-এর দূরত্ব মিটারে) তুললে Full (১০০%) Fuel ও গাড়িতে Fuel ভরার আসল শব্দ,
   Fuel শেষ হলে Game Over (Life-এ অর্ধেক Tank নিয়ে আবার চলবে),
   Easy/Normal/Hard/Extreme⭐ Mode,
   Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)।
@@ -366,3 +366,7 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
 **v6.8:** Sound Preview ঠিক (MediaPlayer দিয়ে বাজে), Profile-এর মোট Points/Level Swap-এ কখনো কমে না (Swap Balance আলাদা), ৬টি আলাদা Background Music Track, ছোট Rival Panel/Label, ছোট গাড়ি ও Compact Fuel Distance।
 
 **v6.9:** Car Racing-এ ছোট সাদা লাইন (বৃষ্টির streak) সরানো হয়েছে — এখন বৃষ্টি/তুষার শুধু হালকা ছোট বিন্দুতে দেখা যায়, রাস্তায় কোনো সাদা লাইন নেই।
+
+**v7.0:** 📯 Horn ঠিক — SoundPool autoPause-এর পর autoResume না থাকায় Horn চুপ থাকত; এখন সব Sound Style-এ আসল bundled Horn বাজবে, Race শুরুর আগে/Pause অবস্থায় চাপলেও শব্দ হবে। ⛽ Fuel Bottle তুললে Tank পুরো Full (১০০%) ভরবে। 🏁 Race Mode-এর Finish Line সাজানো — Checkered Line, সোনালি Arch, FINISH Banner ও রঙিন Bunting, কাছে এলে বড় হয়ে আসবে। 🏆 Race Prize Position অনুযায়ী — 🥇১ম ৫০০, 🥈২য় ৩৫০, 🥉৩য় ২৫০, ৪র্থ ১৫০, ৫ম ৮০ Coin + Bonus Score; শেষে Medal, Final Standings ও Prize তালিকাসহ Summary।
+ Normal Drive-এও Performance (দূরত্ব + Overtake×২৫) অনুযায়ী Grade Prize — 👑S ৪০০, 🥇A ৩০০, 🥈B ২২০, 🥉C ১৫০, 🎖️D ৯০, 🏅E ৫০ Coin, শেষে Summary।
+ Garage-এ Coin দিয়ে ৬ ধরনের Horn কেনা যাবে — 📯 Classic (Free), 🚛 Truck ৮০, 🏎️ Sports ১২০, 🎵 Musical ১৮০, 🚂 Train ২৫০, 👑 Royal ৩৫০ Coin (Premium/Gold-এ ৫০% ছাড়), কেনার আগে Preview শোনা যাবে।

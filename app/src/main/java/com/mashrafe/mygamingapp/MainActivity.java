@@ -177,11 +177,10 @@ public class MainActivity extends Activity{
  // the player's travelled-distance counter.
  static final float RACE_METRES_PER_BOARD_UNIT=(180f/3.6f)/RACE_MAX_REL;
  // v5.8 fuel: a full tank lasts exactly 50 s of driving. A red
- // fuel can appears on the road every 20-25 s and refills 60%
- // (30 s of driving), so collecting most cans keeps the race
- // alive, missing one is recoverable, missing two runs dry.
+ // fuel can appears on the road every 20-25 s and refills the
+ // tank completely (full 100%, v7.0).
  static final float FUEL_MAX=100f,FUEL_DRAIN_PER_SEC=2f; // 100/2 = 50 s
- static final float FUEL_CAN_REFILL=60f,FUEL_LOW=25f;
+ static final float FUEL_LOW=25f; // bottle = full refill (v7.0)
  float rFuel=FUEL_MAX;int rFuelMs=20000;boolean rFuelWarned=false;
  int nextFuelCanDelayMs(){return 20000+racingRandom.nextInt(5001);} // 20-25 s
  TrafficCar currentFuelCan(){
@@ -280,6 +279,7 @@ public class MainActivity extends Activity{
  final List<TrafficCar> raceSorted=new ArrayList<>();
  long rElapsedMs=0;View racingWheelView=null;
  int rWeather=0,rMap=0;boolean rRaceMode=false,rRaceFinished=false;
+ int rFinishPos=0,rPrizeCoins=0,rPrizeBonus=0;
  int rCombo=0,rBonusScore=0,rLuckyMs=35000,rRampMs=45000;boolean rEndCounted=false;int rCoinsBanked=0,rMissionOvertaken=0,rMissionCoins=0,rMissionDist=0;
  long rComboUntilMs=0,rPoliceSpeedMs=0,rPoliceCoolUntilMs=0,rPoliceSlowMs=0;
  float rJumpUntilMs=0;boolean rAirborne=false;int rPickupMs=18000;long rTurboUntilMs=0,rMagnetUntilMs=0,rShieldUntilMs=0,rFreezeUntilMs=0,rDoubleUntilMs=0,rSlowUntilMs=0;int rPickupCycle=0;long rHornRainbowUntilMs=0;
@@ -532,6 +532,31 @@ public class MainActivity extends Activity{
  String[] stickerNames(){return new String[]{"⭐ Star","🔥 Fire","🌙 Moon",
   "🏆 Trophy","🦁 Lion","🌈 Rainbow"};}
  static final int[] STICKER_COST={0,50,70,100,140,180};
+ // Purchasable horn types (v7.0): each its own bundled sound.
+ static final String[] HORN_FILES={"horn.wav","horn_truck.wav",
+  "horn_sports.wav","horn_musical.wav","horn_train.wav","horn_royal.wav"};
+ static final int[] HORN_COST={0,80,120,180,250,350};
+ String[] hornNames(){return new String[]{
+  t("📯 Classic Horn (Free)","📯 Classic Horn (Free)"),
+  t("🚛 Truck Horn — গভীর","🚛 Truck Horn — deep"),
+  t("🏎️ Sports Horn — তীক্ষ্ণ","🏎️ Sports Horn — sharp"),
+  t("🎵 Musical Horn — সুর","🎵 Musical Horn — melody"),
+  t("🚂 Train Horn — জোরালো","🚂 Train Horn — powerful"),
+  t("👑 Royal Horn — Fanfare","👑 Royal Horn — fanfare")};}
+ int garageHornIdx(){return Math.max(0,Math.min(HORN_FILES.length-1,
+  sp().getInt("garage_horn",0)));}
+ String hornFile(){return HORN_FILES[garageHornIdx()];}
+ void previewHorn(int idx){
+  // Hear a horn in the Garage before buying/selecting it.
+  try{int id=premiumSoundId(HORN_FILES[idx]);
+   if(id==0)return;
+   premiumPool.autoResume();
+   float v=Math.max(0.85f,effectVolume()/100f);
+   if(premiumLoaded.contains(id))premiumPool.play(id,v,v,10,0,1f);
+   else handler.postDelayed(()->{try{
+     if(premiumLoaded.contains(id))premiumPool.play(id,v,v,10,0,1f);
+    }catch(Throwable ignored){}},450);
+  }catch(Throwable ignored){}}
  String[] snakeSkinNames(){return new String[]{"🟢 "+t("সবুজ","Green"),
   "🟠 "+t("কমলা","Orange"),"🔵 "+t("নীল","Blue"),"🩷 "+t("গোলাপি","Pink"),
   "🟣 "+t("বেগুনি","Purple"),"👑 "+t("সোনালি","Golden")};}
@@ -689,6 +714,36 @@ public class MainActivity extends Activity{
      sp().getInt("garage_sticker",0)==i,
      ()->shopBuyOrSelect(names[idx],"garage_sticker_",idx,STICKER_COST[idx],
       "garage_sticker",refresh)));}
+   addShopGrid(l,items);}
+  setupLabel(l,t("📯 Horn-এর ধরন — Coin দিয়ে কিনুন, চাপলেই শুনতে পাবেন",
+   "📯 Horn types — buy with coins, tap to hear"));
+  {java.util.List<ShopItem> items=new ArrayList<>();
+   String[] names=hornNames();
+   String[] icons={"📯","🚛","🏎️","🎵","🚂","👑"};
+   for(int i=0;i<names.length;i++){final int idx=i;
+    TextView pv=tv(icons[i],40,TEXT,true);pv.setGravity(Gravity.CENTER);
+    pv.setBackground(bg(CARD2,16,1,LINE));
+    items.add(new ShopItem(names[i],
+     t("▶ চাপলে Preview শোনা যাবে","▶ Tap to preview the sound"),pv,
+     HORN_COST[i],shopOwned("garage_horns_owned",i),garageHornIdx()==i,
+     ()->{
+      if(shopOwned("garage_horns_owned",idx)){
+       sp().edit().putInt("garage_horn",idx).apply();
+       previewHorn(idx);refresh.run();return;}
+      previewHorn(idx);
+      premiumDialog(names[idx],
+       t("দাম: 🪙 ","Price: 🪙 ")+num(shopPrice(HORN_COST[idx]))
+        +(isGold()?t(" (Premium/Gold ৫০% ছাড়, আসল 🪙 ",
+           " (Premium/Gold 50% off, was 🪙 ")+num(HORN_COST[idx])+")":"")
+        +"\n"+t("আপনার Coin: 🪙 ","Your coins: 🪙 ")+num(garageCoins()),
+       new String[]{t("▶ আবার শুনুন","▶ Hear again"),
+        t("🛒 কিনুন","🛒 Buy"),t("না","No")},
+       new int[]{1,0,1},
+       new Runnable[]{()->previewHorn(idx),
+        ()->{shopBuyOrSelect(names[idx],"garage_horns_owned",idx,
+          HORN_COST[idx],"garage_horn",refresh);
+         handler.postDelayed(()->previewHorn(idx),350);},
+        null},true);}));}
    addShopGrid(l,items);}
   };
   Runnable snakeSection=()->{
@@ -936,6 +991,85 @@ public class MainActivity extends Activity{
    c.rivalIdx=Math.min(3,i);if(i<4)used[i]=true;}}
  int racePosition(){int pos=1;
   for(TrafficCar c:traffic)if(c.rival&&rivalGapM(c)>0)pos++;return pos;}
+ // Race prize by finishing position (v7.0): every place pays a
+ // different coin prize + bonus score, 1st the most.
+ int racePrizeCoins(int pos){
+  return pos==1?500:pos==2?350:pos==3?250:pos==4?150:80;}
+ int racePrizeBonus(int pos){return Math.max(0,(6-pos)*40);}
+ String positionMedal(int pos){
+  return pos==1?"🥇":pos==2?"🥈":pos==3?"🥉":pos==4?"🎖️":"🏅";}
+ String positionName(int pos){
+  return t(pos==1?"১ম":pos==2?"২য়":pos==3?"৩য়":pos==4?"৪র্থ":"৫ম",
+   pos==1?"1st":pos==2?"2nd":pos==3?"3rd":pos==4?"4th":"5th");}
+ // Normal Drive prize by performance (v7.0): distance plus
+ // overtakes make the performance score; grade pays the prize.
+ int drivePerfScore(){return (int)rDistance+rOvertaken*25;}
+ int drivePrizeCoins(int perf){
+  return perf>=3500?400:perf>=2500?300:perf>=1800?220
+   :perf>=1200?150:perf>=700?90:perf>=350?50:0;}
+ String driveGrade(int perf){
+  return perf>=3500?"👑 S":perf>=2500?"🥇 A":perf>=1800?"🥈 B"
+   :perf>=1200?"🥉 C":perf>=700?"🎖️ D":perf>=350?"🏅 E":"🌱";}
+ String normalPrizeSummary(){
+  int perf=drivePerfScore();
+  StringBuilder b=new StringBuilder();
+  b.append(t("🏎️ Normal Drive Summary\n","🏎️ Normal drive summary\n"));
+  b.append(t("⭐ Performance: ","⭐ Performance: ")).append(num(perf))
+   .append(" (").append(t("দূরত্ব ","distance ")).append(num((int)rDistance))
+   .append("m + ").append(t("Overtake ","overtakes "))
+   .append(num(rOvertaken)).append("×25)\n");
+  b.append(t("🎓 Grade: ","🎓 Grade: ")).append(driveGrade(perf)).append("\n");
+  if(rPrizeCoins>0)b.append(t("🎁 আপনার Prize: +","🎁 Your prize: +"))
+   .append(num(rPrizeCoins)).append(t(" Coin"," coins")).append("\n");
+  else b.append(t("🎁 Prize পেতে আরো ","🎁 Drive "))
+   .append(num(Math.max(0,350-perf)))
+   .append(t(" Performance লাগবে\n"," more performance for a prize\n"));
+  int[] th={3500,2500,1800,1200,700,350};
+  String[] gr={"👑S","🥇A","🥈B","🥉C","🎖️D","🏅E"};
+  b.append(t("💰 Prize তালিকা: ","💰 Prize list: "));
+  for(int i=0;i<th.length;i++){
+   if(i>0)b.append(" • ");
+   if(perf>=th[i]&&(i==0||perf<th[i-1]))b.append("👉");
+   b.append(gr[i]).append(" ").append(num(drivePrizeCoins(th[i])))
+    .append("🪙");}
+  b.append("\n");
+  return b.toString();}
+ String racePrizeSummary(){
+  StringBuilder b=new StringBuilder();
+  b.append(positionMedal(rFinishPos)).append(" ")
+   .append(t("Race Finish! Position ","Race finished! Position "))
+   .append(positionName(rFinishPos)).append(" (")
+   .append(num(rFinishPos)).append("/").append(num(5)).append(")\n");
+  b.append(t("🎁 আপনার Prize: +","🎁 Your prize: +"))
+   .append(num(rPrizeCoins)).append(t(" Coin + "," coins + "))
+   .append(num(rPrizeBonus)).append(t(" Bonus Score"," bonus score"))
+   .append("\n");
+  // final standings, rivals by gap, player slotted in
+  List<TrafficCar> rivals=new ArrayList<>();
+  for(TrafficCar c:traffic)if(c.rival)rivals.add(c);
+  Collections.sort(rivals,(a,c)->Float.compare(rivalGapM(c),rivalGapM(a)));
+  b.append(t("🏆 Final Standings:\n","🏆 Final standings:\n"));
+  int rank=1;boolean youDone=false;
+  for(TrafficCar rv:rivals){
+   if(!youDone&&rivalGapM(rv)<=0){
+    b.append(positionMedal(rank)).append(" ").append(num(rank))
+     .append(". ").append(t("আপনি ⭐","You ⭐")).append(" — ")
+     .append(t("Finish","finished")).append("\n");
+    rank++;youDone=true;}
+   b.append(positionMedal(rank)).append(" ").append(num(rank))
+    .append(". ").append(rivalName(rv)).append(" — ")
+    .append(rivalGapText(rv)).append("\n");rank++;}
+  if(!youDone)b.append(positionMedal(rank)).append(" ").append(num(rank))
+   .append(". ").append(t("আপনি ⭐","You ⭐")).append(" — ")
+   .append(t("Finish","finished")).append("\n");
+  b.append(t("💰 Prize তালিকা: ","💰 Prize list: "));
+  for(int i=1;i<=5;i++){
+   if(i>1)b.append(" • ");
+   if(i==rFinishPos)b.append("👉");
+   b.append(positionMedal(i)).append(positionName(i)).append(" ")
+    .append(num(racePrizeCoins(i))).append("🪙");}
+  b.append("\n");
+  return b.toString();}
  String levelUpLine(){
   int lv=level(),last=sp().getInt("last_level_seen",0);
   if(last>0&&lv>last){sp().edit().putInt("last_level_seen",lv).apply();
@@ -1526,7 +1660,7 @@ public class MainActivity extends Activity{
    case "crash":case "bomb":file="crash.wav";break;
    case "overtake":file="overtake.wav";break;
    case "engineRev":file="engine_rev.wav";break;
-   case "horn":file="horn.wav";break;
+   case "horn":file=hornFile();break;
    case "eat":file="eat.wav";break;
    case "snakeHiss":file="snake_hiss.wav";break;
    case "frogCroak":file="frog_croak.wav";break;
@@ -1551,7 +1685,13 @@ public class MainActivity extends Activity{
    if(event.equals("snakeHiss")||event.equals("frogCroak")
     ||event.equals("mouseSqueak")||event.equals("insectChirp"))
     v=Math.min(1f,v*1.3f);left=v;right=v;
-   return premiumPool.play(id,left,right,2,0,1f)!=0;
+   // stopGameSounds() autoPause()s the pool when leaving a game /
+   // onPause, and nothing ever resumed it: on many phones every
+   // later SoundPool play() then stays silent (horn bug). Resume
+   // before every bundled play so the stream actually sounds.
+   try{premiumPool.autoResume();}catch(Throwable ignored){}
+   if(event.equals("horn")){left=Math.min(1f,Math.max(left,0.9f));right=left;}
+   return premiumPool.play(id,left,right,10,0,1f)!=0;
   }catch(Throwable e){return false;}}
  void preloadSnakeSounds(){
   // Start loading before play begins so the first hiss/prey call is
@@ -1570,6 +1710,13 @@ public class MainActivity extends Activity{
   if(event.equals("snakeHiss")&&nowMs-lastSnakeHissSoundMs<2500)return false;
   if((event.equals("frogCroak")||event.equals("mouseSqueak")
    ||event.equals("insectChirp"))&&nowMs-lastPreySoundMs<2500)return false;
+  if(event.equals("horn")){
+   // Real bundled dual-tone horn in EVERY sound style (like the
+   // fuel/animal sounds): the synth-only path in Chime/Arcade/
+   // Soft/Alert could stay silent. Synth below is the fallback
+   // only while the WAV is still loading.
+   premiumSoundId(hornFile());
+   if(playBundledSound(event))return true;}
   if(event.equals("fuelFill")){
    // Real bundled fuel-pouring sound in EVERY sound style (like the
    // animal calls); synth glug below only if the WAV is not loaded yet.
@@ -1609,6 +1756,7 @@ public class MainActivity extends Activity{
     if(track.getState()!=AudioTrack.STATE_INITIALIZED){track.release();return;}
     if(!activityResumed||!unlocked||!atScreen.equals(screen)||!isGameScreen()){track.release();return;}
     if(track.write(pcm,0,pcm.length)<0){track.release();return;}
+    try{track.setVolume(1f);}catch(Throwable ignored){}
     activeTracks.add(track);track.play();
     int totalMs=pcm.length*1000/rate;
     // Release only, well after playback ends; never stop() a track
@@ -2490,7 +2638,7 @@ public class MainActivity extends Activity{
     {t("⛽ Fuel System","⛽ Fuel system"),
      t("Full Tank-এ ৫০ সেকেন্ড, বামে Fuel Bar (সবুজ→হলুদ→লাল), ২৫%-এ Warning","Full tank lasts 50 seconds, fuel bar on the left (green→yellow→red), warning at 25%"),yes},
     {t("⛽ Fuel Bottle","⛽ Fuel bottles"),
-     t("প্রতি ২০–২৫ সেকেন্ডে রাস্তায় লাল Bottle, তুললে ৬০% Fuel; উপরে দূরত্ব (মিটার)","Red bottle on the road every 20-25 seconds, +60% fuel; distance in metres at the top"),yes},
+     t("প্রতি ২০–২৫ সেকেন্ডে রাস্তায় লাল Bottle, তুললে Full (১০০%) Fuel; উপরে দূরত্ব (মিটার)","Red bottle on the road every 20-25 seconds, full (100%) fuel; distance in metres at the top"),yes},
     {t("🏦 Bangladesh Bank Truck","🏦 Bangladesh Bank Truck"),
      t("প্রতি ১ মিনিটে বড় আলাদা Truck, দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলে পালায়; লাল Arrow, Minimap Icon ও দূরত্ব দেখা যায়","Every 1 minute the big unmistakable truck drops a 500-coin bag and speeds away; red arrow, minimap icon and distance shown"),yes},
     {t("Control ও Horn","Controls & horn"),
@@ -2502,7 +2650,7 @@ public class MainActivity extends Activity{
     {t("🍀 Lucky Box ও রাস্তার Pickup","🍀 Lucky Box & road pickups"),
      t("Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, Jump Ramp","Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, Jump Ramp"),yes},
     {t("🚓 Police Chase ও 🏁 Race Mode","🚓 Police Chase & 🏁 Race Mode"),
-     t("বেশি Speed-এ Police তাড়া করে — ধরা পড়লে জরিমানা; Race Mode-এ নামওয়ালা প্রতিযোগী আরিফ, রাফি, তানভীর ও নাবিলকে হারিয়ে ১,৫০০ মিটারে Finish — ডান পাশের Panel-এ ও গাড়ির উপরে প্রত্যেকে কত মিটার সামনে/পেছনে আছে দেখা যায় (১০০ মিটার পর্যন্ত exact, তার বেশি হলে ১০০+ মিটার)","Speeding brings a police chase — caught means a fine; Race Mode: beat the named rivals Arif, Rafi, Tanvir and Nabil to the 1,500 m finish — the right-side panel and the label over each car show how many metres ahead/behind each rival is (exact up to 100 m, then 100+ m)"),yes},
+     t("বেশি Speed-এ Police তাড়া করে — ধরা পড়লে জরিমানা; Race Mode-এ নামওয়ালা প্রতিযোগী আরিফ, রাফি, তানভীর ও নাবিলকে হারিয়ে ১,৫০০ মিটারে Finish — ডান পাশের Panel-এ ও গাড়ির উপরে প্রত্যেকে কত মিটার সামনে/পেছনে আছে দেখা যায় (১০০ মিটার পর্যন্ত exact, তার বেশি হলে ১০০+ মিটার); Prize — 🥇১ম ৫০০, 🥈২য় ৩৫০, 🥉৩য় ২৫০, ৪র্থ ১৫০, ৫ম ৮০ Coin + Bonus Score, শেষে Final Standings Summary)","Speeding brings a police chase — caught means a fine; Race Mode: beat the named rivals Arif, Rafi, Tanvir and Nabil to the 1,500 m finish — the right-side panel and the label over each car show how many metres ahead/behind each rival is (exact up to 100 m, then 100+ m)"),yes},
     {t("🌦️ Weather, Map ও Seasonal Graphics","🌦️ Weather, maps & seasonal graphics"),
      t("দিন/বৃষ্টি (পিচ্ছিল)/রাত; Coast, City, Village, Bridge, Hill Map; শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে তারিখ অনুযায়ী Auto সাজ","Day/rain (slippery)/night; Coast, City, Village, Bridge, Hill maps; winter-summer-monsoon-Ramadan-Eid-Friday decorations auto by date"),yes},
     {t("🔄 Coin Shop — Points ⇄ Coin Swap","🔄 Coin Shop — Points ⇄ Coins swap"),
@@ -3639,8 +3787,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর, 🦗 ফড়িং আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।\n\n🔊 খেলার মাঝে মাঝে সাপের হিস্‌স শব্দ শোনা যাবে; ব্যাঙ, ইঁদুর বা ফড়িং থাকলে মাঝে মাঝে তাদের নিজের ডাকও শোনা যাবে।\n\n❤️ Life: Game Over হলে ওইখান থেকেই একই Score ও লম্বা নিয়ে আবার শুরু করা যাবে। Normal/Free-তে প্রতি খেলায় ১টি Life, Premium/Gold-এ Unlimited Life।",
       "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice, 🦗 grasshoppers and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.\n\n🔊 The snake hisses occasionally while playing, and a frog, mouse or grasshopper prey may call now and then.\n\n❤️ Life: at game over, continue from exactly there with the same score and length. Normal/Free gets 1 Life per game; Premium/Gold Life is unlimited.");break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলে বা ⛽ Fuel শেষ হলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon; Truck-এর উপরে ছোট লাল Arrow ওঠানামা করে Truck-টাকে দেখাবে), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা আপনার সামনে ধীরে চলতে চলতে পেছনের দরজা খুলবে, চোখের সামনে ৫০০ Coin-এর ব্যাগটা রাস্তায় পড়বে, তারপর Truck-টা জোরে টান দিয়ে পালিয়ে যাবে — পুরো দৃশ্যটাই দেখতে পাবেন, ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⛽ Fuel: Full Tank-এ ঠিক ৫০ সেকেন্ড গাড়ি চলবে। বাম পাশের মাঝখানে (Camera ও Restart বোতামের নিচে) উপর-নিচ (Vertical) Fuel Bar থাকবে, Bottle তুললেই গাড়িতে Fuel ভরার আসল শব্দ শোনা যাবে — Full থাকলে সবুজ, কমতে কমতে হলুদ, শেষের দিকে লাল হয়ে জ্বলবে-নিভবে; Fuel ২৫%-এ নামলেই Warning শব্দ ও লেখা আসবে। প্রতি ২০–২৫ সেকেন্ড পরপর রাস্তায় লাল Fuel Bottle/Can থাকবে — উপরে ছোট করে দেখা যাবে পরের Bottle কত মিটার সামনে আছে; Bottle তুললেই ৬০% Fuel ভরে যাবে। Fuel একদম শেষ হলে Game Over — তখন Life ব্যবহার করলে অর্ধেক Fuel নিয়ে একই Race আবার চলবে।\n\n⭐ দূরত্বে Score বাড়বে, 🪙 Coin নিলে +১ আর গাড়ি Overtake করলে +১ Score (Balanced)। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।\n\n❤️ Life: Crash বা Fuel শেষ হলে ওইখান থেকেই একই Score, Coin ও দূরত্ব নিয়ে Race আবার চলবে। Normal/Free-তে প্রতি Race-এ ১টি Life, Premium/Gold-এ Unlimited Life।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car or running out of ⛽ fuel ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap and a small red arrow bouncing above the truck); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — slows ahead of you, opens its rear door, and you watch the 500-coin bag fall onto the road before the truck pulls away fast; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⛽ Fuel: a full tank drives for exactly 50 seconds. A vertical fuel bar mid-left (below the camera and restart buttons) drains top-to-bottom, and collecting a bottle plays a realistic fuel-pouring sound — green when full, then yellow, then flashing red near empty; at 25% a warning sound and message appear. A red fuel bottle/can waits on the road every 20-25 seconds — the top of the screen shows small how many metres ahead the next bottle is; collecting it refills 60% fuel. An empty tank is game over — use a Life to continue the same race with half a tank.\n\n⭐ Distance raises your score; each 🪙 coin is +1 and each overtake is +1 (balanced). Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.\n\n❤️ Life: after a crash or running out of fuel, the same race continues from there with your score, coins and distance. Normal/Free gets 1 Life per race; Premium/Gold Life is unlimited.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলে বা ⛽ Fuel শেষ হলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ৪০ সেকেন্ড থেকে Screen-এর উপরে 🏦 Bangladesh Bank Truck কত মিটার সামনে আছে দেখা যাবে (Minimap-এও বড় সোনালি 🏦 Bank Icon; Truck-এর উপরে ছোট লাল Arrow ওঠানামা করে Truck-টাকে দেখাবে), ঠিক ১ মিনিটে অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Truck-টা আপনার সামনে ধীরে চলতে চলতে পেছনের দরজা খুলবে, চোখের সামনে ৫০০ Coin-এর ব্যাগটা রাস্তায় পড়বে, তারপর Truck-টা জোরে টান দিয়ে পালিয়ে যাবে — পুরো দৃশ্যটাই দেখতে পাবেন, ব্যাগটা তুলে নিলেই ৫০০ Coin! তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর একইভাবে আসবে (১:৪০ থেকে দূরত্ব, ২:০০-তে ব্যাগ)।\n\n⛽ Fuel: Full Tank-এ ঠিক ৫০ সেকেন্ড গাড়ি চলবে। বাম পাশের মাঝখানে (Camera ও Restart বোতামের নিচে) উপর-নিচ (Vertical) Fuel Bar থাকবে, Bottle তুললেই গাড়িতে Fuel ভরার আসল শব্দ শোনা যাবে — Full থাকলে সবুজ, কমতে কমতে হলুদ, শেষের দিকে লাল হয়ে জ্বলবে-নিভবে; Fuel ২৫%-এ নামলেই Warning শব্দ ও লেখা আসবে। প্রতি ২০–২৫ সেকেন্ড পরপর রাস্তায় লাল Fuel Bottle/Can থাকবে — উপরে ছোট করে দেখা যাবে পরের Bottle কত মিটার সামনে আছে; Bottle তুললেই Tank পুরো Full (১০০%) ভরে যাবে। Fuel একদম শেষ হলে Game Over — তখন Life ব্যবহার করলে অর্ধেক Fuel নিয়ে একই Race আবার চলবে।\n\n⭐ দূরত্বে Score বাড়বে, 🪙 Coin নিলে +১ আর গাড়ি Overtake করলে +১ Score (Balanced)। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।\n\n❤️ Life: Crash বা Fuel শেষ হলে ওইখান থেকেই একই Score, Coin ও দূরত্ব নিয়ে Race আবার চলবে। Normal/Free-তে প্রতি Race-এ ১টি Life, Premium/Gold-এ Unlimited Life।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car or running out of ⛽ fuel ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 From 40 seconds into the drive, the top of the screen shows 🏦 and how many metres ahead the Bangladesh Bank Truck is (with a big gold 🏦 bank icon on the minimap and a small red arrow bouncing above the truck); at exactly 1 minute the truck — bigger than every other vehicle, emerald-and-gold and unmistakable — slows ahead of you, opens its rear door, and you watch the 500-coin bag fall onto the road before the truck pulls away fast; collect the bag for 500 coins! It then repeats at a fixed interval of every 1 minute (distance from 1:40, bag at 2:00).\n\n⛽ Fuel: a full tank drives for exactly 50 seconds. A vertical fuel bar mid-left (below the camera and restart buttons) drains top-to-bottom, and collecting a bottle plays a realistic fuel-pouring sound — green when full, then yellow, then flashing red near empty; at 25% a warning sound and message appear. A red fuel bottle/can waits on the road every 20-25 seconds — the top of the screen shows small how many metres ahead the next bottle is; collecting it refills the tank fully (100%). An empty tank is game over — use a Life to continue the same race with half a tank.\n\n⭐ Distance raises your score; each 🪙 coin is +1 and each overtake is +1 (balanced). Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.\n\n❤️ Life: after a crash or running out of fuel, the same race continues from there with your score, coins and distance. Normal/Free gets 1 Life per race; Premium/Gold Life is unlimited.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n❤️ Life: হার/ড্র হলে শেষ চাল ফিরিয়ে ওই Round-ই আবার খেলা যাবে। Normal/Free-তে প্রতি Round-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n❤️ Life: after a loss or draw, take back the last moves and keep playing the same round. Normal/Free gets 1 Life per round; Premium/Gold Life is unlimited.\n\n")+hintFree;}
@@ -7473,7 +7621,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   bestRacingCached=sp().getInt("best_racing",0);
   // Preload racing sounds on entry so no asset load happens mid-run.
   try{premiumSoundId("engine_loop.wav");premiumSoundId("engine_rev.wav");premiumSoundId("coin.wav");
-   premiumSoundId("overtake.wav");premiumSoundId("horn.wav");
+   premiumSoundId("overtake.wav");premiumSoundId(hornFile());
    premiumSoundId("fuel_fill.wav");
    premiumSoundId("crash.wav");}catch(Throwable ignored){}
   rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
@@ -7918,6 +8066,103 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       cv.drawText(label,sx,signTop+signH*0.64f,p);
       p.setTypeface(Typeface.DEFAULT);}}
     }catch(Throwable ignored){p.setShader(null);p.setStyle(Paint.Style.FILL);}
+    // ---- decorated finish line (v7.0): checkered road line +
+    // gold arch + FINISH banner + colourful bunting, growing as
+    // the player approaches the 1,500 m finish in Race Mode ----
+    try{
+    if(rRaceMode&&!rRaceFinished){
+     float remainM=RACE_FINISH_M-(float)rDistance;
+     float fy=0.84f-remainM/RACE_METRES_PER_BOARD_UNIT;
+     if(fy>-0.30f&&fy<1.05f){
+      float gs=perspScale(fy);
+      // checkered line painted across the whole road (2 rows)
+      for(int row=0;row<2;row++){
+       float y0=fy+row*0.022f,y1=y0+0.022f;
+       for(int col=0;col<10;col++){
+        float x0=RACE_ROAD_L+(RACE_ROAD_R-RACE_ROAD_L)*col/10f;
+        float x1=RACE_ROAD_L+(RACE_ROAD_R-RACE_ROAD_L)*(col+1)/10f;
+        p.setColor((row+col)%2==0?0xFFF8FAFC:0xFF111827);
+        Path sq=racePath;sq.reset();
+        sq.moveTo(perspX(x0,y0,W),perspY(y0,H));
+        sq.lineTo(perspX(x1,y0,W),perspY(y0,H));
+        sq.lineTo(perspX(x1,y1,W),perspY(y1,H));
+        sq.lineTo(perspX(x0,y1,W),perspY(y1,H));
+        sq.close();cv.drawPath(sq,p);}}
+      // gold glow strip just before the line
+      p.setColor(0x66FFD700);
+      Path glow=racePath;glow.reset();
+      glow.moveTo(perspX(RACE_ROAD_L,fy-0.012f,W),perspY(fy-0.012f,H));
+      glow.lineTo(perspX(RACE_ROAD_R,fy-0.012f,W),perspY(fy-0.012f,H));
+      glow.lineTo(perspX(RACE_ROAD_R,fy,W),perspY(fy,H));
+      glow.lineTo(perspX(RACE_ROAD_L,fy,W),perspY(fy,H));
+      glow.close();cv.drawPath(glow,p);
+      float baseY=perspY(fy,H),gw=roadWAt(fy,W);
+      float postL=W/2-gw/2-dp(10)*gs,postR=W/2+gw/2+dp(10)*gs;
+      float archH=Math.min(dp(170),Math.max(dp(30),dp(165)*gs));
+      float beamY=Math.max(dp(46),baseY-archH);
+      // posts: emerald with gold bands + ball tops
+      for(float postX:new float[]{postL,postR}){
+       float pw2=Math.max(dp(4),dp(11)*gs);
+       p.setShader(new LinearGradient(postX-pw2/2,0,postX+pw2/2,0,
+        new int[]{0xFF064E3B,0xFF10B981,0xFF064E3B},null,Shader.TileMode.CLAMP));
+       cv.drawRoundRect(postX-pw2/2,beamY,postX+pw2/2,baseY,pw2*0.3f,pw2*0.3f,p);
+       p.setShader(null);p.setColor(0xFFFFD700);
+       for(int b=0;b<4;b++){float by=beamY+(baseY-beamY)*(b+0.5f)/4f;
+        cv.drawRect(postX-pw2/2,by-dp(2.5f)*gs,postX+pw2/2,by+dp(2.5f)*gs,p);}
+       p.setShader(new RadialGradient(postX-pw2*0.2f,beamY-dp(8)*gs,dp(14)*gs,
+        new int[]{0xFFFFF3C4,0xFFFFD700,0xFFB45309},null,Shader.TileMode.CLAMP));
+       cv.drawCircle(postX,beamY-dp(6)*gs,Math.max(dp(4),dp(11)*gs),p);
+       p.setShader(null);}
+      // checkered banner beam across the top
+      float banH=Math.min(dp(46),Math.max(dp(15),dp(42)*gs));
+      int squares=Math.max(8,(int)((postR-postL)/Math.max(dp(8),banH*0.55f)));
+      float sqW=(postR-postL)/squares;
+      for(int i=0;i<squares;i++)for(int row=0;row<2;row++){
+       p.setColor((i+row)%2==0?0xFFF8FAFC:0xFF111827);
+       cv.drawRect(postL+i*sqW,beamY+row*banH/2f,
+        postL+(i+1)*sqW+1,beamY+(row+1)*banH/2f,p);}
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,dp(2.5f)*gs));
+      p.setColor(0xFFFFD700);
+      cv.drawRect(postL,beamY,postR,beamY+banH,p);
+      p.setStyle(Paint.Style.FILL);
+      // FINISH label pill in the middle of the banner
+      String fin=t("🏁 FINISH 🏁","🏁 FINISH 🏁");
+      p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
+      float fts=Math.min(dp(24),Math.max(dp(11),dp(22)*gs));
+      p.setTextSize(fts);
+      float fw=p.measureText(fin)+dp(26),fh=fts+dp(14);
+      float fx=W/2,fy2=beamY+banH/2f;
+      p.setColor(0xF2043B2A);
+      cv.drawRoundRect(fx-fw/2,fy2-fh/2,fx+fw/2,fy2+fh/2,fh/2,fh/2,p);
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
+      cv.drawRoundRect(fx-fw/2,fy2-fh/2,fx+fw/2,fy2+fh/2,fh/2,fh/2,p);
+      p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFF8E7);
+      cv.drawText(fin,fx,fy2+fts*0.36f,p);
+      p.setTypeface(Typeface.DEFAULT);
+      // colourful bunting swags under the banner
+      int[] bunt={0xFFEF4444,0xFFF59E0B,0xFF22C55E,0xFF3B82F6,0xFFEC4899,0xFF8B5CF6};
+      int flags=14;float sway=animOn()?(float)Math.sin(now/420.0)*dp(2)*gs:0;
+      for(int i=0;i<flags;i++){
+       float t0=(float)i/flags,t1=(float)(i+1)/flags;
+       float x0=postL+(postR-postL)*t0,x1=postL+(postR-postL)*t1;
+       float sag0=(float)Math.sin(t0*Math.PI)*dp(20)*gs;
+       float sag1=(float)Math.sin(t1*Math.PI)*dp(20)*gs;
+       float yTop0=beamY+banH+sag0,yTop1=beamY+banH+sag1;
+       float drop=Math.max(dp(7),dp(20)*gs);
+       p.setColor(bunt[i%bunt.length]);
+       Path tri=racePath;tri.reset();
+       tri.moveTo(x0,yTop0);tri.lineTo(x1,yTop1);
+       tri.lineTo((x0+x1)/2+sway,Math.max(yTop0,yTop1)+drop);
+       tri.close();cv.drawPath(tri,p);}
+      // confetti sparkles around the arch when close
+      if(remainM<45f&&animOn()){
+       for(int i=0;i<22;i++){
+        float cx=postL+(postR-postL)*((i*37%100)/100f);
+        float cy=beamY+((now/9+i*53)%Math.max(20,(int)(baseY-beamY)));
+        p.setColor(bunt[i%bunt.length]);
+        cv.drawCircle(cx,cy,Math.max(1.4f,dp(3)*gs),p);}}
+     }}
+    }catch(Throwable ignored){p.setShader(null);p.setStyle(Paint.Style.FILL);}
     // ---- player car: emerald rear view, SMALLER than traffic at
     // the same depth (traffic ~0.185W there) so the road ahead and
     // the passable gap stay clearly visible ----
@@ -8247,8 +8492,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   scaffold(l,"games",true);
   updateTiltSensor();}
  void pressHorn(){
-  if(!rRunning||rPaused||rOver)return;
+  // The horn must ALWAYS sound when tapped (even before the race
+  // starts or while paused); only the car-moving effect below
+  // needs a live race.
   playGameSound("horn");vibrate(45);rHornRainbowUntilMs=rElapsedMs+2500;
+  if(!rRunning||rPaused||rOver)return;
   // ONLY the immediate front car moves aside — the single nearest
   // vehicle ahead in/near the player's lane. Every other car keeps
   // driving exactly as before; far cars never react to the horn.
@@ -8360,7 +8608,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rBankTruckMs=BANK_TRUCK_INTERVAL_MS;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rCombo=0;rBonusScore=0;rPickupMs=12000;rPickupCycle=racingRandom.nextInt(11);
   rTurboUntilMs=rMagnetUntilMs=rShieldUntilMs=rFreezeUntilMs=rDoubleUntilMs=rSlowUntilMs=0;
-  rPoliceSpeedMs=0;rPoliceCoolUntilMs=0;rPoliceSlowMs=0;rAirborne=false;rRaceFinished=false;rEndCounted=false;rCoinsBanked=0;rMissionOvertaken=0;rMissionCoins=0;rMissionDist=0;
+  rPoliceSpeedMs=0;rPoliceCoolUntilMs=0;rPoliceSlowMs=0;rAirborne=false;rRaceFinished=false;rFinishPos=0;rPrizeCoins=0;rPrizeBonus=0;rEndCounted=false;rCoinsBanked=0;rMissionOvertaken=0;rMissionCoins=0;rMissionDist=0;
   rWeather=Math.max(0,Math.min(3,sp().getInt("racing_weather",0)));
   rMap=Math.max(0,Math.min(4,sp().getInt("racing_map",0)));
   rRaceMode=sp().getBoolean("racing_race_mode",false);
@@ -8660,10 +8908,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      toast(t("🚓 Police হাল ছেড়েছে — বেঁচে গেলেন!","🚓 Police gave up — you got away!"));}}}
   if(rRaceMode&&!rRaceFinished&&rDistance>=RACE_FINISH_M){
    rRaceFinished=true;int pos=racePosition();
-   int reward=pos==1?300:pos==2?200:pos==3?120:60;
-   rCoins+=reward;rBonusScore+=(6-pos)*40;
-   toast(t("🏁 Finish! Position ","🏁 Finish! Position ")+num(pos)
-    +"/"+num(5)+"  •  +"+num(reward)+" 🪙");
+   rFinishPos=pos;rPrizeCoins=racePrizeCoins(pos);
+   rPrizeBonus=racePrizeBonus(pos);
+   rCoins+=rPrizeCoins;rBonusScore+=rPrizeBonus;
+   toast(positionMedal(pos)+" "+t("Finish! Position ","Finish! Position ")
+    +positionName(pos)+" ("+num(pos)+"/"+num(5)+")  •  +"
+    +num(rPrizeCoins)+" 🪙");
    finishRacing();return;}
   ensureBankTruckSchedule(); // approach spawns at due-20 s, unblockable
   updateBankTruck();
@@ -8840,10 +9090,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       if(car.fuel){
        it.remove();
        float before=rFuel;
-       rFuel=Math.min(FUEL_MAX,rFuel+FUEL_CAN_REFILL);
+       rFuel=FUEL_MAX; // fuel bottle refills the tank fully
        if(rFuel>FUEL_LOW)rFuelWarned=false;
        feedbackEvent("fuelFill",true);
-       toast(t("⛽ Fuel ভরেছে! এখন ","⛽ Fuel refilled! Now ")
+       toast(t("⛽ Fuel Full ভরেছে! এখন ","⛽ Fuel fully refilled! Now ")
         +num(Math.round(rFuel))+"%");
        if(animOn())racingFx.add(new Fx(car.x,playerY-0.08f,
         "⛽ +"+num(Math.round(rFuel-before))+"% Fuel",0xFFF87171,0));
@@ -8950,8 +9200,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rMissionOvertaken=rOvertaken;rMissionCoins=rCoins;rMissionDist=(int)rDistance;
   String weeklyMsg="";
   if(!rEndCounted){rEndCounted=true;weeklyMsg=noteWeeklyGame("racing");}
-  String msg=(rRaceFinished?t("🏁 Race Finish! Position ","🏁 Race finished! Position ")
-     +num(racePosition())+"/"+num(5)+"\n":"")
+  if(!rRaceFinished){ // Normal Drive performance prize
+   rPrizeCoins=drivePrizeCoins(drivePerfScore());rPrizeBonus=0;
+   if(rPrizeCoins>0){rCoins+=rPrizeCoins;
+    addGarageCoins(rPrizeCoins);rCoinsBanked=rCoins;
+    rMissionCoins=rCoins;}} // prize is not "collected" mission coins
+  String msg=(rRaceFinished?racePrizeSummary():normalPrizeSummary())
    +(fuelOut?t("⛽ Fuel শেষ হয়ে গেছে!\n","⛽ Out of fuel!\n"):"")
    +t("দূরত্ব: ","Distance: ")+num((int)rDistance)+t(" মিটার"," m")
    +"\n⛽ Fuel: "+num(Math.round(rFuel))+"%"
@@ -8991,6 +9245,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    Math.max(0,sp().getInt("stat_racing_coins",0)-rCoins))
    .putInt("stat_racing_distance",
     Math.max(0,sp().getInt("stat_racing_distance",0)-(int)rDistance)).apply();
+  if(rPrizeCoins>0){ // performance prize is re-earned at the real finish
+   rCoins=Math.max(0,rCoins-rPrizeCoins);
+   addGarageCoins(-rPrizeCoins);rCoinsBanked=rCoins;
+   rMissionCoins=rCoins;rPrizeCoins=0;rPrizeBonus=0;}
   rPartialBase=rScore/10+(rDistance>100?5:0); // already paid: never twice
   rRecorded=false;rOver=false;rPaused=false;rRunning=true;
   rFuel=Math.max(rFuel,FUEL_MAX/2f); // Life: at least half a tank
