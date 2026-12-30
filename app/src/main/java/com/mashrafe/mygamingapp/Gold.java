@@ -40,7 +40,7 @@ public class Gold{
  public static final int TIER_PUZZLE_HINT=1;     // 1 month: unlimited Puzzle hints
  public static final int TIER_LIFELINE=2;        // 3 months: unlimited 50/50 lifelines
  public static final int TIER_SNAKE_EXTREME=2;   // 3 months: Snake Extreme speed
- public static final int TIER_MATH_HARD=2;       // 3 months: Math Hard level
+ public static final int TIER_FRUIT_TURBO=2;    // 3 months: Fruit Catch Turbo speed
  public static final int TIER_QUIZ_HARD=3;       // 6 months: Quiz Hard Mode (double points)
  public static final int TIER_ACCENT_NEON=3;     // 6 months: Neon Teal accent
  public static final int TIER_THEME_ROYAL=4;     // 1 year: Royal Purple theme
