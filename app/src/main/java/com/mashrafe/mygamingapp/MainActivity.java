@@ -52,9 +52,12 @@ public class MainActivity extends Activity{
   qTime=(int)Math.ceil((qDeadlineMs-System.currentTimeMillis())/1000.0);updateQuizTimer();
   if(qTime<=0){answerQuiz(-1,null);return;}handler.postDelayed(this,250);}};
  // car racing (replaced Fruit Catch in v2.8)
- static class TrafficCar{float x,y,rel;int color;boolean coin,counted;
+ static class TrafficCar{float x,y,rel;int color,type;boolean coin,counted;
+  // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast)
   TrafficCar(float x,float y,float rel,int color,boolean coin){
    this.x=x;this.y=y;this.rel=rel;this.color=color;this.coin=coin;}}
+ float vehHalfH(TrafficCar v){return v.coin?0.04f:v.type==1?0.175f:v.type==2?0.09f:0.12f;}
+ float vehGap(TrafficCar a,TrafficCar b){return vehHalfH(a)+vehHalfH(b)+0.06f;}
  List<TrafficCar> traffic=new ArrayList<>();Random racingRandom=new Random();
  static final float[] RACE_LANES={0.22f,0.50f,0.78f};
  static final float[] RACE_REL={0.30f,0.42f,0.56f,0.72f};
@@ -229,7 +232,9 @@ public class MainActivity extends Activity{
  LinearLayout.LayoutParams weight(){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1f);return p;}
  void toast(String s){long now=System.currentTimeMillis();if(now-lastToastMs<900&&activeToast!=null)return;lastToastMs=now;
   try{if(activeToast!=null)activeToast.cancel();}catch(Exception ignored){}
-  activeToast=Toast.makeText(this,s,Toast.LENGTH_SHORT);activeToast.show();}
+  activeToast=Toast.makeText(this,s,Toast.LENGTH_SHORT);
+  activeToast.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(88));
+  activeToast.show();}
  int effectVolume(){return Math.max(0,Math.min(100,sp().getInt("effect_volume",70)));}
  int musicVolume(){return Math.max(0,Math.min(100,sp().getInt("music_volume",45)));}
  File customSoundFile(){return new File(getFilesDir(),"custom_sound.audio");}
@@ -423,10 +428,10 @@ public class MainActivity extends Activity{
  // (cream in Light), gold border, rounded corners, gold divider, big
  // full-width buttons. No plain flat/system-looking dialogs anywhere.
  GradientDrawable premiumCardBg(){
-  if(lightMode())return grad3(0xFFFFFFFF,0xFFF7F3DF,0xFFEAF3E2,26,2,0xFFB8860B);
-  return grad3(blend(CARD2,0xFFFFFFFF,0.07f),CARD,BG,26,2,0xFFFFD700);}
+  if(lightMode())return grad3(0xFFFFFFFF,0xFFFFFBEB,0xFFF1F7E8,26,2,0xFFB8860B);
+  return grad3(0xFF0B4229,0xFF07301E,0xFF041A10,26,2,0xFFFFD700);}
  TextView dialogMessage(String msg){
-  TextView m=tv(msg,14.5f,TEXT);m.setLineSpacing(dp(2),1.12f);return m;}
+  TextView m=tv(msg,14.5f,TEXT);m.setGravity(Gravity.CENTER);m.setLineSpacing(dp(2),1.12f);return m;}
  Button dialogButton(String label,int kind){ // 0 primary gold, 1 outlined, 2 small cancel
   Button b=btn(label,kind==0);
   b.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(kind==2?42:54)));
@@ -471,12 +476,14 @@ public class MainActivity extends Activity{
    card.addView(b);}
   registerDialog(d);d.show();
   if(d.getWindow()!=null){
+   d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+   d.getWindow().setDimAmount(0.78f);
    d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
    int w=Math.min(dp(420),(int)(getResources().getDisplayMetrics().widthPixels*0.92f));
    d.getWindow().setLayout(w,ViewGroup.LayoutParams.WRAP_CONTENT);
    silenceClickSounds(d.getWindow().getDecorView());}
-  if(animOn()){card.setAlpha(0f);card.setScaleX(0.92f);card.setScaleY(0.92f);
-   card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+  if(animOn()){card.setScaleX(0.96f);card.setScaleY(0.96f);
+   card.animate().scaleX(1f).scaleY(1f).setDuration(200)
     .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();}
   return d;}
  Dialog premiumDialog(String title,String msg,String[] labels,int[] kinds,
@@ -813,7 +820,7 @@ public class MainActivity extends Activity{
     t("Snake: বামে ◀ ▶ ও ডানে ▲ ▼ বোতাম + Board Swipe, Pause/Resume, High Score, Game Over। Puzzle: 3×3 ও 4×4, Move Count, Timer, সেরা সময়","Snake: ◀ ▶ left and ▲ ▼ right buttons + board swipe, pause/resume, high score, game over. Puzzle: 3×3 & 4×4, move count, timer, best time")},
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
-    t("Car Racing (গাড়ি চালান)","Car Racing"),
+    "Car Racing",
     t("Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Drive on the road, dodge traffic, grab 🪙 coins — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
@@ -1092,7 +1099,7 @@ public class MainActivity extends Activity{
   StringBuilder fb=new StringBuilder();
   for(TrafficCar it:traffic)fb.append(it.x).append(",").append(it.y).append(",")
    .append(it.rel).append(",").append(it.color).append(",")
-   .append(it.coin?1:0).append(",").append(it.counted?1:0).append(";");
+   .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type).append(";");
   out.putString("racing_traffic",fb.toString());}
  boolean restoreInstanceState(Bundle b){
   memberCardFlipped=b.getBoolean("member_flipped",false);
@@ -1145,7 +1152,7 @@ public class MainActivity extends Activity{
      String[] f=part.split(",");if(f.length<6)continue;
      TrafficCar it=new TrafficCar(Float.parseFloat(f[0]),Float.parseFloat(f[1]),
       Float.parseFloat(f[2]),Integer.parseInt(f[3]),"1".equals(f[4]));
-     it.counted="1".equals(f[5]);traffic.add(it);}
+     it.counted="1".equals(f[5]);if(f.length>6)it.type=Integer.parseInt(f[6]);traffic.add(it);}
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
     showRacing();rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
     refreshRacingToggle();
@@ -1284,7 +1291,7 @@ public class MainActivity extends Activity{
     StringBuilder sb=new StringBuilder();
     for(TrafficCar it:traffic)sb.append(it.x).append(",").append(it.y).append(",")
      .append(it.rel).append(",").append(it.color).append(",")
-     .append(it.coin?1:0).append(",").append(it.counted?1:0).append(";");
+     .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type).append(";");
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
      +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb);}
    e.apply();}catch(Exception ignored){}}
@@ -1306,7 +1313,7 @@ public class MainActivity extends Activity{
   String icon="tictactoe".equals(g)?"❌⭕":"snake".equals(g)?"🐍":"puzzle".equals(g)?"🧩":"🏎️";
   String name="tictactoe".equals(g)?"Tic Tac Toe":"snake".equals(g)?"Snake"
    :"puzzle".equals(g)?t("Puzzle (স্লাইডিং ধাঁধা)","Sliding Puzzle")
-   :t("Car Racing (গাড়ি চালান)","Car Racing");
+   :"Car Racing";
   LinearLayout box=col();box.setGravity(Gravity.CENTER_HORIZONTAL);
   LinearLayout iconRow=row();iconRow.setGravity(Gravity.CENTER);
   iconRow.addView(iconTile(icon,64,32,0xFF8A6508));box.addView(iconRow);
@@ -1374,7 +1381,7 @@ public class MainActivity extends Activity{
     String[] it=part.split(",");if(it.length<6)continue;
     TrafficCar tc=new TrafficCar(Float.parseFloat(it[0]),Float.parseFloat(it[1]),
      Float.parseFloat(it[2]),Integer.parseInt(it[3]),"1".equals(it[4]));
-    tc.counted="1".equals(it[5]);traffic.add(tc);}
+    tc.counted="1".equals(it[5]);if(it.length>6)tc.type=Integer.parseInt(it[6]);traffic.add(tc);}
    rRunning=true;rPaused=true;showRacing();rRunning=true;rPaused=true;
    refreshRacingToggle();
    if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
@@ -1516,7 +1523,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    setTextDp(bk,17);bk.setContentDescription(t("ফিরে যান","Go back"));
    bk.setOnClickListener(v->{collectPartialPoints();stopTimers();back.run();});r.addView(bk);
    View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));r.addView(g);}
-  TextView tvv=tv(title,17,hudText(),true);tvv.setSingleLine(true);tvv.setEllipsize(TextUtils.TruncateAt.END);
+  TextView tvv=tv(title,title.length()>18?14.5f:17,hudText(),true);tvv.setSingleLine(false);tvv.setEllipsize(null);tvv.setMaxLines(2);
   tvv.setLayoutParams(weight());r.addView(tvv);panel.addView(r);parent.addView(panel);return r;}
  Button compactBtn(Button b,int heightDp,float textSize){b.setMinHeight(dp(heightDp));
   b.setMinimumHeight(dp(heightDp));
@@ -1727,7 +1734,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    default:clearSavedGame("tictactoe");startTttRound(true);
     showTicTacToeKeep();playGameSound("start");beginTttRound();}}
  // ---------- home / games ----------
- String gameName(String g){switch(g){case "snake":return "Snake";case "puzzle":return t("Puzzle (ধাঁধা)","Puzzle");case "tictactoe":return "Tic Tac Toe";case "racing":return t("Car Racing (গাড়ি চালান)","Car Racing");
+ String gameName(String g){switch(g){case "snake":return "Snake";case "puzzle":return t("Puzzle (ধাঁধা)","Puzzle");case "tictactoe":return "Tic Tac Toe";case "racing":return "Car Racing";
    case "fruit":return t("আগের গেম","Previous game");default:return g;}}
  LinearLayout gameCard(LinearLayout parent,String icon,String title,String desc,String best,Runnable play){
   return gameCard(parent,icon,title,desc,best,play,false);}
@@ -1777,7 +1784,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    "⭐ "+t("Snake Points: ","Snake points: ")+num(gamePoints("snake"))+"  •  "+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0)),()->enterGame("snake"));
   gameCard(l,"🧩",t("Puzzle (স্লাইডিং ধাঁধা)","Sliding Puzzle"),t("টাইল সাজিয়ে ১, ২, ৩… ক্রম মেলান। 3×3 ও 4×4 দুটোই আছে।","Slide tiles into 1, 2, 3… order. 3×3 and 4×4."),
    "⭐ "+t("Puzzle Points: ","Puzzle points: ")+num(gamePoints("puzzle"))+(sp().getInt("best_puzzle_time3",0)>0?"  •  "+t("সেরা সময় (3×3): ","Best time (3×3): ")+num(sp().getInt("best_puzzle_time3",0))+t(" সেকেন্ড"," sec"):t("  •  এখনো খেলা হয়নি","  •  Not played yet")),()->enterGame("puzzle"));
-  gameCard(l,"🏎️",t("Car Racing (গাড়ি চালান)","Car Racing"),"",
+  gameCard(l,"🏎️","Car Racing","",
    "⭐ "+t("Car Racing Points: ","Car Racing points: ")+num(gamePoints("racing"))+"  •  "+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_racing",0)),()->enterGame("racing"));
  }
  void showHome(){stopTimers();screen="home";tab="home";backTo=null;palette();LinearLayout l=col();
@@ -1950,7 +1957,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       " badges. Each section is one row — scroll sideways to see every badge."),14,MUTED));
   addGap(l,6);
   String[][] groups={{"tictactoe",t("❌⭕ Tic Tac Toe","❌⭕ Tic Tac Toe")},{"snake",t("🐍 Snake","🐍 Snake")},
-   {"puzzle",t("🧩 Puzzle","🧩 Puzzle")},{"racing",t("🏎️ Car Racing (গাড়ি চালান)","🏎️ Car Racing")},
+   {"puzzle",t("🧩 Puzzle","🧩 Puzzle")},{"racing","🏎️ Car Racing"},
    {"points",t("⭐ Points","⭐ Points")},{"streak",t("🔥 Streak","🔥 Streak")},
    {"level",t("🏆 Level","🏆 Level")},{"games",t("🎮 গেম খেলা","🎮 Games Played")},
    {"gold",t("👑 Gold Member","👑 Gold Member")}};
@@ -2016,7 +2023,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    chartCard.addView(tv(t("বাঁয়ের সংখ্যা হলো Score-এর মাপ; প্রতিটি Bar-এর উপরে সেই গেমের সেরা Score (Puzzle-এ Points)।","Left numbers are the score scale; each bar is topped with that game's best score (Puzzle: points)."),11.5f,MUTED));}
   l.addView(chartCard);
   section(l,t("গেম অনুযায়ী","By Game"));
-  String[][] rows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"❌⭕ Tic Tac Toe","tictactoe"},{"🏎️ "+t("Car Racing (গাড়ি চালান)","Car Racing"),"racing"}};
+  String[][] rows={{"🐍 Snake","snake"},{"🧩 Puzzle","puzzle"},{"❌⭕ Tic Tac Toe","tictactoe"},{"🏎️ "+"Car Racing","racing"}};
   for(String[] r:rows){LinearLayout c=card();LinearLayout rr=row();LinearLayout texts=col();texts.setLayoutParams(weight());
    texts.addView(tv(r[0],15,TEXT,true));
    String extra="";
@@ -2582,8 +2589,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // Slim HUD only — Hint lives in the control row, never over the score.
   LinearLayout scoreCard=hudPanel(8,3);
   ((LinearLayout.LayoutParams)scoreCard.getLayoutParams()).setMargins(0,0,0,dp(4));
-  snakeScoreTv=tv(snakeScoreText(),14.5f,hudAccent(),true);snakeScoreTv.setSingleLine(true);
-  snakeScoreTv.setEllipsize(TextUtils.TruncateAt.END);
+  snakeScoreTv=tv(snakeScoreText(),13.5f,hudAccent(),true);snakeScoreTv.setSingleLine(false);
+  snakeScoreTv.setEllipsize(null);snakeScoreTv.setMaxLines(2);
   snakeScoreTv.setGravity(Gravity.CENTER);scoreCard.addView(snakeScoreTv);l.addView(scoreCard);
   LinearLayout boardFrame=card();boardFrame.setPadding(dp(4),dp(4),dp(4),dp(4));
   ((LinearLayout.LayoutParams)boardFrame.getLayoutParams()).setMargins(0,0,0,0);
@@ -2622,8 +2629,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   pLevel=Math.max(1,Math.min(pLevel,sp().getInt("puzzle_max_level",1)));
   LinearLayout hud=hudPanel(8,3);
   ((LinearLayout.LayoutParams)hud.getLayoutParams()).setMargins(0,0,0,dp(4));
-  puzzleInfoTv=tv("",14.5f,hudAccent(),true);puzzleInfoTv.setSingleLine(true);
-  puzzleInfoTv.setEllipsize(TextUtils.TruncateAt.END);puzzleInfoTv.setGravity(Gravity.CENTER);
+  puzzleInfoTv=tv("",13.5f,hudAccent(),true);puzzleInfoTv.setSingleLine(false);
+  puzzleInfoTv.setEllipsize(null);puzzleInfoTv.setMaxLines(2);puzzleInfoTv.setGravity(Gravity.CENTER);
   hud.addView(puzzleInfoTv);l.addView(hud);
   puzzlePauseBtn=null;
   puzzleGrid=new GridLayout(this);puzzleGrid.setColumnCount(pSize);puzzleGrid.setRowCount(pSize);
@@ -2980,8 +2987,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   compactTitle(l,"❌⭕ Tic Tac Toe",()->showGames()).addView(optionsBtn("tictactoe"));
   LinearLayout hud=hudPanel(8,3);
   ((LinearLayout.LayoutParams)hud.getLayoutParams()).setMargins(0,0,0,dp(4));
-  tttInfoTv=tv(tttInfoText(),14.5f,hudAccent(),true);tttInfoTv.setSingleLine(true);
-  tttInfoTv.setEllipsize(TextUtils.TruncateAt.END);tttInfoTv.setGravity(Gravity.CENTER);
+  tttInfoTv=tv(tttInfoText(),13.5f,hudAccent(),true);tttInfoTv.setSingleLine(false);
+  tttInfoTv.setEllipsize(null);tttInfoTv.setMaxLines(2);tttInfoTv.setGravity(Gravity.CENTER);
   hud.addView(tttInfoTv);l.addView(hud);
   LinearLayout boardFrame=card();boardFrame.setPadding(dp(5),dp(5),dp(5),dp(5));
   ((LinearLayout.LayoutParams)boardFrame.getLayoutParams()).setMargins(0,0,0,0);
@@ -3361,8 +3368,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  // ---------- Car Racing (replaced Fruit Catch in v2.8) ----------
  String racingInfoText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(rScore)
   +"  •  "+t("সেরা: ","Best: ")+num(Math.max(rScore,sp().getInt("best_racing",0)))
-  +"  •  🏁 "+num((int)rDistance)+t(" মিটার"," m")
   +"  •  🪙 "+num(rCoins)
+  +"\n🏁 "+num((int)rDistance)+t(" মিটার"," m")
   +"  •  "+num((int)(RACE_KMH[rMode]*(0.55f+0.45f*rRamp)))+" km/h";}
  int racingScoreNow(){
   int base=(int)(rDistance/8)+rCoins*25+rOvertaken*10;
@@ -3416,27 +3423,129 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setColor(0xFFEF4444);
   cv.drawRoundRect(cx-w*0.42f,cy+h*0.30f,cx-w*0.18f,cy+h*0.37f,dp(3),dp(3),p);
   cv.drawRoundRect(cx+w*0.18f,cy+h*0.30f,cx+w*0.42f,cy+h*0.37f,dp(3),dp(3),p);
+  // mirrors, grille, door seams, windshield shine, wheel hubs
+  p.setColor(shade(color,0.7f));
+  cv.drawRoundRect(cx-w*0.60f,cy-h*0.24f,cx-w*0.48f,cy-h*0.15f,dp(3),dp(3),p);
+  cv.drawRoundRect(cx+w*0.48f,cy-h*0.24f,cx+w*0.60f,cy-h*0.15f,dp(3),dp(3),p);
+  p.setColor(0xFF111827);
+  cv.drawRoundRect(cx-w*0.22f,cy-h*0.50f,cx+w*0.22f,cy-h*0.43f,dp(3),dp(3),p);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.6f));
+  p.setColor(0x55000000);
+  cv.drawLine(cx-w*0.47f,cy-h*0.05f,cx-w*0.47f,cy+h*0.34f,p);
+  cv.drawLine(cx+w*0.47f,cy-h*0.05f,cx+w*0.47f,cy+h*0.34f,p);
+  cv.drawLine(cx-w*0.47f,cy+h*0.10f,cx-w*0.34f,cy+h*0.10f,p);
+  cv.drawLine(cx+w*0.34f,cy+h*0.10f,cx+w*0.47f,cy+h*0.10f,p);
+  p.setStrokeWidth(dp(5));p.setColor(0x66FFFFFF);
+  cv.drawLine(cx-w*0.24f,cy-h*0.26f,cx-w*0.02f,cy-h*0.08f,p);
+  cv.drawLine(cx+w*0.06f,cy+h*0.02f,cx+w*0.24f,cy+h*0.18f,p);
+  p.setStyle(Paint.Style.FILL);p.setColor(0xFFD1D5DB);
+  for(float[] hub:new float[][]{{-0.46f,-0.24f},{0.46f,-0.24f},{-0.46f,0.26f},{0.46f,0.26f}})
+   cv.drawCircle(cx+hub[0]*w,cy+hub[1]*h,dp(3.2f),p);
   if(player){ // headlight beams
    p.setColor(0x33FFF3C4);
    Path beam=new Path();
    beam.moveTo(cx-w*0.30f,cy-h*0.48f);beam.lineTo(cx-w*0.62f,cy-h*1.25f);
    beam.lineTo(cx+w*0.62f,cy-h*1.25f);beam.lineTo(cx+w*0.30f,cy-h*0.48f);
    beam.close();cv.drawPath(beam,p);}}
+ void drawTruck(Canvas cv,float cx,float cy,float w,float h,int color){
+  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  p.setColor(0x66000000);cv.drawOval(cx-w*0.56f,cy+h*0.38f,cx+w*0.56f,cy+h*0.54f,p);
+  p.setColor(0xFF111827);
+  for(float wy:new float[]{-0.40f,0.22f,0.38f}){
+   cv.drawRoundRect(cx-w*0.58f,cy+wy*h,cx-w*0.42f,cy+wy*h+h*0.13f,dp(4),dp(4),p);
+   cv.drawRoundRect(cx+w*0.42f,cy+wy*h,cx+w*0.58f,cy+wy*h+h*0.13f,dp(4),dp(4),p);}
+  // cargo box with panel seams + shading
+  p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
+   new int[]{0xFFF8FAFC,0xFFE2E8F0,0xFF94A3B8},null,Shader.TileMode.CLAMP));
+  cv.drawRoundRect(cx-w*0.50f,cy-h*0.08f,cx+w*0.50f,cy+h*0.50f,dp(6),dp(6),p);
+  p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));
+  p.setColor(0xFF64748B);
+  cv.drawRoundRect(cx-w*0.50f,cy-h*0.08f,cx+w*0.50f,cy+h*0.50f,dp(6),dp(6),p);
+  p.setStrokeWidth(dp(1.6f));p.setColor(0x8894A3B8);
+  for(int i=1;i<4;i++){float y=cy-h*0.08f+i*h*0.145f;
+   cv.drawLine(cx-w*0.48f,y,cx+w*0.48f,y,p);}
+  cv.drawLine(cx,cy-h*0.06f,cx,cy+h*0.48f,p);
+  p.setStyle(Paint.Style.FILL);
+  p.setColor(color);cv.drawRect(cx-w*0.50f,cy+h*0.16f,cx+w*0.50f,cy+h*0.24f,p);
+  // cab (front, nose up)
+  p.setShader(new LinearGradient(cx-w/2,cy-h/2,cx+w/2,cy,
+   new int[]{blend(color,0xFFFFFFFF,0.35f),color,shade(color,0.6f)},null,Shader.TileMode.CLAMP));
+  cv.drawRoundRect(cx-w*0.48f,cy-h*0.50f,cx+w*0.48f,cy-h*0.06f,dp(10),dp(10),p);
+  p.setShader(null);
+  p.setShader(new LinearGradient(cx,cy-h*0.46f,cx,cy-h*0.22f,
+   new int[]{0xFFBAE6FD,0xFF0369A1},null,Shader.TileMode.CLAMP));
+  cv.drawRoundRect(cx-w*0.38f,cy-h*0.44f,cx+w*0.38f,cy-h*0.24f,dp(6),dp(6),p);
+  p.setShader(null);p.setColor(0x66FFFFFF);p.setStyle(Paint.Style.STROKE);
+  p.setStrokeWidth(dp(4));cv.drawLine(cx-w*0.26f,cy-h*0.42f,cx-w*0.04f,cy-h*0.27f,p);
+  p.setStyle(Paint.Style.FILL);p.setColor(shade(color,0.65f));
+  cv.drawRoundRect(cx-w*0.60f,cy-h*0.40f,cx-w*0.47f,cy-h*0.30f,dp(3),dp(3),p);
+  cv.drawRoundRect(cx+w*0.47f,cy-h*0.40f,cx+w*0.60f,cy-h*0.30f,dp(3),dp(3),p);
+  p.setColor(0xFF111827);
+  cv.drawRoundRect(cx-w*0.30f,cy-h*0.50f,cx+w*0.30f,cy-h*0.44f,dp(3),dp(3),p);
+  p.setColor(0xFFFFF7CC);
+  cv.drawCircle(cx-w*0.36f,cy-h*0.46f,dp(5),p);cv.drawCircle(cx+w*0.36f,cy-h*0.46f,dp(5),p);
+  p.setColor(0xFFEF4444);
+  cv.drawRoundRect(cx-w*0.46f,cy+h*0.42f,cx-w*0.24f,cy+h*0.48f,dp(3),dp(3),p);
+  cv.drawRoundRect(cx+w*0.24f,cy+h*0.42f,cx+w*0.46f,cy+h*0.48f,dp(3),dp(3),p);}
+ void drawMotorcycle(Canvas cv,float cx,float cy,float w,float h,int color){
+  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  p.setColor(0x66000000);cv.drawOval(cx-w*0.42f,cy+h*0.30f,cx+w*0.42f,cy+h*0.50f,p);
+  // wheels (front up)
+  p.setColor(0xFF111827);
+  cv.drawRoundRect(cx-w*0.10f,cy-h*0.52f,cx+w*0.10f,cy-h*0.26f,dp(6),dp(6),p);
+  cv.drawRoundRect(cx-w*0.11f,cy+h*0.24f,cx+w*0.11f,cy+h*0.52f,dp(6),dp(6),p);
+  p.setColor(0xFFD1D5DB);
+  cv.drawCircle(cx,cy-h*0.39f,dp(3),p);cv.drawCircle(cx,cy+h*0.38f,dp(3),p);
+  // body / fuel tank / seat
+  p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
+   new int[]{blend(color,0xFFFFFFFF,0.35f),color,shade(color,0.55f)},null,Shader.TileMode.CLAMP));
+  Path body=new Path();
+  body.moveTo(cx,cy-h*0.44f);body.quadTo(cx+w*0.34f,cy-h*0.30f,cx+w*0.28f,cy-h*0.05f);
+  body.lineTo(cx+w*0.20f,cy+h*0.34f);body.quadTo(cx,cy+h*0.44f,cx-w*0.20f,cy+h*0.34f);
+  body.lineTo(cx-w*0.28f,cy-h*0.05f);body.quadTo(cx-w*0.34f,cy-h*0.30f,cx,cy-h*0.44f);
+  body.close();cv.drawPath(body,p);p.setShader(null);
+  p.setColor(0xFF1F2937);
+  cv.drawRoundRect(cx-w*0.20f,cy+h*0.02f,cx+w*0.20f,cy+h*0.34f,dp(7),dp(7),p);
+  // handlebar + mirrors + headlight
+  p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+  p.setStrokeWidth(dp(4));p.setColor(0xFF374151);
+  cv.drawLine(cx-w*0.42f,cy-h*0.30f,cx+w*0.42f,cy-h*0.30f,p);
+  p.setStyle(Paint.Style.FILL);p.setColor(0xFF111827);
+  cv.drawCircle(cx-w*0.46f,cy-h*0.34f,dp(4.5f),p);cv.drawCircle(cx+w*0.46f,cy-h*0.34f,dp(4.5f),p);
+  p.setColor(0xFFFFF7CC);cv.drawCircle(cx,cy-h*0.42f,dp(5),p);
+  // rider: legs, torso leaning forward, arms, helmet
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(8));p.setColor(0xFF1E3A5F);
+  cv.drawLine(cx-w*0.10f,cy+h*0.06f,cx-w*0.30f,cy+h*0.30f,p);
+  cv.drawLine(cx+w*0.10f,cy+h*0.06f,cx+w*0.30f,cy+h*0.30f,p);
+  p.setStrokeWidth(dp(7));p.setColor(shade(color,0.75f));
+  cv.drawLine(cx-w*0.16f,cy-h*0.16f,cx-w*0.40f,cy-h*0.29f,p);
+  cv.drawLine(cx+w*0.16f,cy-h*0.16f,cx+w*0.40f,cy-h*0.29f,p);
+  p.setStyle(Paint.Style.FILL);
+  p.setShader(new LinearGradient(cx,cy-h*0.24f,cx,cy+h*0.14f,
+   new int[]{blend(color,0xFFFFFFFF,0.25f),shade(color,0.7f)},null,Shader.TileMode.CLAMP));
+  cv.drawRoundRect(cx-w*0.27f,cy-h*0.24f,cx+w*0.27f,cy+h*0.14f,dp(12),dp(12),p);
+  p.setShader(null);
+  p.setShader(new RadialGradient(cx-dp(4),cy-h*0.34f,dp(20),
+   new int[]{blend(color,0xFFFFFFFF,0.55f),color,shade(color,0.5f)},null,Shader.TileMode.CLAMP));
+  cv.drawCircle(cx,cy-h*0.30f,w*0.27f,p);p.setShader(null);
+  p.setColor(0xFF0F172A);
+  cv.drawRoundRect(cx-w*0.24f,cy-h*0.36f,cx+w*0.24f,cy-h*0.28f,dp(5),dp(5),p);
+  p.setColor(0xFFEF4444);cv.drawCircle(cx,cy+h*0.46f,dp(4),p);}
  void showRacing(){stopTimers();screen="racing";backTo=()->showGames();palette();
   rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
   if(rMode==3&&!hasTier(Gold.TIER_RACING_EXTREME))rMode=1;
   LinearLayout l=col();
-  compactTitle(l,t("🏎️ Car Racing (গাড়ি চালান)","🏎️ Car Racing"),()->showGames())
+  compactTitle(l,"🏎️ Car Racing",()->showGames())
    .addView(optionsBtn("racing"));
   LinearLayout hud=hudPanel(8,3);
   ((LinearLayout.LayoutParams)hud.getLayoutParams()).setMargins(0,0,0,dp(4));
   racingInfoTv=tv(rRunning||rOver?racingInfoText()
    :t("🏆 স্কোর: ০  •  সেরা: ","🏆 Score: 0  •  Best: ")
     +num(sp().getInt("best_racing",0))
-    +t("  •  🏁 ০ মিটার  •  🪙 ০","  •  🏁 0 m  •  🪙 0"),
-   14.5f,hudAccent(),true);
-  racingInfoTv.setGravity(Gravity.CENTER);racingInfoTv.setSingleLine(true);
-  racingInfoTv.setEllipsize(TextUtils.TruncateAt.END);
+    +t("  •  🪙 ০\n🏁 ০ মিটার","  •  🪙 0\n🏁 0 m"),
+   13.5f,hudAccent(),true);
+  racingInfoTv.setGravity(Gravity.CENTER);racingInfoTv.setSingleLine(false);
+  racingInfoTv.setEllipsize(null);racingInfoTv.setMaxLines(2);
   hud.addView(racingInfoTv);l.addView(hud);
   racingBoard=new View(this){
    protected void onMeasure(int w,int h){
@@ -3446,21 +3555,50 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     float W=getWidth(),H=getHeight();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     long now=System.currentTimeMillis();
     float roadL=W*0.07f,roadR=W*0.93f,laneW=(roadR-roadL)/3f;
+    float topInset=dp(46); // reserved strip: Hint button sits here, never over traffic
     // grass shoulders
     p.setShader(new LinearGradient(0,0,0,H,
      new int[]{0xFF14532D,0xFF166534,0xFF052E16},null,Shader.TileMode.CLAMP));
     cv.drawRoundRect(0,0,W,H,dp(26),dp(26),p);p.setShader(null);
-    // scrolling roadside dots (trees/lights)
+    p.setColor(hudBg());cv.drawRect(0,0,W,topInset,p);
+    p.setColor(hudBorder());cv.drawRect(0,topInset-dp(2),W,topInset,p);
+    cv.save();cv.clipRect(0,topInset,W,H);
+    // scrolling roadside: grass stripes, trees, lamp posts, houses
     float seg=H/9f,off=(roadOffset*H)%seg;
-    for(int i=-1;i<10;i++){float y=i*seg+off;
-     p.setColor(0xFF22C55E);cv.drawCircle(W*0.035f,y,dp(7),p);
-     p.setColor(0xFF15803D);cv.drawCircle(W*0.035f,y,dp(4),p);
-     p.setColor(0xFF22C55E);cv.drawCircle(W*0.965f,y+seg/2,dp(7),p);
-     p.setColor(0xFF15803D);cv.drawCircle(W*0.965f,y+seg/2,dp(4),p);}
+    long segIdx=(long)Math.floor(roadOffset*9f);
+    for(int i=-1;i<10;i++){float y=i*seg+off;long idx=segIdx+i;
+     if(Math.abs(idx%2)==0){p.setColor(0x2216A34A);
+      cv.drawRect(0,y,W*0.07f,y+seg,p);cv.drawRect(W*0.93f,y,W,y+seg,p);}
+     for(int side=0;side<2;side++){float x=side==0?W*0.035f:W*0.965f;
+      float yy=y+(side==0?0:seg/2);long kind=Math.abs(idx*7+side*3)%5;
+      if(kind==0){ // house
+       p.setColor(0xFF92400E);cv.drawRect(x-dp(9),yy-dp(4),x+dp(9),yy+dp(12),p);
+       p.setColor(0xFF7F1D1D);Path roof=new Path();
+       roof.moveTo(x-dp(12),yy-dp(4));roof.lineTo(x,yy-dp(16));roof.lineTo(x+dp(12),yy-dp(4));
+       roof.close();cv.drawPath(roof,p);
+       p.setColor(0xFFFDE68A);cv.drawRect(x-dp(3),yy+dp(1),x+dp(3),yy+dp(7),p);
+      }else if(kind==1){ // lamp post
+       p.setColor(0xFF334155);cv.drawRect(x-dp(1.5f),yy-dp(14),x+dp(1.5f),yy+dp(12),p);
+       p.setColor(0x55FDE68A);cv.drawCircle(x,yy-dp(16),dp(10),p);
+       p.setColor(0xFFFDE68A);cv.drawCircle(x,yy-dp(16),dp(4),p);
+      }else{ // tree: trunk + layered canopy
+       p.setColor(0xFF713F12);cv.drawRect(x-dp(2),yy+dp(2),x+dp(2),yy+dp(13),p);
+       p.setColor(0xFF14532D);cv.drawCircle(x,yy-dp(2),dp(11),p);
+       p.setColor(0xFF16A34A);cv.drawCircle(x-dp(4),yy-dp(7),dp(8),p);
+       p.setColor(0xFF22C55E);cv.drawCircle(x+dp(3),yy-dp(10),dp(6),p);}}}
     // asphalt
     p.setShader(new LinearGradient(roadL,0,roadR,0,
      new int[]{0xFF1F2937,0xFF374151,0xFF111827},null,Shader.TileMode.CLAMP));
     cv.drawRect(roadL,0,roadR,H,p);p.setShader(null);
+    // asphalt texture speckles + solid edge lines (scrolling)
+    for(int i=0;i<90;i++){long hsh=(i*2654435761L)^(segIdx*97L);
+     float sx=roadL+((hsh>>>8)%1000)/1000f*(roadR-roadL);
+     float sy=((i*53)%100)/100f*H+off;if(sy>H)sy-=H;
+     p.setColor(i%3==0?0x22FFFFFF:0x33000000);
+     cv.drawCircle(sx,sy,dp(1.4f),p);}
+    p.setColor(0xFFF8FAFC);
+    cv.drawRect(roadL+dp(2),0,roadL+dp(5),H,p);
+    cv.drawRect(roadR-dp(5),0,roadR-dp(2),H,p);
     // hint safe-lane clue (per-click; clears once player enters lane)
     if(rHintLane>=0&&now<rHintUntil){
      float hx=RACE_LANES[rHintLane]*W;
@@ -3532,7 +3670,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(17));
       p.setColor(0xFF92400E);cv.drawText("★",x,y+dp(6),p);
       p.setTypeface(Typeface.DEFAULT);
-     }else drawCar(cv,x,y,carW*0.94f,carH*0.94f,it.color,false);}
+     }else if(it.type==1)drawTruck(cv,x,y,carW*1.04f,carH*1.42f,it.color);
+     else if(it.type==2)drawMotorcycle(cv,x,y,carW*0.52f,carH*0.78f,it.color);
+     else drawCar(cv,x,y,carW*0.94f,carH*0.94f,it.color,false);}
     // player car (slight tilt while steering)
     float tilt=rSteerDir*dp(3);
     drawCar(cv,carX*W+tilt,H*0.84f,carW,carH,0xFFDC2626,true);
@@ -3554,6 +3694,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setShadowLayer(dp(3),0,dp(1),0xAA000000);
       cv.drawText(f.text,f.x*W,f.y*H-dp(34+40*age),p);
       p.setShadowLayer(0,0,0,0);p.setTypeface(Typeface.DEFAULT);}}
+    cv.restore();
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
     cv.drawRoundRect(dp(2),dp(2),W-dp(2),H-dp(2),dp(24),dp(24),p);
     p.setStyle(Paint.Style.FILL);
@@ -3593,8 +3734,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   LinearLayout controls=row();controls.setGravity(Gravity.CENTER_VERTICAL);
   Button left=btn("◀",false);Button right=btn("▶",false);
   for(Button b:new Button[]{left,right}){
-   b.setLayoutParams(new LinearLayout.LayoutParams(dp(88),dp(50)));
-   compactBtn(b,50,22);b.setPadding(0,0,0,dp(2));}
+   b.setLayoutParams(new LinearLayout.LayoutParams(dp(66),dp(48)));
+   compactBtn(b,48,20);b.setPadding(0,0,0,dp(2));}
   left.setContentDescription(t("গাড়ি বামে — চেপে ধরলে সরতেই থাকবে",
    "Steer left — hold to keep steering"));
   right.setContentDescription(t("গাড়ি ডানে — চেপে ধরলে সরতেই থাকবে",
@@ -3659,22 +3800,39 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(racingBoard!=null)racingBoard.invalidate();
   handler.removeCallbacks(racingTick);handler.postDelayed(racingTick,50);}
  void spawnTraffic(){
-  // Never wall off the road: if the other two lanes already have a
-  // car near the top, skip this spawn so a safe lane always exists.
-  int lane=racingRandom.nextInt(3);
-  for(TrafficCar it:traffic){
-   if(it.coin||it.y>0.16f)continue;
-   int other=0;for(TrafficCar o:traffic)
-    if(!o.coin&&o.y<=0.16f&&Math.abs(o.x-RACE_LANES[lane])>0.05f)other++;
-   if(other>=2)return;
-   if(Math.abs(it.x-RACE_LANES[lane])<0.05f)return;}
+  // Pick a lane with clear space at the top (car height ~0.30 of board,
+  // so same-lane gap must stay >= ~0.36) and never wall off the road:
+  // at least one lane must stay free near the top.
+  int roll=racingRandom.nextInt(100);
+  int type=roll<62?0:roll<80?1:2; // car / truck / motorcycle
+  float spawnY=type==1?-0.20f:type==2?-0.12f:-0.14f;
+  TrafficCar probe=new TrafficCar(0,spawnY,0,0,false);probe.type=type;
+  java.util.List<Integer> clear=new ArrayList<>();
+  for(int ln=0;ln<3;ln++){boolean ok=true;
+   for(TrafficCar it:traffic)
+    if(Math.abs(it.x-RACE_LANES[ln])<0.05f
+     &&it.y-spawnY<vehGap(it,probe)+0.02f){ok=false;break;}
+   if(ok)clear.add(ln);}
+  if(clear.size()<2)return; // keep a safe lane + spacing; retry next tick
+  int lane=clear.get(racingRandom.nextInt(clear.size()));
   int[] colors={0xFF2563EB,0xFF059669,0xFF7C3AED,0xFFEA580C,
    0xFF0891B2,0xFFDB2777,0xFF65A30D,0xFF475569};
-  traffic.add(new TrafficCar(RACE_LANES[lane],-0.14f,
-   0.52f+racingRandom.nextFloat()*0.22f,
-   colors[racingRandom.nextInt(colors.length)],false));}
+  float rel=type==1?0.38f+racingRandom.nextFloat()*0.12f   // truck: slow vehicle
+   :type==2?0.76f+racingRandom.nextFloat()*0.12f          // motorcycle: fast
+   :0.52f+racingRandom.nextFloat()*0.22f;                 // car
+  TrafficCar nv=new TrafficCar(RACE_LANES[lane],spawnY,rel,
+   colors[racingRandom.nextInt(colors.length)],false);
+  nv.type=type;traffic.add(nv);}
  void spawnCoin(){
-  int lane=racingRandom.nextInt(3);
+  // Coins only in clear space: no traffic car near the spawn point in
+  // that lane, and no other coin there either.
+  java.util.List<Integer> clear=new ArrayList<>();
+  for(int ln=0;ln<3;ln++){boolean ok=true;
+   for(TrafficCar it:traffic)
+    if(Math.abs(it.x-RACE_LANES[ln])<0.05f&&it.y<0.14f+vehHalfH(it)){ok=false;break;}
+   if(ok)clear.add(ln);}
+  if(clear.isEmpty())return;
+  int lane=clear.get(racingRandom.nextInt(clear.size()));
   traffic.add(new TrafficCar(RACE_LANES[lane],-0.08f,1f,0xFFFFD700,true));}
  void stepRacing(int dtMs){
   float dt=dtMs/1000f;
@@ -3689,11 +3847,25 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rCoinMs-=dtMs;
   if(rCoinMs<=0){spawnCoin();rCoinMs=1500+racingRandom.nextInt(900);}
   float playerY=0.84f;
+  // Same-lane follow spacing: a faster car never stacks into the one
+  // ahead (visual car height ~0.30, keep centre gap >= 0.36).
+  for(TrafficCar car:traffic){if(car.coin)continue;
+   for(TrafficCar ahead:traffic){
+    if(ahead==car||ahead.coin)continue;
+    if(Math.abs(ahead.x-car.x)<0.05f&&ahead.y>car.y
+     &&ahead.y-car.y<vehGap(car,ahead))car.y=ahead.y-vehGap(car,ahead);}}
   Iterator<TrafficCar> it=traffic.iterator();
   while(it.hasNext()){TrafficCar car=it.next();
    car.y+=rel*(car.coin?1f:(1f-car.rel))*dt;
-   boolean overlap=Math.abs(car.x-carX)<0.115f
-    &&Math.abs(car.y-playerY)<0.115f;
+   if(car.coin){boolean underCar=false;
+    for(TrafficCar o:traffic)
+     if(!o.coin&&Math.abs(o.x-car.x)<0.05f&&Math.abs(o.y-car.y)<vehHalfH(o)+0.05f)
+      {underCar=true;break;}
+    if(underCar){it.remove();continue;}}
+   float hitX=car.coin?0.115f:car.type==1?0.13f:car.type==2?0.085f:0.115f;
+   float hitY=car.coin?0.115f:car.type==1?0.16f:car.type==2?0.09f:0.115f;
+   boolean overlap=Math.abs(car.x-carX)<hitX
+    &&Math.abs(car.y-playerY)<hitY;
    if(car.coin){
     if(overlap){it.remove();rCoins++;feedbackEvent("coin",true);
      if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+🪙",0xFFFFD700,0));
@@ -3705,7 +3877,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      feedbackEvent("overtake",true);
      if(animOn())racingFx.add(new Fx(car.x,playerY,
       "+"+num(10),0xFF6EE7B7,0));}
-    if(car.y>1.16f){it.remove();continue;}}}
+    if(car.y>1.16f+vehHalfH(car)){it.remove();continue;}}}
   rScore=racingScoreNow();
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
   if(racingBoard!=null)racingBoard.invalidate();}
