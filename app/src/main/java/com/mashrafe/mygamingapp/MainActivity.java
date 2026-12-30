@@ -582,6 +582,14 @@ public class MainActivity extends Activity{
   board.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
   f.addView(board);
   bigStartBox=col();bigStartBox.setGravity(Gravity.CENTER_HORIZONTAL);
+  // CRITICAL (v2.6 bug): the board frame has elevation 12dp. When the
+  // status+Start button moved inside this box (elevation 0), Android
+  // sorted the board ABOVE the overlay for drawing AND touch, so the
+  // Start/Continue button could never be tapped in Tic Tac Toe /
+  // Puzzle (board taps were swallowed by the paused state). The box
+  // itself must sit above the board; its non-button area stays
+  // non-clickable so taps there still fall through to the board.
+  bigStartBox.setElevation(dp(20));bigStartBox.setClickable(false);
   bigStatusTv=tv(bigStartStatusText(),16,hudText(),true);
   bigStatusTv.setGravity(Gravity.CENTER);bigStatusTv.setSingleLine(false);
   bigStatusTv.setPadding(dp(16),dp(9),dp(16),dp(9));
@@ -599,7 +607,7 @@ public class MainActivity extends Activity{
   bigStartBox.addView(bigStartBtn);
   FrameLayout.LayoutParams boxLp=new FrameLayout.LayoutParams(dp(304),-2,Gravity.CENTER);
   bigStartBox.setLayoutParams(boxLp);
-  f.addView(bigStartBox);return f;}
+  f.addView(bigStartBox);bigStartBox.bringToFront();return f;}
  void setBigStart(String label,boolean visible){
   if(bigStartBtn==null)return;bigStartBtn.setText(label);
   String status=bigStartStatusText();
@@ -631,7 +639,7 @@ public class MainActivity extends Activity{
   Button b=btn(hintShortLabel(game),false);
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(66),dp(36),Gravity.TOP|Gravity.END);
   lp.setMargins(0,dp(6),dp(6),0);b.setLayoutParams(lp);compactBtn(b,36,13);
-  b.setElevation(dp(15));
+  b.setElevation(dp(21)); // above board (12) and Start overlay box (20)
   b.setContentDescription(hintUnlimited(game)
    ?t("Hint — Premium Unlimited ∞, board-এ clue দেখাবে","Hint — Premium unlimited, clue shows in board")
    :t("Hint — আজ বাকি ","Hint — left today ")+num(hintRemaining(game))+"/"+num(freeHintLimit(game)));
@@ -2612,7 +2620,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       nudge.setDuration(480);nudge.setRepeatCount(9);nudge.start();}}}
    pBtns[i]=b;puzzleGrid.addView(b);}
   LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);gp.gravity=Gravity.CENTER_HORIZONTAL;puzzleGrid.setLayoutParams(gp);}
- void tapPuzzle(int idx){if(pWon||pPaused||pAnimating)return;int blank=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)blank=i;
+ void tapPuzzle(int idx){if(pWon||pAnimating)return;
+  if(pPaused){ // board tap = Start/Resume, never a dead board
+   if(pAwaitStart&&!dialogShowing){pAwaitStart=false;pPaused=false;
+    playGameSound("start");renderPuzzle();setBigStart("",false);
+    handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}
+   return;}int blank=-1;for(int i=0;i<pTiles.length;i++)if(pTiles[i]==0)blank=i;
   int bx=blank%pSize,by=blank/pSize,x=idx%pSize,y=idx/pSize;
   if(Math.abs(bx-x)+Math.abs(by-y)!=1){vibrate(40);shakeView(idx<pBtns.length?pBtns[idx]:null);return;}
   final int fBlank=blank;
@@ -2851,7 +2864,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setStrokeWidth(dp(7));p.setColor(0xFFFFD700);cv.drawLine(x1,y1,x2,y2,p);
     p.setStrokeWidth(dp(3));p.setColor(0xFFFFFFFF);cv.drawLine(x1,y1,x2,y2,p);
     p.setStyle(Paint.Style.FILL);}}}
- void tapTtt(int idx){if(tttAwaitStart||tttOver||tttBusy||ttt[idx]!=0)return;
+ void tapTtt(int idx){
+  if(tttAwaitStart&&!tttOver){ // board tap = Start/Resume, never dead
+   playGameSound("start");beginTttRound();return;}
+  if(tttOver||tttBusy||ttt[idx]!=0)return;
   if(tttMode==0&&tttTurn!=tttHuman)return;
   placeTtt(idx,tttTurn);}
  void placeTtt(int idx,int who){ttt[idx]=who;tttAnim[idx]=System.currentTimeMillis();
