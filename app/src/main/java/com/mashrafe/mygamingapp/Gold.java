@@ -2,9 +2,15 @@ package com.mashrafe.mygamingapp;
 import android.content.*;import android.provider.Settings;import android.os.SystemClock;
 import java.nio.charset.StandardCharsets;import java.util.Locale;
 import javax.crypto.Mac;import javax.crypto.spec.SecretKeySpec;
-/** Gold Member (Premium) activation by unique username, expiry encoded in code.
+/** Gold Member (Premium) activation by unique username.
  *  Code is COMPLETELY FREE — no money, admin makes no profit.
- *  16 symbols: first 4 = expiry epoch-day (base32), last 12 = HMAC check.
+ *  Duration tiers (cumulative — longer duration unlocks more):
+ *    tier 1 = 1 month, 2 = 3 months, 3 = 6 months, 4 = 1 year, 5 = Lifetime.
+ *  v2 code (16 symbols): first 4 = base32(expiryEpochDay*8 + tier),
+ *  last 12 = HMAC check over username+expiry+tier.
+ *  Legacy v1 codes (first 4 = expiry epoch-day only) still validate; their
+ *  tier is inferred from the time left at activation (far-future expiry =
+ *  Lifetime tier 5), so already-issued codes keep working.
  *  Secret stored obfuscated (XOR), private registry gitignored (never committed).
  *  Codes are ONE-TIME: activation consumes the code on this device, stores only
  *  a device-bound proof + expiry (never the code), and the same code can never
@@ -29,11 +35,41 @@ public class Gold{
   return Math.max(today,seen);}
  private static long decodeExpiry(String code){if(code.length()!=16)return -1;long v=0;
   for(int i=0;i<4;i++){int idx=ALPHABET.indexOf(code.charAt(i));if(idx<0)return -1;v=v*32+idx;}return v;}
- public static long codeExpiryDays(String username,String code){String u=normalizeUsername(username),got=normalizeCode(code);
-  if(!validUsername(u)||got.length()!=16)return -1;long exp=decodeExpiry(got);if(exp<0)return -1;
-  String mac=derive("mygamingapp-gold-username-v1:"+u+":"+exp);String tail=got.substring(4);
-  if(mac.length()!=12)return -1;int diff=0;for(int i=0;i<12;i++)diff|=mac.charAt(i)^tail.charAt(i);
-  return diff==0?exp:-1;}
+ // Feature tier thresholds (cumulative).
+ public static final int TIER_QUIZ_EXTRA=1;      // 1 month: extra quiz categories/questions
+ public static final int TIER_PUZZLE_HINT=1;     // 1 month: unlimited Puzzle hints
+ public static final int TIER_LIFELINE=2;        // 3 months: unlimited 50/50 lifelines
+ public static final int TIER_SNAKE_EXTREME=2;   // 3 months: Snake Extreme speed
+ public static final int TIER_MATH_HARD=2;       // 3 months: Math Hard level
+ public static final int TIER_QUIZ_HARD=3;       // 6 months: Quiz Hard Mode (double points)
+ public static final int TIER_ACCENT_NEON=3;     // 6 months: Neon Teal accent
+ public static final int TIER_THEME_ROYAL=4;     // 1 year: Royal Purple theme
+ public static final int TIER_ACCENT_ROYAL=4;    // 1 year: Royal Gold accent
+ public static final int TIER_THEME_OCEAN=5;     // Lifetime: Ocean theme
+ public static final int TIER_ACCENT_HOT=5;      // Lifetime: Hot Pink accent
+ public static final int TIER_LIFETIME_BADGE=5;  // Lifetime: exclusive Lifetime badge
+ private static boolean macOk(String msg,String tail){String mac=derive(msg);
+  if(mac.length()!=12)return false;int diff=0;
+  for(int i=0;i<12;i++)diff|=mac.charAt(i)^tail.charAt(i);return diff==0;}
+ /** Returns {expiryEpochDay, tier} for a valid code, else null.
+  *  v2 codes encode tier explicitly; legacy v1 codes get tier inferred
+  *  from days left at activation (needs a Context-free "today", so the
+  *  caller passes effective today). */
+ public static long[] decodeCode(String username,String code,long today){
+  String u=normalizeUsername(username),got=normalizeCode(code);
+  if(!validUsername(u)||got.length()!=16)return null;
+  long packed=decodeExpiry(got);if(packed<0)return null;String tail=got.substring(4);
+  long tier=packed%8,exp=packed/8;
+  if(tier>=1&&tier<=5&&macOk("mygamingapp-gold-username-v2:"+u+":"+exp+":"+tier,tail))
+   return new long[]{exp,tier};
+  // Legacy v1: packed value is the expiry epoch-day itself.
+  if(macOk("mygamingapp-gold-username-v1:"+u+":"+packed,tail)){
+   long left=packed-today;long inferred=left>500?5:left>240?4:left>120?3:left>45?2:1;
+   return new long[]{packed,inferred};}
+  return null;}
+ public static long codeExpiryDays(String username,String code){
+  long[] d=decodeCode(username,code,java.time.LocalDate.now().toEpochDay());
+  return d==null?-1:d[0];}
  private static String deviceTag(Context c){try{String id=Settings.Secure.getString(c.getContentResolver(),Settings.Secure.ANDROID_ID);
   if(id==null||id.isEmpty())return "";byte[] h=java.security.MessageDigest.getInstance("SHA-256").digest(("mygamingapp-device:"+id).getBytes(StandardCharsets.UTF_8));
   StringBuilder sb=new StringBuilder();for(int i=0;i<8;i++)sb.append(String.format("%02x",h[i]));return sb.toString();}catch(Exception e){return "";}}
@@ -49,23 +85,39 @@ public class Gold{
   String hash=consumedHash(username,code);if(hash.isEmpty())return false;
   String stored=Prefs.sp(c).getString("gold_consumed_codes","");
   for(String item:stored.split(","))if(item.equals(hash))return true;return false;}
- private static String activationProof(Context c,String username,long expiry){
+ private static String activationProof(Context c,String username,long expiry,long tier){
+  return sha256Hex(secret()+":mygamingapp-activated-v2:"+normalizeUsername(username)+":"+expiry+":"+tier+":"+deviceTag(c));}
+ private static String legacyProof(Context c,String username,long expiry){
   return sha256Hex(secret()+":mygamingapp-activated-v1:"+normalizeUsername(username)+":"+expiry+":"+deviceTag(c));}
  private static boolean proofOk(Context c){
   String u=normalizeUsername(Prefs.sp(c).getString("gold_username",""));
   long exp=Prefs.sp(c).getLong("gold_expiry_days",-1);
+  long tier=Prefs.sp(c).getInt("gold_tier",0);
   String proof=Prefs.sp(c).getString("gold_proof","");
-  return validUsername(u)&&exp>=0&&!proof.isEmpty()&&proof.equals(activationProof(c,u,exp));}
+  return validUsername(u)&&exp>=0&&tier>=1&&tier<=5&&!proof.isEmpty()
+   &&proof.equals(activationProof(c,u,exp,tier));}
+ /** Members activated before tiers existed (v1.2 and earlier) keep ALL
+  *  features until their existing expiry — nothing is taken away mid-term.
+  *  Their next code (renewal) is tiered normally. */
+ private static void migrateTier(Context c){
+  if(proofOk(c))return;
+  String u=normalizeUsername(Prefs.sp(c).getString("gold_username",""));
+  long exp=Prefs.sp(c).getLong("gold_expiry_days",-1);
+  String proof=Prefs.sp(c).getString("gold_proof","");
+  if(!validUsername(u)||exp<0||proof.isEmpty()||!proof.equals(legacyProof(c,u,exp)))return;
+  Prefs.sp(c).edit().putInt("gold_tier",5)
+   .putString("gold_proof",activationProof(c,u,exp,5)).commit();}
  /** Convert a pre-v1.2 stored code into a consumed one-time activation. */
  private static void migrateLegacy(Context c){
   String u=normalizeUsername(Prefs.sp(c).getString("gold_username",""));
   String code=Prefs.sp(c).getString("gold_code","");
   if(u.isEmpty()||code.isEmpty()||proofOk(c))return;
-  long exp=codeExpiryDays(u,code);if(exp<0)return;
+  long[] dec=decodeCode(u,code,effectiveToday(c));if(dec==null)return;
+  long exp=dec[0],tier=dec[1];
   String hash=consumedHash(u,code);String stored=Prefs.sp(c).getString("gold_consumed_codes","");
   if(!isConsumed(c,u,code))stored=stored.isEmpty()?hash:stored+","+hash;
-  Prefs.sp(c).edit().putLong("gold_expiry_days",exp)
-   .putString("gold_proof",activationProof(c,u,exp))
+  Prefs.sp(c).edit().putLong("gold_expiry_days",exp).putInt("gold_tier",(int)tier)
+   .putString("gold_proof",activationProof(c,u,exp,tier))
    .putString("gold_consumed_codes",stored).remove("gold_code").commit();}
  public static long activationLockMillis(Context c){long until=Prefs.sp(c).getLong("gold_lock_until_wall",0);
   return Math.max(0,until-System.currentTimeMillis());}
@@ -74,13 +126,16 @@ public class Gold{
   if(fails>=5)ed.putLong("gold_lock_until_wall",System.currentTimeMillis()+Math.min(900000L,30000L<<Math.min(5,fails-5)));
   ed.commit();}
  public static boolean isGold(Context c){if(!deviceOk(c))return false;
-  migrateLegacy(c);
+  migrateLegacy(c);migrateTier(c);
   String u=normalizeUsername(Prefs.sp(c).getString("gold_username",""));
   if(u.isEmpty()||isRevoked(u)||!proofOk(c))return false;
   return Prefs.sp(c).getLong("gold_expiry_days",-1)>=effectiveToday(c);}
  public static String username(Context c){String gu=normalizeUsername(Prefs.sp(c).getString("gold_username",""));
   return !gu.isEmpty()?gu:normalizeUsername(Prefs.sp(c).getString("username",""));}
- public static long expiryDays(Context c){migrateLegacy(c);
+ /** Current tier 1-5, or 0 when not a Gold Member / expired (expiry auto-ends). */
+ public static int tier(Context c){return isGold(c)?Prefs.sp(c).getInt("gold_tier",0):0;}
+ public static boolean hasTier(Context c,int minTier){return tier(c)>=minTier;}
+ public static long expiryDays(Context c){migrateLegacy(c);migrateTier(c);
   return proofOk(c)?Prefs.sp(c).getLong("gold_expiry_days",-1):-1;}
  public static long remainingDays(Context c){long e=expiryDays(c);return e<0?Long.MIN_VALUE:e-effectiveToday(c);}
  public static String expiryIso(Context c){long e=expiryDays(c);return e<0?"":java.time.LocalDate.ofEpochDay(e).toString();}
@@ -90,18 +145,20 @@ public class Gold{
   migrateLegacy(c);
   // One-time use: a consumed code never activates again on this device.
   if(isConsumed(c,u,code))return false;
-  long exp=codeExpiryDays(u,code);
+  long[] dec=decodeCode(u,code,effectiveToday(c));
+  long exp=dec==null?-1:dec[0],tier=dec==null?0:dec[1];
   if(!validUsername(u)||isRevoked(u)||exp<effectiveToday(c)){noteFailure(c);return false;}
   String hash=consumedHash(u,code);String stored=Prefs.sp(c).getString("gold_consumed_codes","");
   stored=stored.isEmpty()?hash:stored+","+hash;
   Prefs.sp(c).edit().remove("gold_fail_count").remove("gold_lock_until_wall").commit();
   // Consume the code: keep only expiry + device-bound proof, never the code.
   return Prefs.sp(c).edit().putString("gold_username",u).putString("username",u)
-   .putLong("gold_expiry_days",exp).putString("gold_proof",activationProof(c,u,exp))
+   .putLong("gold_expiry_days",exp).putInt("gold_tier",(int)tier)
+   .putString("gold_proof",activationProof(c,u,exp,tier))
    .putString("gold_consumed_codes",stored).remove("gold_code")
    .putString("gold_device",deviceTag(c)).commit();}
  public static void deactivate(Context c){
   // Consumed-code hashes stay, so the same one-time code cannot be reused.
   Prefs.sp(c).edit().remove("gold_username").remove("gold_code").remove("gold_device")
-   .remove("gold_expiry_days").remove("gold_proof").remove("gold_requested").commit();}
+   .remove("gold_expiry_days").remove("gold_tier").remove("gold_proof").remove("gold_requested").commit();}
 }

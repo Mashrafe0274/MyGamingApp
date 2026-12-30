@@ -39,10 +39,11 @@ public class MainActivity extends Activity{
  String num(Object v){return Prefs.num(this,String.valueOf(v));}
  int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
  float ts(float base){return base*sp().getFloat("text_scale",1f);}
- void palette(){String th=Prefs.theme(this);int accIdx=Math.max(0,Math.min(ACCENTS.length-1,Prefs.accent(this)));if(accIdx>=GOLD_ACCENT_FROM&&!Gold.isGold(this))accIdx=0;ACCENT=ACCENTS[accIdx];
+ int accentTier(int idx){return idx==6?Gold.TIER_ACCENT_NEON:idx==7?Gold.TIER_ACCENT_ROYAL:idx==8?Gold.TIER_ACCENT_HOT:0;}
+ void palette(){String th=Prefs.theme(this);int accIdx=Math.max(0,Math.min(ACCENTS.length-1,Prefs.accent(this)));if(!Gold.hasTier(this,accentTier(accIdx)))accIdx=0;ACCENT=ACCENTS[accIdx];
   ONACCENT=(ACCENT==0xFFD4AF37||ACCENT==0xFF38BDF8||ACCENT==0xFFFB923C)?0xFF1A1405:0xFFFFFFFF;
-  if("royal".equals(th)&&Gold.isGold(this)){BG=0xFF1B0B2E;CARD=0xFF2E1450;CARD2=0xFF3E1D6B;TEXT=0xFFFFF6E0;MUTED=0xFFD8C7F0;LINE=0xFF5B348F;}
-  else if("ocean".equals(th)&&Gold.isGold(this)){BG=0xFF02182B;CARD=0xFF07304D;CARD2=0xFF0B4568;TEXT=0xFFEAF7FF;MUTED=0xFFAFD3E8;LINE=0xFF145A85;}
+  if("royal".equals(th)&&Gold.hasTier(this,Gold.TIER_THEME_ROYAL)){BG=0xFF1B0B2E;CARD=0xFF2E1450;CARD2=0xFF3E1D6B;TEXT=0xFFFFF6E0;MUTED=0xFFD8C7F0;LINE=0xFF5B348F;}
+  else if("ocean".equals(th)&&Gold.hasTier(this,Gold.TIER_THEME_OCEAN)){BG=0xFF02182B;CARD=0xFF07304D;CARD2=0xFF0B4568;TEXT=0xFFEAF7FF;MUTED=0xFFAFD3E8;LINE=0xFF145A85;}
   else if("light".equals(th)){BG=0xFFF2F6EE;CARD=0xFFFFFFFF;CARD2=0xFFE7EFE0;TEXT=0xFF123524;MUTED=0xFF5C6B5A;LINE=0xFFD5DFCC;}
   else if("mid".equals(th)){BG=0xFF0B3D2A;CARD=0xFF12573B;CARD2=0xFF17684A;TEXT=0xFFFFFFFF;MUTED=0xFFCFE3D2;LINE=0xFF1E7A55;}
   else{BG=0xFF02140C;CARD=0xFF07301E;CARD2=0xFF0B4229;TEXT=0xFFFFF8E7;MUTED=0xFFC9BFA3;LINE=0xFF14532F;}
@@ -109,10 +110,143 @@ public class MainActivity extends Activity{
  GradientDrawable grad(int c1,int c2,float radius){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{c1,c2});g.setCornerRadius(dp(radius));return g;}
  int accentIdx(){return Math.max(0,Math.min(ACCENTS.length-1,Prefs.accent(this)));}
  boolean isGold(){return Gold.isGold(this);}
- void goldGate(String featureBn,String featureEn){new AlertDialog.Builder(this,dlgTheme())
+ boolean hasTier(int min){return Gold.hasTier(this,min);}
+ int goldTier(){return Gold.tier(this);}
+ boolean quizHardActive(){return qHard&&hasTier(Gold.TIER_QUIZ_HARD);}
+ String tierDurationLabel(int tier){switch(tier){case 1:return t("১ মাস","1 month");
+  case 2:return t("৩ মাস","3 months");case 3:return t("৬ মাস","6 months");
+  case 4:return t("১ বছর","1 year");default:return t("Lifetime (আজীবন)","Lifetime");}}
+ String goldStatusLine(){if(!isGold())return "";
+  if(goldTier()>=5)return t("⭐ Lifetime (আজীবন) চালু আছে","⭐ Lifetime active");
+  return t("⭐ ","⭐ ")+tierDurationLabel(goldTier())+t(" • বাকি "," • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left");}
+ // ---------- Premium/Gold vs Normal/Free: two columns side by side ----------
+ // Used wherever features/benefits are described: All Features page, Gold
+ // page, Gold benefits dialog, Welcome Intro and the Home Gold card.
+ // Each row is {icon, goldTitle, goldDesc, freeTitle, freeDesc}, already
+ // localised. Text always wraps (never single-line/ellipsised) and colours
+ // come from the current palette, so Dark/Mid/Light (+Gold themes) all stay
+ // readable. Icons are inline with the title, never oversized.
+ String[][] featureCompareRows(boolean compact){
+  if(compact)return new String[][]{
+   {"🧠",t("Extra Quiz প্রশ্ন","Extra quiz questions"),t("Extra Category + আরও ","Extra categories + ")+num(GoldQuizData.ALL.size())+t("টি প্রশ্ন"," more questions"),
+    t("সাধারণ Quiz","Normal quiz"),num(QuizData.ALL.size())+t("টি বাংলা সাধারণ জ্ঞান প্রশ্ন"," Bangla GK questions")},
+   {"🔥",t("Hard Level","Hard levels"),t("৩ মাস থেকে Snake Extreme ও গণিত Hard; ৬ মাস থেকে Quiz Hard (দ্বিগুণ Points)","From 3 months: Snake Extreme & Math Hard; from 6 months: Quiz Hard (double points)"),
+    t("সাধারণ Level","Normal levels"),t("Quiz Normal, গণিত সহজ/মাঝারি, Snake ধীর/সাধারণ/দ্রুত","Quiz Normal, Math Easy/Medium, Snake Slow/Normal/Fast")},
+   {"🆘",t("Unlimited Hint ও Lifeline","Unlimited hints & lifelines"),t("১ মাস থেকে Puzzle-এ যত খুশি Hint; ৩ মাস থেকে প্রতি প্রশ্নে 50/50","From 1 month: unlimited Puzzle hints; from 3 months: 50/50 on every question"),
+    t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),t("প্রতি রাউন্ডে ১ বার 50/50, Puzzle-এ দিনে ৩টি Hint","One 50/50 per round, 3 Puzzle hints a day")},
+   {"🎨",t("Gold Theme ও Accent","Gold themes & accents"),t("৬ মাসে Neon Accent, ১ বছরে Royal Purple Theme + Royal Gold Accent, Lifetime-এ Ocean Theme + Hot Pink Accent","6 months: Neon accent; 1 year: Royal Purple theme + Royal Gold accent; Lifetime: Ocean theme + Hot Pink accent"),
+    t("সাধারণ Theme ও Accent","Normal themes & accents"),t("Dark, Mid, Light + ৬টি Accent Color","Dark, Mid, Light + 6 accent colours")},
+   {"👑",t("Exclusive Gold Badge","Exclusive Gold badges"),t("Gold Member Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member badge (from 1 month) + Lifetime badge (Lifetime only)"),
+    t("সাধারণ Badge ও Points","Normal badges & points"),t("Points, Level, Streak, Stats ও সাধারণ Badge","Points, levels, streak, stats & normal badges")},
+   {"🚫",t("Ad-free + সব Normal সুবিধা","Ad-free + all Normal features"),t("Normal-এর সবকিছুসহ, কোনো Ads নেই","Everything in Normal included, no ads"),
+    t("Ad-free, সব Offline","Ad-free, all offline"),t("৪টি গেমই Offline, কোনো Ads নেই","All 4 games offline, no ads")}};
+  return new String[][]{
+   {"🧠",t("Extra Quiz Category ও প্রশ্ন","Extra quiz categories & questions"),
+    t("১ মাস থেকেই: প্রযুক্তি, কঠিন বিজ্ঞান, বিশ্ব ভূগোল, সাহিত্য — আরও ","From 1 month: technology, hard science, geography, literature — ")+num(GoldQuizData.ALL.size())+t("টি প্রশ্ন"," extra questions"),
+    t("সাধারণ Quiz","Normal quiz"),
+    t("মোট ","")+num(QuizData.ALL.size())+t("টি বাংলা সাধারণ জ্ঞান প্রশ্ন, Category, Timer, Result"," Bangla GK questions, categories, timer, results")},
+   {"🔥",t("Hard Level","Hard levels"),
+    t("৩ মাস থেকে Snake Extreme Speed ও গণিত Hard; ৬ মাস থেকে Quiz Hard Mode (প্রশ্নে ১০ সেকেন্ড, দ্বিগুণ Points)","From 3 months: Snake Extreme speed & Math Hard; from 6 months: Quiz Hard Mode (10 sec/question, double points)"),
+    t("সাধারণ Level","Normal levels"),
+    t("Quiz Normal (প্রশ্নে ২০ সেকেন্ড), গণিত সহজ/মাঝারি, Snake ধীর/সাধারণ/দ্রুত Speed","Quiz Normal (20 sec/question), Math Easy/Medium, Snake Slow/Normal/Fast speeds")},
+   {"🆘",t("Unlimited Hint ও Lifeline","Unlimited hints & lifelines"),
+    t("১ মাস থেকে Puzzle-এ যত খুশি Hint; ৩ মাস থেকে Quiz-এ প্রতিটি প্রশ্নে 50/50 Lifeline","From 1 month: unlimited Puzzle hints; from 3 months: 50/50 lifeline on every quiz question"),
+    t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),
+    t("Quiz-এ প্রতি রাউন্ডে ১ বার 50/50 Lifeline, Puzzle-এ দিনে ৩টি Hint","One 50/50 lifeline per quiz round, 3 Puzzle hints a day")},
+   {"🐍",t("Snake ও Puzzle — সব সুবিধা","Snake & Puzzle — everything"),
+    t("Normal-এর সবকিছু + Unlimited Puzzle Hint (১ মাস থেকে) ও Snake Extreme Speed (৩ মাস থেকে)","Everything in Normal + unlimited Puzzle hints (from 1 month) & Snake Extreme speed (from 3 months)"),
+    t("Snake ও Puzzle","Snake & Puzzle"),
+    t("Snake: Swipe + বোতাম, Pause/Resume, High Score, Game Over। Puzzle: 3×3 ও 4×4, Move Count, Timer, সেরা সময়","Snake: swipe + buttons, pause/resume, high score, game over. Puzzle: 3×3 & 4×4, move count, timer, best time")},
+   {"🔢",t("Number ও গণিত — সব Level","Number & Math — all levels"),
+    t("Normal-এর সবকিছু + গণিত Hard Level (৩ মাস থেকে)","Everything in Normal + Math Hard level (from 3 months)"),
+    t("Number ও গণিত","Number & Math"),
+    t("১–১০০ সংখ্যা অনুমান (Hintসহ) + গণিত চ্যালেঞ্জ (+ − ×, Level, Timer)","Guess 1–100 with hints + math challenge (+ − ×, levels, timer)")},
+   {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
+    t("Normal-এর সবকিছু + Quiz Hard-এ দ্বিগুণ Points (৬ মাস থেকে)","Everything in Normal + double points in Quiz Hard (from 6 months)"),
+    t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
+    t("মোট Points, Player Level ও Title, Progress Bar, প্রতিদিনের Streak, সেরা Score-এর Graph, গেম অনুযায়ী হিসাব, সাম্প্রতিক খেলা","Total points, player level & titles, progress bar, daily streak, best-score graph, per-game stats, recent games")},
+   {"🏆",t("Exclusive Gold Badge","Exclusive Gold badges"),
+    t("Gold Member ও Gold Quiz Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member & Gold Quiz badges (from 1 month) + Lifetime badge (Lifetime only)"),
+    t("সাধারণ Badges","Normal badges"),
+    t("Achievements/Badges খেলে খেলে আনলক করুন","Unlock achievements/badges by playing")},
+   {"🎨",t("Gold Theme ও Accent","Gold themes & accents"),
+    t("৬ মাসে Neon Teal Accent; ১ বছরে Royal Purple Theme + Royal Gold Accent; Lifetime-এ Ocean Theme + Hot Pink Accent; Text Size সব মেয়াদে","6 months: Neon Teal accent; 1 year: Royal Purple theme + Royal Gold accent; Lifetime: Ocean theme + Hot Pink accent; text size in every duration"),
+    t("সাধারণ Theme ও Accent","Normal themes & accents"),
+    t("Dark/Mid/Light Theme + ৬টি Accent Color, Text Size — পুরো App বদলায়","Dark/Mid/Light themes + 6 accent colours, text size — whole app changes")},
+   {"👑",t("Gold Membership","Gold membership"),
+    t("Premium — Code সম্পূর্ণ ফ্রি, কোনো টাকা নয়, Admin-এর লাভ নেই। মেয়াদ: ১/৩/৬ মাস, ১ বছর বা Lifetime — মেয়াদ যত বেশি, Feature তত বেশি (আগের সবসহ); Username দিয়ে Email-এ Code, বাকি দিন দেখা যায়","Premium — code completely free, no money, no admin profit. Durations: 1/3/6 months, 1 year or Lifetime — longer duration unlocks more features (cumulative); code by email with username, days left shown"),
+    t("Code ছাড়াই চলবে","Works without any code"),
+    t("Normal/Free Feature ব্যবহারে কোনো Code বা টাকা লাগবে না","No code or money needed for Normal/Free features")},
+   {"👤",t("Profile, ভাষা ও Sound","Profile, language & sound"),
+    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
+    t("Profile, ভাষা ও Sound","Profile, language & sound"),
+    t("নাম, Bio, Gallery ছবি — এক পেজে Edit, এক Save; বাংলা/English; Sound ও Vibration-এর আলাদা Toggle","Name, bio, gallery photo — one-page edit, one save; Bangla/English; separate sound & vibration toggles")},
+   {"🔒",t("Lock, Backup ও Update","Lock, backup & updates"),
+    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
+    t("Lock, Backup ও Update","Lock, backup & updates"),
+    t("Password/PIN App Lock, Auto-Lock, ভুল চেষ্টায় Lockout, PBKDF2 Hash; Backup Export/Import JSON + Auto Backup Folder; Notification; GitHub থেকে App-এর ভেতরে Update Download ও যাচাই করে Install, \"What Is New\" Popup","Password/PIN app lock, auto-lock, wrong-attempt lockout, PBKDF2 hash; backup export/import JSON + auto-backup folder; notifications; in-app GitHub update download, verified install, \"What Is New\" popup")},
+   {"🎉",t("Graphics, Offline ও Ad-free","Graphics, offline & ad-free"),
+    t("Normal-এর সবকিছুই Gold-এও আছে, কোনো Ads নেই","Everything in Normal is in Gold too, no ads"),
+    t("Graphics, Offline ও Ad-free","Graphics, offline & ad-free"),
+    t("রঙিন Gradient Game Card, Confetti Celebration, Animated Score, সোনালি Badge; সব গেম Offline, Internet শুধু Update-এর জন্য; কোনো Ads নেই","Colourful gradient cards, confetti, animated scores, shiny gold badges; all games offline, internet only for updates; no ads")}};
+ }
+ LinearLayout compareCell(String icon,String title,String desc,boolean gold,boolean compact){
+  LinearLayout cell=col();cell.setPadding(dp(compact?9:11),dp(compact?8:10),dp(compact?9:11),dp(compact?8:10));
+  cell.setBackground(gold?modernGrad(blend(CARD,0xFFD4AF37,0.20f),blend(CARD,0xFFD4AF37,0.10f),14,1,blend(LINE,0xFFD4AF37,0.55f))
+                          :modernGrad(blend(CARD2,0xFFFFFFFF,0.04f),CARD2,14,1,LINE));
+  TextView head=tv(icon+" "+title,compact?13:14,TEXT,true);head.setSingleLine(false);cell.addView(head);
+  TextView body=tv(desc,compact?12:12.5f,MUTED);body.setSingleLine(false);cell.addView(body);
+  cell.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));return cell;}
+ LinearLayout featureComparison(boolean compact){
+  LinearLayout box=col();box.setPadding(dp(compact?10:12),dp(compact?10:12),dp(compact?10:12),dp(compact?10:12));
+  box.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.045f),CARD,20,1,LINE));box.setElevation(dp(3));
+  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.setMargins(0,0,0,dp(14));box.setLayoutParams(bp);
+  // column headers: Premium/Gold | Normal/Free
+  LinearLayout head=row();head.setGravity(Gravity.TOP);head.setBaselineAligned(false);
+  LinearLayout goldHead=col();goldHead.setGravity(Gravity.CENTER_HORIZONTAL);
+  goldHead.setPadding(dp(8),dp(9),dp(8),dp(9));goldHead.setBackground(grad(0xFF8A6508,0xFFFFD700,14));
+  TextView gh=tv(t("👑 Premium / Gold","👑 Premium / Gold"),compact?14:15,0xFF1A1405,true);
+  gh.setGravity(Gravity.CENTER);gh.setSingleLine(false);goldHead.addView(gh);
+  TextView gs=tv(t("সব সুবিধা","All benefits"),11,0xFF3A2E05,true);
+  gs.setGravity(Gravity.CENTER);gs.setSingleLine(false);goldHead.addView(gs);
+  goldHead.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));head.addView(goldHead);
+  View hg=new View(this);hg.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));head.addView(hg);
+  LinearLayout freeHead=col();freeHead.setGravity(Gravity.CENTER_HORIZONTAL);
+  freeHead.setPadding(dp(8),dp(9),dp(8),dp(9));freeHead.setBackground(bg(CARD2,14,1,LINE));
+  TextView fh=tv(t("🆓 Normal / Free","🆓 Normal / Free"),compact?14:15,TEXT,true);
+  fh.setGravity(Gravity.CENTER);fh.setSingleLine(false);freeHead.addView(fh);
+  TextView fs=tv(t("সবার জন্য","For everyone"),11,MUTED,true);
+  fs.setGravity(Gravity.CENTER);fs.setSingleLine(false);freeHead.addView(fs);
+  freeHead.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));head.addView(freeHead);
+  box.addView(head);
+  String[][] rows=featureCompareRows(compact);
+  for(int i=0;i<rows.length;i++){String[] r=rows[i];
+   View line=new View(this);line.setBackgroundColor(LINE);
+   LinearLayout.LayoutParams lp2=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));
+   lp2.setMargins(0,dp(compact?8:10),0,dp(compact?8:10));line.setLayoutParams(lp2);box.addView(line);
+   LinearLayout rowL=row();rowL.setGravity(Gravity.TOP);rowL.setBaselineAligned(false);
+   rowL.addView(compareCell(r[0],r[1],r[2],true,compact));
+   View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));rowL.addView(g);
+   rowL.addView(compareCell(r[0],r[3],r[4],false,compact));
+   box.addView(rowL);}
+  return box;}
+ void goldGate(String featureBn,String featureEn){goldGate(featureBn,featureEn,1);}
+ void goldGate(String featureBn,String featureEn,int minTier){
+  LinearLayout content=col();content.setPadding(dp(20),dp(14),dp(20),dp(4));
+  String needBn=isGold()?" — আপনার বর্তমান "+tierDurationLabel(goldTier())+" মেয়াদে এটি নেই। এটি "+tierDurationLabel(minTier)+" বা তার বেশি মেয়াদের Gold-এর জন্য।"
+   :" — এটি "+tierDurationLabel(minTier)+" বা তার বেশি মেয়াদের Gold Member-দের জন্য।";
+  String needEn=isGold()?" — not in your current "+tierDurationLabel(goldTier())+" membership. It needs "+tierDurationLabel(minTier)+" or longer Gold."
+   :" — for Gold Members with "+tierDurationLabel(minTier)+" or longer membership.";
+  TextView lead=tv(t(featureBn+needBn,featureEn+needEn),15,TEXT,true);
+  lead.setSingleLine(false);content.addView(lead);addGap(content,10);
+  content.addView(featureComparison(true));
+  TextView freeNote=tv(t("Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Username দিয়ে Email-এ Code চাইলেই পাবেন।",
+   "The Gold code is completely free — no money, admin makes no profit. Request by email with your username."),14,ACCENT,true);
+  freeNote.setSingleLine(false);content.addView(freeNote);
+  ScrollView sv=new ScrollView(this);sv.addView(content);
+  new AlertDialog.Builder(this,dlgTheme())
   .setTitle(t("⭐ Gold Member Feature","⭐ Gold Member Feature"))
-  .setMessage(t(featureBn+" — এটি Gold Member-দের জন্য।\n\nGold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Username দিয়ে Email-এ Code চাইলেই পাবেন।",
-                featureEn+" — for Gold Members.\n\nThe Gold code is completely free — no money, admin makes no profit. Request by email with your username."))
+  .setView(sv)
   .setPositiveButton(t("⭐ Gold Member পেজ","⭐ Gold Member Page"),(d,w)->showGold())
   .setNegativeButton(t("পরে","Later"),null).show();}
  void celebrate(String title,String msg,Runnable again){
@@ -273,8 +407,25 @@ public class MainActivity extends Activity{
   section(l,t("🎮 গেমস","🎮 Games"));addGameCards(l);
   LinearLayout goldCard=card();goldCard.setBackground(grad(0xFF8A6508,0xFFD4AF37,18));
   goldCard.addView(tv(isGold()?t("👑 আপনি Gold Member ⭐","👑 You are a Gold Member ⭐"):t("👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি!","👑 Gold Member (Premium) — code is completely free!"),17,0xFF1A1405,true));
-  goldCard.addView(tv(isGold()?t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন • মেয়াদ শেষ: "," days left • Expires: ")+Gold.expiryIso(this)
+  goldCard.addView(tv(isGold()?(goldTier()>=5?t("⭐ Lifetime (আজীবন) চালু আছে — সব Feature খোলা","⭐ Lifetime active — all features unlocked")
+    :tierDurationLabel(goldTier())+t(" • বাকি "," • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন • মেয়াদ শেষ: "," days left • Expires: ")+Gold.expiryIso(this))
    :t("কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Extra Quiz, Hard Level, Royal Theme, Unlimited Lifeline আনলক করুন।","No money, admin makes no profit. Unlock extra quiz, hard levels, royal themes, unlimited lifelines."),13,0xFF3A2E05));
+  addGap(goldCard,10);
+  LinearLayout gcRow=row();gcRow.setGravity(Gravity.TOP);gcRow.setBaselineAligned(false);
+  LinearLayout gcGold=col();gcGold.setPadding(dp(10),dp(8),dp(10),dp(8));
+  gcGold.setBackground(bg(0x40FFFFFF,12,1,0x66000000));
+  TextView gcGh=tv(t("👑 Premium / Gold","👑 Premium / Gold"),13,0xFF1A1405,true);gcGh.setSingleLine(false);gcGold.addView(gcGh);
+  TextView gcGb=tv(t("Extra Quiz • Hard Level • Royal/Ocean Theme • Unlimited Hint ও Lifeline — মেয়াদ যত বেশি, Feature তত বেশি","Extra quiz • Hard levels • Royal/Ocean themes • Unlimited hints & lifelines — longer duration, more features"),12,0xFF3A2E05);
+  gcGb.setSingleLine(false);gcGold.addView(gcGb);
+  gcGold.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));gcRow.addView(gcGold);
+  View gcGap=new View(this);gcGap.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));gcRow.addView(gcGap);
+  LinearLayout gcFree=col();gcFree.setPadding(dp(10),dp(8),dp(10),dp(8));
+  gcFree.setBackground(bg(0x26000000,12,1,0x66000000));
+  TextView gcFh=tv(t("🆓 Normal / Free","🆓 Normal / Free"),13,0xFF1A1405,true);gcFh.setSingleLine(false);gcFree.addView(gcFh);
+  TextView gcFb=tv(t("৪টি গেম • Points ও Level • Badges • Streak • সব Offline, Ad-free","4 games • Points & levels • Badges • Streak • All offline, ad-free"),12,0xFF3A2E05);
+  gcFb.setSingleLine(false);gcFree.addView(gcFb);
+  gcFree.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f));gcRow.addView(gcFree);
+  goldCard.addView(gcRow);
   goldCard.setOnClickListener(v->showGold());pressAnim(goldCard);l.addView(goldCard);
   // daily tip
   String[] tipsBn={"প্রতিদিন অন্তত একটি গেম খেললে Streak বাড়বে 🔥","Quiz-এ 50/50 Lifeline কঠিন প্রশ্নের জন্য রেখে দিন 🧠","Snake-এ ধীরে শুরু করে Speed বাড়ান 🐍","Puzzle-এ আগে প্রথম সারি মেলান 🧩","গণিতে দ্রুত উত্তর দিলে বেশি Points 🔢"};
@@ -292,7 +443,7 @@ public class MainActivity extends Activity{
   section(l,t("কীভাবে খেলবেন","How to play"));
   String[][] how={{t("🐍 Snake","🐍 Snake"),t("Swipe করুন বা নিচের বোতাম চাপুন। খাবার খেলে Score ও লম্বা বাড়বে। নিজের শরীরে বা দেয়ালে লাগলেই Game Over।","Swipe or tap buttons. Eating grows you and your score. Hitting wall/body ends the game.")},
    {t("🧩 Puzzle","🧩 Puzzle"),t("ফাঁকা জায়গার পাশের টাইলে চাপ দিন, টাইল সরে যাবে। সব সংখ্যা ক্রমে সাজালেই জয়।","Tap a tile next to the blank to slide it. Arrange all numbers in order to win.")},
-   {t("🧠 Quiz","🧠 Quiz"),t("প্রতি রাউন্ডে ১০ প্রশ্ন, প্রতি প্রশ্নে ২০ সেকেন্ড। দ্রুত সঠিক উত্তরে বোনাস Points। একবার 50/50 Lifeline।","10 questions per round, 20 seconds each. Fast correct answers earn bonus. One 50/50 lifeline.")},
+   {t("🧠 Quiz","🧠 Quiz"),t("প্রতি রাউন্ডে ১০ প্রশ্ন, প্রতি প্রশ্নে ২০ সেকেন্ড। দ্রুত সঠিক উত্তরে বোনাস Points। Normal-এ একবার 50/50 Lifeline, Gold-এ Unlimited ⭐।","10 questions per round, 20 seconds each. Fast correct answers earn bonus. Normal: one 50/50 lifeline; Gold: unlimited ⭐.")},
    {t("🔢 Number","🔢 Number"),t("সংখ্যা অনুমানে কম চেষ্টায় জিতলে বেশি Points। গণিতে Timer শেষ হওয়ার আগে ১০টি অঙ্ক করুন।","Fewer guesses = more points. In Math, solve 10 sums before time runs out.")}};
   for(String[] h:how){LinearLayout c=card();c.addView(tv(h[0],16,TEXT,true));c.addView(tv(h[1],14,MUTED));l.addView(c);}
   scaffold(l,"games");}
@@ -317,6 +468,7 @@ public class MainActivity extends Activity{
   out.add(new Badge("🎯","৫০টি গেম","50 Games","মোট ৫০টি গেম খেলুন","Play 50 games total",played>=50,num(Math.min(played,50))+"/50"));
   out.add(new Badge("👑","Gold Member ⭐","Gold Member ⭐","Gold Member হলেই এই Badge (Code সম্পূর্ণ ফ্রি)","Exclusive Gold Member badge (code is free)",isGold(),isGold()?"✓":"0/1"));
   out.add(new Badge("💠","Gold Quiz ⭐","Gold Quiz ⭐","Gold Quiz Category-তে খেলুন","Play a Gold quiz category",sp().getBoolean("badge_goldquiz",false),sp().getBoolean("badge_goldquiz",false)?"✓":"0/1"));
+  out.add(new Badge("♾️","Lifetime Member ⭐","Lifetime Member ⭐","শুধু Lifetime Gold Member-দের জন্য (Code সম্পূর্ণ ফ্রি)","Only for Lifetime Gold Members (code is free)",hasTier(Gold.TIER_LIFETIME_BADGE),hasTier(Gold.TIER_LIFETIME_BADGE)?"✓":"0/1"));
   return out;}
  int unlockedBadges(){int n=0;for(Badge b:badges())if(b.unlocked)n++;return n;}
  void showBadges(){stopTimers();screen="badges";backTo=()->showHome();palette();LinearLayout l=col();
@@ -383,7 +535,7 @@ public class MainActivity extends Activity{
   Button edit=btn(t("✏️ Edit","✏️ Edit"),true);edit.setOnClickListener(v->showEditProfile());c.addView(edit);l.addView(c);
   menuRow(l,"🏆",t("আমার Badges","My Badges"),num(unlockedBadges())+"/"+num(badges().size())+t(" আনলক"," unlocked"),()->showBadges());
   menuRow(l,"📊",t("আমার পরিসংখ্যান","My Statistics"),t("সেরা Score ও Graph","Best scores & graph"),()->showStats());
-  menuRow(l,"🎉",t("Welcome Intro আবার দেখুন","Watch Welcome Intro Again"),t("প্রথমবারের ৪টি পেজ","The 4 first-time pages"),()->showIntro(0,true));
+  menuRow(l,"🎉",t("Welcome Intro আবার দেখুন","Watch Welcome Intro Again"),t("প্রথমবারের ৫টি পেজ","The 5 first-time pages"),()->showIntro(0,true));
   menuRow(l,"⚙️",t("সেটিংস","Settings"),t("ভাষা, Theme, Lock, Backup, Update","Language, theme, lock, backup, update"),()->showSettings());
   scaffold(l,"profile");}
  EditText editName,editBio,editUsername;ImageView editPhoto;boolean pendingPhoto=false;
@@ -427,18 +579,25 @@ public class MainActivity extends Activity{
   String[][] pages={{"🎮",t("My Gaming App-এ স্বাগতম!","Welcome to My Gaming App!"),t("৪টি মজার গেম এক অ্যাপে — Snake, Puzzle, Quiz আর Number। সব Offline, Internet লাগবে না।","4 fun games in one app — Snake, Puzzle, Quiz and Number. All offline.")},
    {"⭐",t("Points, Level ও Badges","Points, Levels & Badges"),t("প্রতিটি খেলায় Points পাবেন। Points বাড়লে Level বাড়বে, নতুন Badge আনলক হবে, Streak ধরে রাখুন প্রতিদিন খেলে।","Earn points in every game. Level up, unlock badges, keep your daily streak alive.")},
    {"🧠",t("বাংলা Quiz ও গণিত","Bangla Quiz & Math"),t(num(QuizData.ALL.size())+"টি সাধারণ জ্ঞান প্রশ্ন, 50/50 Lifeline, Timer — আর দ্রুত গণিতের চ্যালেঞ্জে মগজের ব্যায়াম করুন।",QuizData.ALL.size()+" GK questions, 50/50 lifeline, timer — plus quick math to exercise your brain.")},
-   {"🔒",t("আপনার Data, আপনার কাছেই","Your Data Stays Yours"),t("Score ও Profile ফোনেই থাকে। চাইলে Password/PIN Lock বসান, Backup নিন, Theme ও ভাষা বদলান Settings থেকে।","Scores and profile stay on your phone. Optional lock, backup, themes and language in Settings.")}};
+   {"🔒",t("আপনার Data, আপনার কাছেই","Your Data Stays Yours"),t("Score ও Profile ফোনেই থাকে। চাইলে Password/PIN Lock বসান, Backup নিন, Theme ও ভাষা বদলান Settings থেকে।","Scores and profile stay on your phone. Optional lock, backup, themes and language in Settings.")},
+   {"👑",t("Premium/Gold বনাম Normal/Free","Premium/Gold vs Normal/Free"),t("এক পাশে Premium/Gold, অন্য পাশে Normal/Free Feature। Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই।","Premium/Gold features on one side, Normal/Free on the other. The Gold code is completely free — no money, admin makes no profit.")}};
   LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(24),dp(36),dp(24),dp(24));root.setGravity(Gravity.CENTER_HORIZONTAL);
-  Views.Logo logo=new Views.Logo(this,ACCENT);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(92),dp(92)));root.addView(logo);addGap(root,18);
-  TextView emoji=tv(pages[page][0],56,ACCENT,true);emoji.setGravity(Gravity.CENTER);root.addView(emoji);addGap(root,10);
+  boolean comparePage=page==pages.length-1;
+  Views.Logo logo=new Views.Logo(this,ACCENT);int logoDp=comparePage?56:92;
+  logo.setLayoutParams(new LinearLayout.LayoutParams(dp(logoDp),dp(logoDp)));root.addView(logo);addGap(root,comparePage?10:18);
+  TextView emoji=tv(pages[page][0],comparePage?30:56,ACCENT,true);emoji.setGravity(Gravity.CENTER);root.addView(emoji);addGap(root,10);
   TextView title=tv(pages[page][1],26,TEXT,true);title.setGravity(Gravity.CENTER);root.addView(title);addGap(root,10);
-  TextView desc=tv(pages[page][2],16,MUTED);desc.setGravity(Gravity.CENTER);root.addView(desc);
-  View spacer=new View(this);spacer.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));root.addView(spacer);
+  TextView desc=tv(pages[page][2],comparePage?14:16,MUTED);desc.setGravity(Gravity.CENTER);desc.setSingleLine(false);root.addView(desc);
+  if(comparePage){addGap(root,12);
+   ScrollView csv=new ScrollView(this);csv.setFillViewport(true);
+   csv.addView(featureComparison(true));
+   csv.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));root.addView(csv);addGap(root,8);}
+  else{View spacer=new View(this);spacer.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));root.addView(spacer);}
   LinearLayout dots=row();dots.setGravity(Gravity.CENTER);
-  for(int i=0;i<4;i++){TextView d=tv(i==page?"●":"○",16,i==page?ACCENT:MUTED,true);d.setPadding(dp(4),0,dp(4),0);dots.addView(d);}
+  for(int i=0;i<pages.length;i++){TextView d=tv(i==page?"●":"○",16,i==page?ACCENT:MUTED,true);d.setPadding(dp(4),0,dp(4),0);dots.addView(d);}
   root.addView(dots);addGap(root,16);
   LinearLayout btns=row();
-  if(page<3){Button skip=btn(t("Skip","Skip"),false);skip.setLayoutParams(weight());
+  if(page<pages.length-1){Button skip=btn(t("Skip","Skip"),false);skip.setLayoutParams(weight());
    skip.setOnClickListener(v->finishIntro(replay));btns.addView(skip);
    View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(12),1));btns.addView(g);
    Button next=btn(t("পরের →","Next →"),true);next.setLayoutParams(weight());
@@ -562,7 +721,7 @@ public class MainActivity extends Activity{
   // speed chips
   LinearLayout speeds=row();String[] names={t("ধীর","Slow"),t("সাধারণ","Normal"),t("দ্রুত","Fast"),t("Extreme","Extreme")};
   for(int i=0;i<4;i++){final int idx=i;Button b=btn(names[i],sSpeed==i);b.setLayoutParams(weight());b.setTextSize(ts(13));
-   b.setOnClickListener(v->{if(idx==3&&!isGold()){goldGate("Snake Extreme Speed","Snake Extreme speed");return;}sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);});speeds.addView(b);
+   b.setOnClickListener(v->{if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return;}sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);});speeds.addView(b);
    if(i<3){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));speeds.addView(g);}}
   l.addView(speeds);addGap(l,10);
   LinearLayout boardFrame=card();boardFrame.setPadding(dp(8),dp(8),dp(8),dp(8));boardFrame.setBackground(modernGrad(blend(CARD,0xFF059669,0.22f),CARD,28,1,blend(LINE,0xFF34D399,0.5f)));
@@ -620,10 +779,10 @@ public class MainActivity extends Activity{
   Button shuffle=btn(t("🔀 নতুন করে সাজান (Shuffle)","🔀 Shuffle"),true);shuffle.setLayoutParams(weight());
   shuffle.setOnClickListener(v->{startPuzzle();showPuzzle();});
   Button hint=btn(t("💡 Hint","💡 Hint"),false);hint.setLayoutParams(weight());
-  hint.setOnClickListener(v->{if(!isGold()){String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
+  hint.setOnClickListener(v->{if(!hasTier(Gold.TIER_PUZZLE_HINT)){String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
     if(!today.equals(sp().getString("hint_day","")))sp().edit().putString("hint_day",today).putInt("hint_used",0).apply();
     int used=sp().getInt("hint_used",0);
-    if(used>=3){goldGate("Puzzle-এ Unlimited Hint (Free-তে দিনে ৩টি)","Unlimited Puzzle hints (free: 3/day)");return;}
+    if(used>=3){goldGate("Puzzle-এ Unlimited Hint (Free-তে দিনে ৩টি)","Unlimited Puzzle hints (free: 3/day)",Gold.TIER_PUZZLE_HINT);return;}
     sp().edit().putInt("hint_used",used+1).apply();}
    alert(t("💡 Hint","💡 Hint"),t("আগে প্রথম সারির সংখ্যাগুলো মেলান, তারপর পরের সারি। শেষ দুই সারি একসাথে ভাবুন। ফাঁকা জায়গার পাশের টাইলেই চাপ দেওয়া যায়।","Solve the first row first, then the next. Think of the last two rows together. Only tiles next to the blank can move."));});
   controls.addView(shuffle);View gg=new View(this);gg.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));controls.addView(gg);controls.addView(hint);
@@ -697,7 +856,7 @@ public class MainActivity extends Activity{
    if(sub!=null)sub.setText((sel?t("✅ চালু আছে • ","✅ On • "):"")+qModeBaseSub.getOrDefault(e.getKey(),""));
    r.setBackground(ripple(modernGrad(sel?blend(CARD2,ACCENT,0.30f):blend(CARD,0xFFFFFFFF,0.04f),sel?blend(CARD,ACCENT,0.16f):CARD,20,sel?2:1,sel?ACCENT:LINE),blend(ACCENT,0x00000000,0.5f)));}
   if(qSelectionInfo!=null)qSelectionInfo.setText(t("বাছাই করা Category থেকে ","")+num(quizCountFor(qCategory))+t("টি প্রশ্নের মধ্যে ১০টি আসবে"," questions available • 10 per round")
-   +(qHard&&isGold()?t(" • 🔥 Hard Mode"," • 🔥 Hard Mode"):""));}
+   +(quizHardActive()?t(" • 🔥 Hard Mode"," • 🔥 Hard Mode"):""));}
  void showQuizStart(){stopTimers();screen="quizstart";backTo=()->showGames();palette();LinearLayout l=col();
   qCatRows.clear();qModeRows.clear();qCatBaseSub.clear();qModeBaseSub.clear();
   pageTitle(l,"🧠 Quiz",()->showGames());
@@ -705,7 +864,7 @@ public class MainActivity extends Activity{
   c.addView(chip(t("🇧🇩 বাংলাদেশ + 🌍 বিশ্ব • সাম্প্রতিক তথ্যসহ","🇧🇩 Bangladesh + 🌍 World • Recent facts"),0xFF7DD3FC));
   addGap(c,10);
   c.addView(tv(t("বাংলা সাধারণ জ্ঞান","Bangla General Knowledge"),23,0xFFFFFFFF,true));
-  c.addView(tv(t("মোট ","")+num(QuizData.ALL.size())+t("টি প্রশ্ন"," questions")+(isGold()?" + "+num(GoldQuizData.ALL.size())+t("টি Gold প্রশ্ন ⭐"," Gold questions ⭐"):"")
+  c.addView(tv(t("মোট ","")+num(QuizData.ALL.size())+t("টি প্রশ্ন"," questions")+(hasTier(Gold.TIER_QUIZ_EXTRA)?" + "+num(GoldQuizData.ALL.size())+t("টি Gold প্রশ্ন ⭐"," Gold questions ⭐"):"")
    +t("\nপ্রতি রাউন্ডে ১০ প্রশ্ন • প্রতি প্রশ্নে ২০ সেকেন্ড • দ্রুত সঠিক উত্তরে বোনাস\nসেরা Score: ","\n10 questions/round • 20 sec each • fast answers = bonus\nBest score: ")+num(sp().getInt("best_quiz",0)),14,0xFFE0F2FE));
   l.addView(c);
   // Start is visible immediately; category/mode taps update in place below.
@@ -730,24 +889,24 @@ public class MainActivity extends Activity{
   gcats.put("gold:all",t("👑 সব Gold প্রশ্ন","👑 All Gold Questions"));
   for(Map.Entry<String,String> e:gcats.entrySet()){final String key=e.getKey();
    String base=num(quizCountFor(key))+t("টি প্রশ্ন"," questions")
-    +(isGold()?t(" • Gold Member-দের জন্য খোলা"," • Open for Gold Members"):t(" • 🔒 Code সম্পূর্ণ ফ্রি"," • 🔒 Code is completely free"));
+    +(hasTier(Gold.TIER_QUIZ_EXTRA)?t(" • Gold Member-দের জন্য খোলা (১ মাস থেকে)"," • Open for Gold Members (from 1 month)"):t(" • 🔒 ১ মাস থেকে Gold — Code সম্পূর্ণ ফ্রি"," • 🔒 Gold from 1 month — code is completely free"));
    qCatBaseSub.put(key,base);
    LinearLayout r=menuRow(l,"👑",e.getValue(),base,
-    ()->{if(!isGold()){goldGate(t("Gold Quiz Category: ","Gold quiz category: ")+e.getValue(),e.getValue());return;}qCategory=key;refreshQuizSelection();});
+    ()->{if(!hasTier(Gold.TIER_QUIZ_EXTRA)){goldGate(t("Gold Quiz Category: ","Gold quiz category: ")+e.getValue(),e.getValue(),Gold.TIER_QUIZ_EXTRA);return;}qCategory=key;refreshQuizSelection();});
    qCatRows.put(key,r);}
   section(l,t("Mode","Mode"));
   qModeBaseSub.put("normal",t("প্রতি প্রশ্নে ২০ সেকেন্ড, ১টি 50/50 Lifeline","20 sec/question, one 50/50 lifeline"));
   qModeRows.put("normal",menuRow(l,"😊",t("সাধারণ Mode","Normal Mode"),qModeBaseSub.get("normal"),()->{qHard=false;refreshQuizSelection();}));
-  qModeBaseSub.put("hard",isGold()?t("প্রতি প্রশ্নে ১০ সেকেন্ড, দ্বিগুণ Points, Unlimited Lifeline","10 sec/question, double points, unlimited lifelines")
-   :t("🔒 Gold Member Feature — Code সম্পূর্ণ ফ্রি","🔒 Gold feature — code is completely free"));
+  qModeBaseSub.put("hard",hasTier(Gold.TIER_QUIZ_HARD)?t("প্রতি প্রশ্নে ১০ সেকেন্ড, দ্বিগুণ Points, Unlimited Lifeline","10 sec/question, double points, unlimited lifelines")
+   :t("🔒 ৬ মাস থেকে Gold — Code সম্পূর্ণ ফ্রি","🔒 Gold from 6 months — code is completely free"));
   qModeRows.put("hard",menuRow(l,"🔥",t("Hard Mode ⭐","Hard Mode ⭐"),qModeBaseSub.get("hard"),
-   ()->{if(!isGold()){goldGate("Quiz Hard Mode","Quiz Hard Mode");return;}qHard=true;refreshQuizSelection();}));
+   ()->{if(!hasTier(Gold.TIER_QUIZ_HARD)){goldGate("Quiz Hard Mode","Quiz Hard Mode",Gold.TIER_QUIZ_HARD);return;}qHard=true;refreshQuizSelection();}));
   addGap(l,8);
   Button start=btn(t("▶ Quiz শুরু করুন","▶ Start Quiz"),true);start.setTextSize(ts(17));
   start.setOnClickListener(v->{feedback(true);startQuiz();});l.addView(start);
   scaffold(l,"games");refreshQuizSelection();}
  void startQuiz(){List<QuizData.Q> pool=new ArrayList<>();
-  if(qCategory.startsWith("gold:")){if(!isGold()){goldGate("Gold Quiz","Gold Quiz");return;}
+  if(qCategory.startsWith("gold:")){if(!hasTier(Gold.TIER_QUIZ_EXTRA)){goldGate("Gold Quiz","Gold Quiz",Gold.TIER_QUIZ_EXTRA);return;}
    String want=qCategory.substring(5);
    for(QuizData.Q q:GoldQuizData.ALL)if(want.equals("all")||want.equals(q.catEn))pool.add(q);
    sp().edit().putBoolean("badge_goldquiz",true).apply();}
@@ -757,14 +916,14 @@ public class MainActivity extends Activity{
   qIdx=0;qScore=0;qCorrect=0;qLife=false;qRecorded=false;showQuizQuestion();}
  List<Integer> qOrder=new ArrayList<>();List<Button> qBtns=new ArrayList<>();Button qLifeBtn;TextView quizHeadTv;
  void showQuizQuestion(){stopTimers();screen="quiz";backTo=()->showQuizStart();palette();qAnswered=false;
-  qTime=qHard&&isGold()?10:20;
+  qTime=quizHardActive()?10:20;
   QuizData.Q q=qRound.get(qIdx);
   qOrder=new ArrayList<>(Arrays.asList(0,1,2,3));Collections.shuffle(qOrder);
   LinearLayout l=col();pageTitle(l,"🧠 Quiz",()->{confirm(t("Quiz ছাড়বেন?","Quit quiz?"),t("এই রাউন্ডের Score Save হবে না।","This round's score won't be saved."),()->showQuizStart());});
   quizHeadTv=tv(t("প্রশ্ন ","Question ")+num(qIdx+1)+"/"+num(qRound.size())+"  •  "+(bn()?q.catBn:q.catEn)
-   +"  •  Score: "+num(qScore)+(qHard&&isGold()?"  •  🔥 Hard":""),15,ACCENT,true);l.addView(quizHeadTv);addGap(l,8);
+   +"  •  Score: "+num(qScore)+(quizHardActive()?"  •  🔥 Hard":""),15,ACCENT,true);l.addView(quizHeadTv);addGap(l,8);
   LinearLayout timerRow=row();quizTimerTv=tv("",15,TEXT,true);timerRow.addView(quizTimerTv);
-  quizBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);quizBar.setMax(qHard&&isGold()?10:20);quizBar.setProgress(qTime);
+  quizBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);quizBar.setMax(quizHardActive()?10:20);quizBar.setProgress(qTime);
   quizBar.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);
   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1f);bp.setMargins(dp(12),0,0,0);quizBar.setLayoutParams(bp);timerRow.addView(quizBar);
   l.addView(timerRow);addGap(l,12);
@@ -778,14 +937,14 @@ public class MainActivity extends Activity{
    b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setPadding(dp(18),dp(14),dp(18),dp(14));b.setMinHeight(dp(62));b.setTextSize(ts(16));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(11));b.setLayoutParams(p);
    b.setOnClickListener(v->answerQuiz(optIdx,b));qBtns.add(b);l.addView(b);}
-  qLifeBtn=btn(isGold()?t("⭐ 50/50 Lifeline (Unlimited)","⭐ 50/50 Lifeline (Unlimited)")
+  qLifeBtn=btn(hasTier(Gold.TIER_LIFELINE)?t("⭐ 50/50 Lifeline (Unlimited)","⭐ 50/50 Lifeline (Unlimited)")
    :(qLife?t("50/50 Lifeline ব্যবহার হয়ে গেছে","50/50 Lifeline used"):t("🆘 50/50 Lifeline (১ বার)","🆘 50/50 Lifeline (once)")),false);
-  qLifeBtn.setEnabled(isGold()||!qLife);
-  qLifeBtn.setOnClickListener(v->{if(qAnswered)return;if(!isGold()&&qLife)return;qLife=true;
+  qLifeBtn.setEnabled(hasTier(Gold.TIER_LIFELINE)||!qLife);
+  qLifeBtn.setOnClickListener(v->{if(qAnswered)return;if(!hasTier(Gold.TIER_LIFELINE)&&qLife)return;qLife=true;
    List<Button> wrong=new ArrayList<>();
    for(int i=0;i<4;i++)if(qOrder.get(i)!=0)wrong.add(qBtns.get(i));
    Collections.shuffle(wrong);wrong.get(0).setVisibility(View.INVISIBLE);wrong.get(1).setVisibility(View.INVISIBLE);
-   if(!isGold()){qLifeBtn.setEnabled(false);qLifeBtn.setText(t("50/50 Lifeline ব্যবহার হয়ে গেছে","50/50 Lifeline used"));}
+   if(!hasTier(Gold.TIER_LIFELINE)){qLifeBtn.setEnabled(false);qLifeBtn.setText(t("50/50 Lifeline ব্যবহার হয়ে গেছে","50/50 Lifeline used"));}
    feedback(true);});
   l.addView(qLifeBtn);
   scaffold(l,"games");updateQuizTimer();
@@ -797,7 +956,7 @@ public class MainActivity extends Activity{
   for(int i=0;i<4;i++){Button b=qBtns.get(i);b.setEnabled(false);
    if(qOrder.get(i)==0){b.setBackground(modernGrad(0xFF34D399,0xFF059669,20,1,0xFFA7F3D0));b.setTextColor(0xFFFFFFFF);}
    else if(b==clicked){b.setBackground(modernGrad(0xFFF87171,0xFFDC2626,20,1,0xFFFECACA));b.setTextColor(0xFFFFFFFF);}}
-  if(correct){int pts=10+Math.max(0,qTime/2);if(qHard&&isGold())pts*=2;qScore+=pts;qCorrect++;feedback(true);
+  if(correct){int pts=10+Math.max(0,qTime/2);if(quizHardActive())pts*=2;qScore+=pts;qCorrect++;feedback(true);
    toast(t("✅ সঠিক! +","✅ Correct! +")+num(pts));}
   else{feedback(false);toast(optIdx==-1?t("⏱ সময় শেষ! সঠিক উত্তর সবুজে দেখানো হয়েছে।","⏱ Time up! Correct answer shown in green.")
    :t("❌ ভুল। সঠিক উত্তর সবুজে দেখানো হয়েছে।","❌ Wrong. Correct answer shown in green."));}
@@ -885,7 +1044,7 @@ public class MainActivity extends Activity{
  void buildMath(LinearLayout l){
   LinearLayout levels=row();String[] names={t("সহজ","Easy"),t("মাঝারি","Medium"),t("কঠিন ⭐","Hard ⭐")};
   for(int i=0;i<3;i++){final int idx=i;Button b=btn(names[i],mLevel==i);b.setLayoutParams(weight());
-   b.setOnClickListener(v->{if(idx==2&&!isGold()){goldGate("গণিত Hard Level","Math Hard level");return;}mLevel=idx;mIdx=0;showNumber(1);});
+   b.setOnClickListener(v->{if(idx==2&&!hasTier(Gold.TIER_MATH_HARD)){goldGate("গণিত Hard Level","Math Hard level",Gold.TIER_MATH_HARD);return;}mLevel=idx;mIdx=0;showNumber(1);});
    levels.addView(b);if(i<2){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));levels.addView(g);}}
   l.addView(levels);addGap(l,12);
   if(mIdx==0||mDone){LinearLayout c=card();c.setBackground(grad(0xFF1E3A8A,0xFF0284C7,18));
@@ -941,11 +1100,25 @@ public class MainActivity extends Activity{
   switch(key){case "1m":return t("১ মাস","1 month");case "3m":return t("৩ মাস","3 months");
    case "6m":return t("৬ মাস","6 months");case "1y":return t("১ বছর","1 year");
    default:return t("Lifetime (আজীবন)","Lifetime");}}
+ int durationTier(String key){switch(key){case "1m":return 1;case "3m":return 2;
+  case "6m":return 3;case "1y":return 4;default:return 5;}}
+ String durationSummary(String key){switch(key){
+  case "1m":return t("Extra Quiz প্রশ্ন • Unlimited Puzzle Hint • Gold Badge","Extra quiz questions • Unlimited Puzzle hints • Gold badge");
+  case "3m":return t("১ মাসের সব + Unlimited Lifeline • Snake Extreme • গণিত Hard","All of 1 month + Unlimited lifelines • Snake Extreme • Math Hard");
+  case "6m":return t("৩ মাসের সব + Quiz Hard (দ্বিগুণ Points) • Neon Teal Accent","All of 3 months + Quiz Hard (double points) • Neon Teal accent");
+  case "1y":return t("৬ মাসের সব + Royal Purple Theme • Royal Gold Accent","All of 6 months + Royal Purple theme • Royal Gold accent");
+  default:return t("সব Feature আজীবন + Ocean Theme • Hot Pink Accent • Lifetime Badge","All features for life + Ocean theme • Hot Pink accent • Lifetime badge");}}
+ String durationFeatures(String key){switch(key){
+  case "1m":return t("✓ Normal/Free-এর সব Feature\n✓ Extra Quiz Category ও আরও ","✓ All Normal/Free features\n✓ Extra quiz categories & ")+num(GoldQuizData.ALL.size())+t("টি প্রশ্ন\n✓ Puzzle-এ Unlimited Hint\n✓ Gold Member ও Gold Quiz Badge\n✓ Ad-free, সব Offline"," more questions\n✓ Unlimited Puzzle hints\n✓ Gold Member & Gold Quiz badges\n✓ Ad-free, all offline");
+  case "3m":return t("✓ ১ মাসের সব Feature\n✓ Quiz-এ প্রতিটি প্রশ্নে Unlimited 50/50 Lifeline\n✓ Snake Extreme Speed\n✓ গণিত Hard Level","✓ All 1-month features\n✓ Unlimited 50/50 lifeline on every quiz question\n✓ Snake Extreme speed\n✓ Math Hard level");
+  case "6m":return t("✓ ৩ মাসের সব Feature\n✓ Quiz Hard Mode — প্রশ্নে ১০ সেকেন্ড, দ্বিগুণ Points\n✓ Neon Teal Accent Color","✓ All 3-month features\n✓ Quiz Hard Mode — 10 sec/question, double points\n✓ Neon Teal accent colour");
+  case "1y":return t("✓ ৬ মাসের সব Feature\n✓ Royal Purple Theme\n✓ Royal Gold Accent Color","✓ All 6-month features\n✓ Royal Purple theme\n✓ Royal Gold accent colour");
+  default:return t("✓ ১ বছরের সব Feature — আজীবন\n✓ Ocean Theme\n✓ Hot Pink Accent Color\n✓ Exclusive Lifetime Badge\n✓ মেয়াদ শেষ হওয়ার চিন্তা নেই","✓ All 1-year features — for life\n✓ Ocean theme\n✓ Hot Pink accent colour\n✓ Exclusive Lifetime badge\n✓ No expiry to worry about");}}
  void refreshGoldDuration(){
   for(Map.Entry<String,LinearLayout> e:goldDurationRows.entrySet()){
    boolean sel=e.getKey().equals(goldDurationKey());LinearLayout r=e.getValue();TextView sub=(TextView)r.getTag();
    if(sub!=null)sub.setText((sel?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")
-    +t("সব Gold Feature • Code সম্পূর্ণ ফ্রি • একবারই ব্যবহার করা যাবে","All Gold features • Code completely free • One-time use"));
+    +durationSummary(e.getKey())+t(" • Code সম্পূর্ণ ফ্রি • একবারই ব্যবহার"," • Code completely free • One-time use"));
    r.setBackground(ripple(modernGrad(sel?blend(CARD2,ACCENT,0.30f):blend(CARD,0xFFFFFFFF,0.04f),sel?blend(CARD,ACCENT,0.16f):CARD,20,sel?2:1,sel?ACCENT:LINE),blend(ACCENT,0x00000000,0.5f)));}}
  void showGold(){stopTimers();screen="gold";backTo=()->showSettings();palette();LinearLayout l=col();
   goldDurationRows.clear();
@@ -954,7 +1127,9 @@ public class MainActivity extends Activity{
   hero.addView(tv(isGold()?t("👑 আপনি Gold Member ⭐","👑 You are a Gold Member ⭐")
    :Gold.isExpired(this)?t("⌛ Gold মেয়াদ শেষ হয়ে গেছে","⌛ Gold has expired"):t("👑 Gold Member হোন","👑 Become a Gold Member"),22,0xFF1A1405,true));
   if(isGold())hero.addView(tv(t("Username: @","Username: @")+Gold.username(this)
-   +"\n"+t("মেয়াদ শেষ: ","Expires: ")+Gold.expiryIso(this)+"  •  "+t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left"),15,0xFF3A2E05,true));
+   +"\n"+t("মেয়াদ: ","Membership: ")+tierDurationLabel(goldTier())
+   +(goldTier()>=5?t(" — সব Feature খোলা"," — all features unlocked")
+     :"\n"+t("মেয়াদ শেষ: ","Expires: ")+Gold.expiryIso(this)+"  •  "+t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left")),15,0xFF3A2E05,true));
   else if(Gold.isExpired(this))hero.addView(tv(t("Username: @","Username: @")+Gold.username(this)+"\n"+t("মেয়াদ শেষ হয়েছিল: ","Expired on: ")+Gold.expiryIso(this)
    +t("\nনতুন Code নিয়ে আবার চালু করুন — আপনার Score/Data সব থাকবে।","\nGet a fresh code to renew — your scores/data stay safe."),14,0xFF3A2E05));
   l.addView(hero);
@@ -965,26 +1140,28 @@ public class MainActivity extends Activity{
   free.addView(tv(t("🔂 প্রতিটি Code একবারই ব্যবহার করা যাবে — চালু হলেই Code-টি ব্যবহৃত হয়ে যাবে, একই Code আবার চালু করা যাবে না।",
    "🔂 Each code is one-time use — once activated it is consumed and can never activate again."),13,ACCENT,true));
   l.addView(free);
-  section(l,t("⭐ Gold Member হলে যা পাবেন","⭐ Gold Benefits"));
-  String[][] benefits={
-   {"🧠",t("Extra Quiz Category ও প্রশ্ন","Extra quiz categories & questions"),t("প্রযুক্তি, কঠিন বিজ্ঞান, বিশ্ব ভূগোল, সাহিত্য — আরও ","Technology, hard science, geography, literature — ")+num(GoldQuizData.ALL.size())+t("টি প্রশ্ন"," extra questions")},
-   {"🔥",t("Hard Level","Hard levels"),t("Quiz Hard Mode (দ্বিগুণ Points), গণিত Hard, Snake Extreme Speed","Quiz Hard (double points), Math Hard, Snake Extreme")},
-   {"🎨",t("Custom Theme ও Accent","Custom themes & accents"),t("Royal Purple, Ocean Theme + Neon/Royal/Hot Pink Accent","Royal Purple & Ocean themes + Neon/Royal/Hot Pink accents")},
-   {"🆘",t("Unlimited Hint ও Lifeline","Unlimited hints & lifelines"),t("Quiz-এ প্রতিটি প্রশ্নে 50/50, Puzzle-এ যত খুশি Hint","50/50 on every quiz question, unlimited puzzle hints")},
-   {"👑",t("Exclusive Gold Badge","Exclusive Gold badges"),t("শুধু Gold Member-দের জন্য বিশেষ Badge","Special badges only for Gold Members")},
-   {"🚫",t("Ad-free","Ad-free"),t("কোনো Ads নেই — সবার জন্যই Ad-free, Gold-এও তাই থাকবে","No ads — ad-free for everyone, Gold included")}};
-  for(String[] b:benefits){LinearLayout c=card();LinearLayout r=row();
-   TextView ic=tv(b[0],22,0xFF1A1405,true);ic.setGravity(Gravity.CENTER);ic.setBackground(grad(0xFFB8860B,0xFFFFD700,12));
-   ic.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));r.addView(ic);
-   LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(12),0,0,0);
-   texts.addView(tv(b[1],16,TEXT,true));texts.addView(tv(b[2],13,MUTED));r.addView(texts);c.addView(r);l.addView(c);}
+  section(l,t("⭐ Premium/Gold বনাম Normal/Free","⭐ Premium/Gold vs Normal/Free"));
+  l.addView(tv(t("এক পাশে Premium/Gold Feature, অন্য পাশে Normal/Free Feature — পাশাপাশি মিলিয়ে দেখুন। Gold Code সম্পূর্ণ ফ্রি।",
+   "Premium/Gold features on one side, Normal/Free on the other — compare side by side. The Gold code is completely free."),13,MUTED));
+  addGap(l,10);l.addView(featureComparison(false));
+  section(l,t("⏳ মেয়াদ অনুযায়ী Feature","⏳ Features by Duration"));
+  l.addView(tv(t("মেয়াদ যত বেশি, Feature তত বেশি — প্রতিটি মেয়াদে আগের মেয়াদের সব Featureসহ নতুন Feature খোলে। Code-এই মেয়াদ লেখা থাকে, মেয়াদ শেষ হলে Gold নিজে থেকেই বন্ধ হয়ে যাবে। সব মেয়াদের Code-ই সম্পূর্ণ ফ্রি।",
+   "Longer duration unlocks more features — each duration includes everything from the shorter ones plus new features. The code itself encodes the duration, and Gold ends automatically at expiry. Every duration's code is completely free."),13,MUTED));
+  addGap(l,10);
+  for(String key:new String[]{"1m","3m","6m","1y","lifetime"}){
+   boolean current=isGold()&&goldTier()==durationTier(key);
+   LinearLayout dc=card();if(current)dc.setBackground(bg(CARD2,20,2,ACCENT));
+   TextView dh=tv((key.equals("lifetime")?"♾️ ":"📅 ")+goldDurationLabel(key)
+    +(current?t("  ✅ আপনার বর্তমান মেয়াদ","  ✅ Your current membership"):""),16,current?ACCENT:TEXT,true);
+   dh.setSingleLine(false);dc.addView(dh);addGap(dc,4);
+   TextView db=tv(durationFeatures(key),13.5f,MUTED);db.setSingleLine(false);dc.addView(db);
+   l.addView(dc);}
   section(l,t("⏳ Membership-এর মেয়াদ বাছুন","⏳ Choose Membership Duration"));
-  l.addView(tv(t("সব মেয়াদেই একই সব Gold Feature পাবেন। পছন্দের মেয়াদ বেছে Email পাঠান — Code সম্পূর্ণ ফ্রি এবং একবারই ব্যবহার করা যাবে।",
-   "Every duration includes all Gold features. Choose one and send the email — the code is completely free and one-time use."),13,MUTED));addGap(l,8);
+  l.addView(tv(t("পছন্দের মেয়াদ বেছে Email পাঠান — Code সম্পূর্ণ ফ্রি এবং একবারই ব্যবহার করা যাবে।",
+   "Choose a duration and send the email — the code is completely free and one-time use."),13,MUTED));addGap(l,8);
   for(String key:new String[]{"1m","3m","6m","1y","lifetime"}){
    String icon=key.equals("lifetime")?"♾️":"📅";
-   goldDurationRows.put(key,menuRow(l,icon,goldDurationLabel(key),
-    t("সব Gold Feature • Code সম্পূর্ণ ফ্রি • একবারই ব্যবহার করা যাবে","All Gold features • Code completely free • One-time use"),
+   goldDurationRows.put(key,menuRow(l,icon,goldDurationLabel(key),durationSummary(key),
     ()->{sp().edit().putString("gold_duration",key).apply();refreshGoldDuration();}));}
   if(!isGold()){
    String uname=Gold.username(this);
@@ -1002,7 +1179,7 @@ public class MainActivity extends Activity{
       String subject="My Gaming App Gold Code Request - @"+uname;
       String pname=sp().getString("profile_name","").trim();
       String body="আসসালামু আলাইকুম,\n\nআমি My Gaming App-এর Gold Member (Premium) Code চাই। জানি Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না।\n\n"
-       +"নাম: "+pname+"\nUsername: @"+uname+"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+"\nApp Version: "+UpdateChecker.currentVersion(this)
+       +"নাম: "+pname+"\nUsername: @"+uname+"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+" (Tier "+durationTier(goldDurationKey())+")"+" (Tier "+durationTier(goldDurationKey())+")"+"\nApp Version: "+UpdateChecker.currentVersion(this)
        +"\n\nদয়া করে আমার Username-এর জন্য Gold Code পাঠিয়ে দিন।\n\nধন্যবাদ।";
       if(sendEmail(subject,body)){sp().edit().putBoolean("gold_requested",true).apply();showGold();}});
      s1.addView(req);
@@ -1027,8 +1204,9 @@ public class MainActivity extends Activity{
      if(Gold.activateUsername(this,uname,codeInput.getText().toString())){feedback(true);
       sp().edit().remove("gold_requested").apply();
       celebrate(t("👑 Gold Member হয়েছেন!","👑 Welcome, Gold Member!"),
-       t("Username: @","Username: @")+Gold.username(this)+"\n"+t("মেয়াদ শেষ: ","Expires: ")+Gold.expiryIso(this)
-       +"\n"+t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left"),()->showGold());}
+       t("Username: @","Username: @")+Gold.username(this)+"\n"+t("মেয়াদ: ","Membership: ")+tierDurationLabel(goldTier())
+       +(goldTier()>=5?t("\nসব Feature খোলা ♾️","\nAll features unlocked ♾️")
+        :"\n"+t("মেয়াদ শেষ: ","Expires: ")+Gold.expiryIso(this)+"\n"+t("বাকি ","")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left")),()->showGold());}
      else{feedback(false);
       if(Gold.isConsumed(this,uname,codeInput.getText().toString()))
        alert(t("🔂 Code আগেই ব্যবহার হয়েছে","🔂 Code already used"),
@@ -1048,7 +1226,7 @@ public class MainActivity extends Activity{
    renew.setOnClickListener(v->sendEmail("My Gaming App Gold Renewal - @"+Gold.username(this),
     "আসসালামু আলাইকুম,\n\nআমার Gold মেয়াদ বাড়ানোর জন্য নতুন Code চাই (সম্পূর্ণ ফ্রি)।\n\nনাম: "+sp().getString("profile_name","").trim()
     +"\nUsername: @"+Gold.username(this)+"\nবর্তমান মেয়াদ শেষ: "+Gold.expiryIso(this)
-    +"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+"\nApp Version: "+UpdateChecker.currentVersion(this)
+    +"\nকতদিনের জন্য চাই: "+goldDurationLabel(goldDurationKey())+" (Tier "+durationTier(goldDurationKey())+")"+" (Tier "+durationTier(goldDurationKey())+")"+"\nApp Version: "+UpdateChecker.currentVersion(this)
     +"\n\nদয়া করে নতুন Gold Code পাঠিয়ে দিন।\n\nধন্যবাদ।"));
    c.addView(renew);addGap(c,12);
    c.addView(tv(t("নতুন Code পেলে এখানে বসিয়ে মেয়াদ বাড়ান (প্রতিটি Code একবারই ব্যবহার করা যাবে):",
@@ -1060,7 +1238,8 @@ public class MainActivity extends Activity{
      feedback(false);alert(t("🔂 Code আগেই ব্যবহার হয়েছে","🔂 Code already used"),
       t("এই Code একবার ব্যবহার হয়ে গেছে, আবার চালু করা যাবে না।","This one-time code has already been used."));return;}
     if(Gold.activateUsername(this,Gold.username(this),renewInput.getText().toString())){
-     feedback(true);toast(t("👑 Gold মেয়াদ বেড়েছে: ","👑 Gold extended to: ")+Gold.expiryIso(this));showGold();}
+     feedback(true);toast(t("👑 Gold চালু হয়েছে: ","👑 Gold active: ")+tierDurationLabel(goldTier())
+      +(goldTier()>=5?"":" • "+Gold.expiryIso(this)));showGold();}
     else{feedback(false);alert(t("❌ Code মিলেনি","❌ Code did not match"),
      t("Code ঠিকমতো লিখেছেন কিনা দেখুন।","Check the code and try again."));}});
    c.addView(renewAct);addGap(c,8);
@@ -1088,7 +1267,7 @@ public class MainActivity extends Activity{
  void showSettings(){stopTimers();screen="settings";tab="settings";backTo=null;palette();LinearLayout l=col();
   pageTitle(l,t("⚙️ সেটিংস","⚙️ Settings"),null);
   menuRow(l,"👑",t("Gold Member (Premium)","Gold Member (Premium)"),
-   isGold()?t("⭐ চালু আছে • বাকি ","⭐ Active • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left")
+   isGold()?goldStatusLine()
     :t("Code সম্পূর্ণ ফ্রি — কোনো টাকা নয়, Admin-এর লাভ নেই","Code completely free — no money, no admin profit"),()->showGold());
   menuRow(l,"🌐",t("ভাষা (Language)","Language"),bn()?"বাংলা":"English",()->showLanguage());
   menuRow(l,"🎨",t("Appearance (Theme, Accent, Text Size)","Appearance (Theme, Accent, Text Size)"),
@@ -1122,10 +1301,12 @@ public class MainActivity extends Activity{
    {"light","☀️ Light",t("হালকা সাদা-সবুজ","Light white-green")},
    {"royal","👑 Royal Purple ⭐",t("Gold Member Theme","Gold Member theme")},
    {"ocean","🌊 Ocean ⭐",t("Gold Member Theme","Gold Member theme")}};
-  for(String[] th:themes){final String key=th[0];boolean goldTheme=key.equals("royal")||key.equals("ocean");
+  for(String[] th:themes){final String key=th[0];
+   final int themeTier=key.equals("royal")?Gold.TIER_THEME_ROYAL:key.equals("ocean")?Gold.TIER_THEME_OCEAN:0;
    menuRow(l,"🎨",th[1],(key.equals(Prefs.theme(this))?t("✅ বাছাই করা আছে • ","✅ Selected • "):"")+th[2]
-    +(goldTheme&&!isGold()?t(" • 🔒 Gold (Code ফ্রি)"," • 🔒 Gold (free code)"):""),
-    ()->{if(goldTheme&&!isGold()){goldGate(th[1]+" Theme",th[1]+" theme");return;}
+    +(themeTier>0?(hasTier(themeTier)?t(" • "," • ")+tierDurationLabel(themeTier)+t(" থেকে খোলা"," unlocked")
+      :t(" • 🔒 "," • 🔒 ")+tierDurationLabel(themeTier)+t(" থেকে Gold (Code ফ্রি)"," Gold (free code)")):""),
+    ()->{if(!hasTier(themeTier)){goldGate(th[1]+" Theme",th[1]+" theme",themeTier);return;}
      sp().edit().putString("theme",key).apply();showAppearance();});}
   section(l,t("Accent Color","Accent Color"));
   LinearLayout grid=col();
@@ -1136,9 +1317,11 @@ public class MainActivity extends Activity{
    swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));r.addView(swatch);
    LinearLayout texts=col();texts.setLayoutParams(weight());texts.setPadding(dp(12),0,0,0);
    texts.addView(tv(bn()?ACCENT_BN[i]:ACCENT_EN[i],16,TEXT,true));
-   texts.addView(tv(idx==Prefs.accent(this)?t("✅ বাছাই করা আছে","✅ Selected"):goldAccent&&!isGold()?t("🔒 Gold Member (Code ফ্রি)","🔒 Gold Member (free code)"):"",13,MUTED));
+   texts.addView(tv(idx==Prefs.accent(this)&&hasTier(accentTier(idx))?t("✅ বাছাই করা আছে","✅ Selected")
+    :goldAccent?(hasTier(accentTier(idx))?tierDurationLabel(accentTier(idx))+t(" থেকে খোলা"," unlocked")
+      :t("🔒 ","🔒 ")+tierDurationLabel(accentTier(idx))+t(" থেকে Gold (Code ফ্রি)"," Gold (free code)")):"",13,MUTED));
    r.addView(texts);
-   r.setOnClickListener(v->{if(goldAccent&&!isGold()){goldGate(t("Gold Accent Color","Gold accent color"),"Gold accent color");return;}
+   r.setOnClickListener(v->{if(!hasTier(accentTier(idx))){goldGate(t("Gold Accent Color","Gold accent color"),"Gold accent color",accentTier(idx));return;}
     sp().edit().putInt("accent",idx).apply();showAppearance();});
    grid.addView(r);}
   l.addView(grid);
@@ -1387,26 +1570,12 @@ public class MainActivity extends Activity{
  // ---------- info pages ----------
  void showFeatures(){stopTimers();screen="features";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("✨ সব Feature","✨ All Features"),()->showSettings());
-  String[][] feats={
-   {"🐍 Snake",t("Swipe + বোতাম, ৪টি Speed (Extreme Gold ⭐), Pause/Resume, High Score, Game Over","Swipe + buttons, 4 speeds (Extreme Gold ⭐), pause/resume, high score")},
-   {"🧩 Puzzle",t("Sliding Puzzle 3×3 ও 4×4, Move Count, Timer, Hint (Gold-এ Unlimited ⭐), সেরা সময়","3×3 & 4×4, moves, timer, hints (unlimited Gold ⭐), best time")},
-   {"🧠 Quiz",t("মোট ","")+num(QuizData.ALL.size())+t("টি বাংলা সাধারণ জ্ঞান প্রশ্ন, Category, Timer, 50/50 Lifeline, Result; Gold-এ আরও "," Bangla GK questions, categories, timer, 50/50, results; Gold adds ")+num(GoldQuizData.ALL.size())+t(" প্রশ্ন + Hard Mode ⭐"," questions + Hard Mode ⭐")},
-   {"🔢 Number",t("১–১০০ সংখ্যা অনুমান (Hintসহ) + গণিত চ্যালেঞ্জ (+ − ×, Level, Timer; Hard Gold ⭐)","Guess 1–100 with hints + math challenge (+ − ×, levels, timer; Hard Gold ⭐)")},
-   {"⭐ Points ও Level",t("মোট Points, Player Level, Level Title, Progress Bar","Total points, player level, titles, progress bar")},
-   {"🏆 Badges",t("Achievements/Badges, Gold Exclusive Badge ⭐","Achievements/badges, Gold exclusive badges ⭐")},
-   {"🔥 Streak",t("প্রতিদিন খেললে Streak বাড়বে","Daily play streak")},
-   {"📊 Stats",t("সেরা Score-এর Graph, গেম অনুযায়ী হিসাব, সাম্প্রতিক খেলা","Best-score graph, per-game stats, recent games")},
-   {"👑 Gold Member",t("Premium — Code সম্পূর্ণ ফ্রি, কোনো টাকা নয়, Admin-এর লাভ নেই; Username দিয়ে Email-এ Code, মেয়াদ ও বাকি দিন","Premium — code completely free, no money, no admin profit; username email request, expiry & days left")},
-   {"🎨 Theme",t("Dark/Mid/Light + Gold Royal/Ocean ⭐, Accent Color, Text Size — পুরো App বদলায়","Dark/Mid/Light + Gold Royal/Ocean ⭐, accents, text size — whole app changes")},
-   {"🌐 ভাষা",t("বাংলা / English","Bangla / English")},
-   {"🔊 Sound/Vibration",t("গেমে শব্দ ও কাঁপন, আলাদা Toggle","Game sound & vibration toggles")},
-   {"🔒 App Lock",t("Password/PIN, Auto-Lock সময়, ভুল চেষ্টায় Lockout, PBKDF2 Hash","Password/PIN, auto-lock, wrong-attempt lockout, PBKDF2 hash")},
-   {"👤 Profile",t("নাম, Bio, Gallery ছবি — এক পেজে Edit, এক Save","Name, bio, gallery photo — one-page edit, one save")},
-   {"💾 Backup",t("Export/Import JSON + Auto Backup Folder (Refresh/Change Folder)","Export/import JSON + auto-backup folder")},
-   {"⬆️ Update",t("GitHub Release থেকে App-এর ভেতরে Download, যাচাই করে Install, \"What Is New\" Popup","In-app GitHub update download, verified install, What's New popup")},
-   {"🎉 Graphics",t("রঙিন Gradient Game Card, Confetti Celebration, Animated Score, সোনালি Badge","Colorful gradient cards, confetti, animated scores, shiny gold badges")},
-   {"📴 Offline",t("সব গেম Offline; Internet শুধু Update-এর জন্য। কোনো Ads নেই","All games offline; internet only for updates. No ads")}};
-  for(String[] f:feats){LinearLayout c=card();c.addView(tv(f[0],16,TEXT,true));c.addView(tv(f[1],13,MUTED));l.addView(c);}
+  l.addView(tv(t("এক পাশে Premium/Gold Feature, অন্য পাশে Normal/Free Feature — পাশাপাশি মিলিয়ে দেখুন। Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই।",
+   "Premium/Gold features on one side, Normal/Free on the other — compare side by side. The Gold code is completely free — no money, admin makes no profit."),14,MUTED));
+  addGap(l,12);l.addView(featureComparison(false));
+  menuRow(l,"👑",t("Gold Member পেজ দেখুন","See the Gold Member Page"),
+   isGold()?goldStatusLine()
+    :t("Code সম্পূর্ণ ফ্রি — মেয়াদ ১/৩/৬ মাস, ১ বছর বা Lifetime, মেয়াদ বাড়লে Feature বাড়ে","Code completely free — 1/3/6 months, 1 year or Lifetime; longer unlocks more"),()->showGold());
   scaffold(l,"settings");}
  void showPrivacy(){stopTimers();screen="privacy";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🛡️ Privacy Policy","🛡️ Privacy Policy"),()->showSettings());
