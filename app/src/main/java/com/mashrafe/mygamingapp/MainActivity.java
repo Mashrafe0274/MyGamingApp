@@ -106,8 +106,13 @@ public class MainActivity extends Activity{
  float raceCarWpx(){float W=rBoardW>0?rBoardW:dp(360);
   return Math.min(W*0.104f,dp(46));} // v3.3 even smaller cars, 5 lanes
  float raceCarHpx(){return raceCarWpx()*2.05f;}
- float vehScaleW(TrafficCar v){return v.coin?0:v.type==3?1.08f:v.type==1?1.02f:v.type==2?0.62f:v.variant==2?1.02f:0.96f;}
- float vehScaleH(TrafficCar v){return v.coin?0:v.type==3?1.44f:v.type==1?1.40f:v.type==2?0.92f:v.variant==1?0.90f:v.variant==2?1.04f:0.96f;}
+ // v5.2: the Bangladesh Bank truck is deliberately much larger
+ // than every ordinary vehicle (about 22% wider and 23% taller
+ // than a cargo truck in logical size, before its taller rear
+ // silhouette), so it is recognisable from far away. Its hitbox
+ // follows the same scale through vehHalfW/vehHalfH below.
+ float vehScaleW(TrafficCar v){return v.coin?0:v.type==3?1.24f:v.type==1?1.02f:v.type==2?0.62f:v.variant==2?1.02f:0.96f;}
+ float vehScaleH(TrafficCar v){return v.coin?0:v.type==3?1.72f:v.type==1?1.40f:v.type==2?0.92f:v.variant==1?0.90f:v.variant==2?1.04f:0.96f;}
  float vehHalfW(TrafficCar v){
   // logical half-width matching the drawn rear-view body (v4.9)
   return v.coin?(v.bag?0.048f:0.030f):0.068f*vehScaleW(v)/0.96f;}
@@ -1413,7 +1418,7 @@ public class MainActivity extends Activity{
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
     "Car Racing",
-    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, প্রতি ১ মিনিট পরপর আসা 🏦 Bangladesh Bank Truck-এর পেছনের দরজা থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the 🏦 Bangladesh Bank Truck 500-coin bag that comes every 1 minute — Easy/Normal/Hard modes, distance and score")},
+    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, প্রতি ১ মিনিট পরপর আসা অন্য সব গাড়ির চেয়ে বড় ও আলাদা 🏦 Bangladesh Bank Truck (Minimap-এ বড় সোনালি Bank Icon) থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the 500-coin bag from the oversized, unmistakable 🏦 Bangladesh Bank Truck (big gold bank icon on the minimap) that comes every 1 minute — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
@@ -2380,8 +2385,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ঠিক ১ মিনিট পর প্রথমবার, তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর সুন্দর Bangladesh Bank Truck আসবে — পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে, ব্যাগটা তুলে নিলেই ৫০০ Coin!\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 A beautiful Bangladesh Bank Truck appears exactly 1 minute after you start driving, then at a fixed interval of every 1 minute — its rear door opens and drops a 500-coin bag; collect the bag for 500 coins!\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ঠিক ১ মিনিট পর প্রথমবার, তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর অন্য সব গাড়ির চেয়ে বড়, সোনালি-সবুজ ও একদম আলাদা Bangladesh Bank Truck আসবে — দূর থেকেই চেনা যাবে, Minimap-এও বড় সোনালি 🏦 Bank Icon দেখা যাবে। পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে, ব্যাগটা তুলে নিলেই ৫০০ Coin!\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 A beautiful Bangladesh Bank Truck appears exactly 1 minute after you start driving, then at a fixed interval of every 1 minute. It is bigger than every other vehicle, emerald-and-gold and unmistakable from far away, with a big gold 🏦 bank icon on the minimap — its rear door opens and drops a 500-coin bag; collect the bag for 500 coins!\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n")+hintFree;}
@@ -5200,7 +5205,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   boolean player,int type,int variant,int indDir,boolean indBlink,float doorOpen){
   if(!(w>1f)||Float.isNaN(cx)||Float.isNaN(cy))return;
   Paint p=vehPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
-  float h=w*(type==3?0.98f:type==1?0.92f:type==2?1.05f:0.66f);
+  float h=w*(type==3?1.04f:type==1?0.92f:type==2?1.05f:0.66f);
   // soft shadow
   p.setShader(new RadialGradient(cx,cy+h*0.46f,w*0.58f,
    new int[]{0x99000000,0x00000000},null,Shader.TileMode.CLAMP));
@@ -5226,12 +5231,21 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setColor(0xFFEF4444);
    cv.drawRoundRect(cx-w*0.13f,cy+h*0.30f,cx+w*0.13f,cy+h*0.40f,w*0.04f,w*0.04f,p);
    drawRearIndicator(cv,cx,cy,w,h,indDir,indBlink);return;}
-  if(type==3){ // BANK truck: emerald + gold armoured rear, vault door
+  if(type==3){ // BANK truck: unique oversized emerald + gold vault
+   // Wide dual rear wheels: no ordinary vehicle has this stance.
    p.setColor(0xFF0B0F14);
-   cv.drawRoundRect(cx-w*0.52f,cy+h*0.28f,cx-w*0.35f,cy+h*0.54f,w*0.05f,w*0.05f,p);
-   cv.drawRoundRect(cx+w*0.35f,cy+h*0.28f,cx+w*0.52f,cy+h*0.54f,w*0.05f,w*0.05f,p);
-   // gold glow so it reads as special from far away
+   cv.drawRoundRect(cx-w*0.56f,cy+h*0.24f,cx-w*0.34f,cy+h*0.56f,w*0.05f,w*0.05f,p);
+   cv.drawRoundRect(cx+w*0.34f,cy+h*0.24f,cx+w*0.56f,cy+h*0.56f,w*0.05f,w*0.05f,p);
+   p.setColor(0xFF374151);
+   cv.drawCircle(cx-w*0.45f,cy+h*0.43f,w*0.055f,p);
+   cv.drawCircle(cx+w*0.45f,cy+h*0.43f,w*0.055f,p);
+   // Layered gold halo + beacon glow, visible long before the
+   // lettering can be read. Ordinary traffic never gets either.
+   p.setColor(0x2EFFD700);cv.drawCircle(cx,cy,w*0.86f,p);
    p.setColor(0x44FFD700);cv.drawCircle(cx,cy,w*0.72f,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,w*0.022f));
+   p.setColor(0x99FFD700);cv.drawCircle(cx,cy,w*0.66f,p);
+   p.setStyle(Paint.Style.FILL);
    p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
     new int[]{0xFF022C22,0xFF047857,0xFF10B981,0xFF065F46,0xFF022C22},
     new float[]{0f,0.28f,0.5f,0.74f,1f},Shader.TileMode.CLAMP));
@@ -5242,6 +5256,30 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    cv.drawRoundRect(cx-w*0.52f,cy-h*0.52f,cx+w*0.52f,cy+h*0.44f,w*0.06f,w*0.06f,p);
    cv.drawRoundRect(cx-w*0.45f,cy-h*0.45f,cx+w*0.45f,cy+h*0.37f,w*0.045f,w*0.045f,p);
    p.setStyle(Paint.Style.FILL);
+   // Stepped vault roof, gold crown emblem and three beacon lamps:
+   // a silhouette no car, cargo truck or motorcycle in the game has.
+   p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
+    new int[]{0xFF022C22,0xFF065F46,0xFF10B981,0xFF065F46,0xFF022C22},
+    new float[]{0f,0.3f,0.5f,0.7f,1f},Shader.TileMode.CLAMP));
+   cv.drawRoundRect(cx-w*0.43f,cy-h*0.61f,cx+w*0.43f,cy-h*0.48f,w*0.045f,w*0.045f,p);
+   p.setShader(null);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,w*0.024f));
+   p.setColor(0xFFFFD700);
+   cv.drawRoundRect(cx-w*0.43f,cy-h*0.61f,cx+w*0.43f,cy-h*0.48f,w*0.045f,w*0.045f,p);
+   p.setStyle(Paint.Style.FILL);
+   for(int i=-1;i<=1;i++){float bx=cx+i*w*0.27f;
+    p.setColor(0x55FFD700);cv.drawCircle(bx,cy-h*0.545f,w*0.075f,p);
+    p.setShader(new RadialGradient(bx-w*0.015f,cy-h*0.565f,w*0.055f,
+     new int[]{0xFFFFFFFF,0xFFFFD700,0xFFB45309},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(bx,cy-h*0.545f,w*0.045f,p);p.setShader(null);}
+   p.setColor(0xFF022C22);p.setTextAlign(Paint.Align.CENTER);
+   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(w*0.085f);
+   cv.drawText("♛",cx,cy-h*0.515f,p);p.setTypeface(Typeface.DEFAULT);
+   // Armoured rivets down both edges.
+   p.setColor(0xFFFFE58A);
+   for(int i=0;i<6;i++){float ry=cy-h*0.40f+i*h*0.14f;
+    cv.drawCircle(cx-w*0.485f,ry,Math.max(1.2f,w*0.018f),p);
+    cv.drawCircle(cx+w*0.485f,ry,Math.max(1.2f,w*0.018f),p);}
    // BANK sign band
    p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
     new int[]{0xFFB8860B,0xFFFFD700,0xFFFFF3C4,0xFFB8860B},
@@ -5301,6 +5339,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      cv.drawLine(cx,cy+h*0.06f,
       cx+(float)Math.cos(a)*w*0.11f,cy+h*0.06f+(float)Math.sin(a)*w*0.11f,p);}
     p.setStyle(Paint.Style.FILL);}
+   // Gold vault chevrons in both lower corners (bank truck only).
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   p.setStrokeWidth(Math.max(1.6f,w*0.032f));p.setColor(0xFFFFD700);
+   for(int sd=-1;sd<=1;sd+=2)for(int i=0;i<2;i++){
+    float yy=cy+h*(0.20f+i*0.075f);
+    cv.drawLine(cx+sd*w*0.48f,yy,cx+sd*w*0.40f,yy+h*0.055f,p);
+    cv.drawLine(cx+sd*w*0.40f,yy+h*0.055f,cx+sd*w*0.48f,yy+h*0.11f,p);}
+   p.setStyle(Paint.Style.FILL);
    p.setColor(0xFFEF4444);
    cv.drawRoundRect(cx-w*0.49f,cy+h*0.32f,cx-w*0.30f,cy+h*0.42f,w*0.03f,w*0.03f,p);
    cv.drawRoundRect(cx+w*0.30f,cy+h*0.32f,cx+w*0.49f,cy+h*0.42f,w*0.03f,w*0.03f,p);
@@ -5479,22 +5525,56 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    cv.drawLine(lx,mapY+dp(3),lx,mapY+mapH-dp(3),p);}
   p.setStyle(Paint.Style.FILL);
   float playerMapY=mapY+mapH*0.80f;
+  // Pass 1: ordinary traffic and coins. Pass 2 below draws the
+  // bank truck / bag on top so they can never hide under traffic.
   for(TrafficCar it:traffic){
+   if(it.type==3||it.bag)continue;
    float relY=(it.y-0.84f)/1.15f; // ahead negative, behind positive
    if(relY<-1f||relY>0.32f)continue;
    float tx=mapX+mapW*Math.max(0.04f,Math.min(0.96f,it.x));
    float ty=playerMapY+relY*mapH*0.72f;
    if(it.coin){p.setColor(0xFFFFD700);
-    cv.drawCircle(tx,ty,it.bag?dp(4.5f):dp(2.6f),p);
-    if(it.bag){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.4f));
-     p.setColor(0xFFFFFFFF);cv.drawCircle(tx,ty,dp(6),p);
-     p.setStyle(Paint.Style.FILL);}}
-   else{p.setColor(it.type==3?0xFFFFD700:it.color);
+    cv.drawCircle(tx,ty,dp(2.6f),p);}
+   else{p.setColor(it.color);
     cv.drawRoundRect(tx-dp(3.5f),ty-dp(5),tx+dp(3.5f),ty+dp(5),dp(2),dp(2),p);
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
     p.setColor(0xCCFFFFFF);
     cv.drawRoundRect(tx-dp(3.5f),ty-dp(5),tx+dp(3.5f),ty+dp(5),dp(2),dp(2),p);
     p.setStyle(Paint.Style.FILL);}}
+  for(TrafficCar it:traffic){
+   if(it.type!=3&&!it.bag)continue;
+   float relY=(it.y-0.84f)/1.15f;
+   if(relY<-1f||relY>0.32f)continue;
+   float tx=mapX+mapW*Math.max(0.08f,Math.min(0.92f,it.x));
+   float ty=Math.max(mapY+dp(11),Math.min(mapY+mapH-dp(11),
+    playerMapY+relY*mapH*0.72f));
+   float pulse=animOn()?1f+0.13f*(float)Math.sin(rElapsedMs/170.0):1f;
+   if(it.bag){
+    p.setColor(0x55FFD700);cv.drawCircle(tx,ty,dp(8)*pulse,p);
+    p.setColor(0xFFFFD700);cv.drawCircle(tx,ty,dp(5),p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.6f));
+    p.setColor(0xFFFFFFFF);cv.drawCircle(tx,ty,dp(6.5f),p);
+    p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(8));
+    p.setColor(0xFF7C2D12);cv.drawText("৳",tx,ty+dp(3),p);
+    p.setTypeface(Typeface.DEFAULT);continue;}
+   // Special bank icon: much larger than every traffic marker,
+   // pulsing gold halo, emerald vault body, gold roof and 🏦.
+   p.setColor(0x55FFD700);cv.drawCircle(tx,ty,dp(13)*pulse,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.8f));
+   p.setColor(0xFFFFD700);cv.drawCircle(tx,ty,dp(11)*pulse,p);
+   p.setStyle(Paint.Style.FILL);
+   p.setShader(new LinearGradient(tx,ty-dp(10),tx,ty+dp(10),
+    new int[]{0xFF10B981,0xFF065F46,0xFF022C22},null,Shader.TileMode.CLAMP));
+   cv.drawRoundRect(tx-dp(8),ty-dp(10),tx+dp(8),ty+dp(10),dp(3),dp(3),p);
+   p.setShader(null);
+   p.setColor(0xFFFFD700);
+   cv.drawRoundRect(tx-dp(8),ty-dp(10),tx+dp(8),ty-dp(5),dp(3),dp(3),p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.8f));
+   p.setColor(0xFFFFFFFF);
+   cv.drawRoundRect(tx-dp(8),ty-dp(10),tx+dp(8),ty+dp(10),dp(3),dp(3),p);
+   p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+   p.setTextSize(dp(11));cv.drawText("🏦",tx,ty+dp(6),p);}
   // player marker: bright emerald arrow + gold ring, real lane
   float pax=mapX+mapW*Math.max(0.04f,Math.min(0.96f,carX));
   p.setColor(0xFFFFD700);cv.drawCircle(pax,playerMapY,dp(9),p);
@@ -5800,14 +5880,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        ?Math.max(0f,Math.min(1f,(rElapsedMs-it.doorStartMs)/700f)):0f;
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
        it.hornUntil>now?it.hornDir:0,blink,doorOpen);
-      if(it.type==3&&it.y>-0.04f){
-       // clear label above the bank truck
+      if(it.type==3&&it.y>-0.17f){
+       // Clear label from far away, above the taller vault roof.
        String bl="🏦 Bangladesh Bank • "+num(500)+" 🪙";
        p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
        p.setTextSize(Math.max(dp(10.5f),Math.min(dp(15),vw*0.16f)));
        float bw2=p.measureText(bl)+dp(16),bh2=dp(24);
        float bx2=Math.max(bw2/2+dp(4),Math.min(W-bw2/2-dp(4),sx));
-       float by2=Math.max(bh2/2+dp(4),sy-vw*0.72f);
+       float by2=Math.max(bh2/2+dp(4),sy-vw*0.84f);
        p.setColor(0xF204120B);
        cv.drawRoundRect(bx2-bw2/2,by2-bh2/2,bx2+bw2/2,by2+bh2/2,dp(12),dp(12),p);
        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
@@ -6261,9 +6341,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   int countRoll=racingRandom.nextInt(100);
   int count=rMode==0?1:rMode==1?(countRoll<55?1:2):rMode==2?2:(countRoll<45?2:3);
   while(lanes.size()>count)lanes.remove(racingRandom.nextInt(lanes.size()));
-  int[] colors={0xFF2563EB,0xFF059669,0xFF7C3AED,0xFFEA580C,
+  // Emerald/teal/gold are reserved for the Bangladesh Bank truck,
+  // so no ordinary car, cargo stripe or motorcycle can resemble it.
+  int[] colors={0xFF2563EB,0xFF7C3AED,0xFFEA580C,
    0xFF0891B2,0xFFDB2777,0xFF65A30D,0xFF475569,0xFFF8FAFC,
-   0xFF111827,0xFFB91C1C,0xFF0F766E,0xFFF59E0B,0xFF334155};
+   0xFF111827,0xFFB91C1C,0xFF334155,0xFF9333EA};
   float stagger=0;
   for(int lane:lanes){
    int roll=racingRandom.nextInt(100);
