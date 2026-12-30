@@ -126,7 +126,7 @@ public class MainActivity extends Activity{
  // hitboxes were far smaller than the cars -> visual overlap first).
  float rBoardW=0,rBoardH=0;
  float raceCarWpx(){float W=rBoardW>0?rBoardW:dp(360);
-  return Math.min(W*0.104f,dp(46));} // v3.3 even smaller cars, 5 lanes
+  return Math.min(W*0.088f,dp(40));} // v6.8 smaller cars, road stays visible
  float raceCarHpx(){return raceCarWpx()*2.05f;}
  // v5.2: the Bangladesh Bank truck is deliberately much larger
  // than every ordinary vehicle (about 22% wider and 23% taller
@@ -137,10 +137,10 @@ public class MainActivity extends Activity{
  float vehScaleH(TrafficCar v){return v.coin?0:v.type==3?1.72f:v.type==1?1.40f:v.type==2?0.92f:v.variant==1?0.90f:v.variant==2?1.04f:0.96f;}
  float vehHalfW(TrafficCar v){
   // logical half-width matching the drawn rear-view body (v4.9)
-  return v.coin?(v.bag?0.048f:v.fuel?0.040f:0.030f):0.068f*vehScaleW(v)/0.96f;}
+  return v.coin?(v.bag?0.048f:v.fuel?0.040f:0.030f):0.057f*vehScaleW(v)/0.96f;}
  float vehHalfH(TrafficCar v){float H=rBoardH>0?rBoardH:dp(520);
   return v.coin?(v.fuel?dp(16)/H:dp(11)/H):raceCarHpx()*vehScaleH(v)/2f/H;}
- float playerHalfW(){return 0.068f;} // matches drawn player body
+ float playerHalfW(){return 0.057f;} // matches drawn player body
  float playerHalfH(){float H=rBoardH>0?rBoardH:dp(520);
   return raceCarHpx()/2f/H;}
  float vehGap(TrafficCar a,TrafficCar b){return vehHalfH(a)+vehHalfH(b)+0.05f;}
@@ -341,8 +341,10 @@ public class MainActivity extends Activity{
   addGarageCoins(-price);return true;}
  void addGarageCoins(int n){sp().edit().putInt("garage_coins",Math.max(0,garageCoins()+n)).apply();}
  void addBonusPoints(String game,int pts){if(pts<=0)return;ensurePerGamePoints();
-  sp().edit().putInt("total_points",totalPoints()+pts)
-   .putInt("points_"+game,sp().getInt("points_"+game,0)+pts).apply();}
+  SharedPreferences.Editor e=sp().edit();
+  e.putInt("total_points",totalPoints()+pts)
+   .putInt("points_"+game,sp().getInt("points_"+game,0)+pts);
+  addProfilePoints(e,pts);e.apply();}
  // Daily mission rotates by date; progress counts only today.
  int missionKind(String g){return Math.floorMod(daySeed()+(g.equals("snake")?1:g.equals("tictactoe")?2:0),3);}
  int missionTarget(String g){int k=missionKind(g);
@@ -812,7 +814,7 @@ public class MainActivity extends Activity{
   LinearLayout l=col();
   pageTitle(l,t("🏆 Leaderboard","🏆 Leaderboard"),()->showHome());
   LinearLayout c=card();
-  c.addView(tv(t("⭐ মোট Points: ","⭐ Total points: ")+num(totalPoints())
+  c.addView(tv(t("⭐ মোট Points: ","⭐ Total points: ")+num(profilePoints())
    +"  •  Level "+num(level())+" ("+levelTitle()+")",16,TEXT,true));
   String vip=vipMedalLine();
   if(!vip.isEmpty()){addGap(c,4);c.addView(tv(vip,14,ACCENT,true));}
@@ -895,6 +897,7 @@ public class MainActivity extends Activity{
  static final String[] RIVAL_NAMES_EN={"Arif","Rafi","Tanvir","Nabil"};
  static final float[] RIVAL_SPEED_FACTOR={0.92f,0.98f,1.04f,1.10f};
  final List<TrafficCar> rivalSorted=new ArrayList<>();
+ final List<RectF> rivalLabelRects=new ArrayList<>();
  String rivalName(TrafficCar c){
   int i=Math.max(0,Math.min(3,c.rivalIdx));
   return t(RIVAL_NAMES_BN[i],RIVAL_NAMES_EN[i]);}
@@ -903,6 +906,9 @@ public class MainActivity extends Activity{
  // same metres-per-board-unit scale as the bank/fuel distance HUD.
  float rivalGapM(TrafficCar c){
   return (0.84f-c.y)*RACE_METRES_PER_BOARD_UNIT;}
+ String rivalGapShort(TrafficCar c){float gap=rivalGapM(c);float abs=Math.abs(gap);
+  if(abs<1f)return "↔0m";
+  return (gap>0?"↑":"↓")+(abs>RIVAL_GAP_SHOW_M?num(RIVAL_GAP_SHOW_M)+"+":num(Math.round(abs)))+"m";}
  String rivalGapText(TrafficCar c){
   float gap=rivalGapM(c);float abs=Math.abs(gap);
   if(abs<1f)return t("পাশে","alongside");
@@ -950,17 +956,10 @@ public class MainActivity extends Activity{
  // a better rate both ways (stated on the screen).
  int swapPointsPerCoin(){return isGold()?8:10;}
  int swapPointsPerCoinBack(){return isGold()?6:5;}
- /** Deduct points from total + per-game buckets (bonus/legacy
-     first, then games) in ONE editor so sums stay consistent. */
+ /** Deduct only the separate spendable Swap balance. Per-game and
+     Profile lifetime points are never touched by a swap. */
  void deductPoints(SharedPreferences.Editor e,int pts){
-  ensurePerGamePoints();
-  e.putInt("total_points",Math.max(0,totalPoints()-pts));
-  int left=pts;
-  for(String k:new String[]{"points_bonus","points_legacy","points_racing",
-    "points_snake","points_tictactoe","points_puzzle","points_quiz"}){
-   if(left<=0)break;
-   int cur=Math.max(0,sp().getInt(k,0)),take=Math.min(cur,left);
-   if(take>0){e.putInt(k,cur-take);left-=take;}}}
+  e.putInt("total_points",Math.max(0,totalPoints()-pts));}
  void showCoinShop(){showCoinShop(null);}
  void showCoinShop(String from){showCoinShop(from,true);}
  void showCoinShop(String from,boolean pointsToCoins){
@@ -976,7 +975,7 @@ public class MainActivity extends Activity{
   LinearLayout pc=col();pc.setLayoutParams(weight());
   TextView pBig=tv("⭐ "+num(pts),20,TEXT,true);pBig.setGravity(Gravity.CENTER);
   pc.addView(pBig);
-  TextView pLab=tv(t("আপনার Points","Your points")+"  •  Level "+num(level()),
+  TextView pLab=tv(t("Swap Points (আলাদা Balance)","Swap points (separate balance)")+"  •  "+t("Profile মোট: ⭐ ","Profile total: ⭐ ")+num(profilePoints()),
    12,MUTED,true);pLab.setGravity(Gravity.CENTER);pLab.setSingleLine(false);
   pc.addView(pLab);hr.addView(pc);
   TextView arrow=tv("⇄",26,ACCENT,true);arrow.setGravity(Gravity.CENTER);
@@ -1070,14 +1069,14 @@ public class MainActivity extends Activity{
       t("আপনার Points: ⭐ ","Your points: ⭐ ")+num(totalPoints())
       +t("\nলাগবে: ⭐ ","\nNeeded: ⭐ ")+num(useL));return;}
     final int use=(int)useL,get=(int)give;
-    int newPts=totalPoints()-use,newLv=1+newPts/POINTS_PER_LEVEL;
+    int newPts=totalPoints()-use;
     confirm(t("🔄 Swap করবেন?","🔄 Swap?"),
      "⭐ "+num(use)+" Points  →  🪙 "+num(get)+" Coin"
      +"\n"+t("Points: ⭐ ","Points: ⭐ ")+num(totalPoints())
      +"  →  ⭐ "+num(newPts)
      +"\nCoin: 🪙 "+num(garageCoins())+"  →  🪙 "+num(garageCoins()+get)
-     +(newLv<level()?t("\n⚠️ Level কমে ","\n⚠️ Your level will drop to ")
-       +num(newLv)+t(" হয়ে যাবে।","."):""),
+     +t("\n✅ Profile-এর মোট Points ও Level কমবে না — Swap Balance আলাদা।",
+       "\n✅ Your Profile total points and level will not decrease — the swap balance is separate."),
      ()->{
       if(use>totalPoints())return; // balance changed meanwhile
       SharedPreferences.Editor e=sp().edit();
@@ -1102,10 +1101,8 @@ public class MainActivity extends Activity{
      +"  →  ⭐ "+num(totalPoints()+get),
      ()->{
       if(use>garageCoins())return; // balance changed meanwhile
-      ensurePerGamePoints();
       sp().edit().putInt("garage_coins",garageCoins()-use)
-       .putInt("total_points",totalPoints()+get)
-       .putInt("points_bonus",sp().getInt("points_bonus",0)+get).apply();
+       .putInt("total_points",totalPoints()+get).apply();
       playGameSound("coin");
       toast(t("🔄 Swap হয়েছে! +","🔄 Swapped! +")+num(get)+" Points ⭐");
       checkLevelUp();
@@ -1355,7 +1352,7 @@ public class MainActivity extends Activity{
    previewPlayer.setAudioAttributes(new AudioAttributes.Builder()
     .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
    previewPlayer.setDataSource(f.getAbsolutePath());
-   float v=volume/100f;previewPlayer.setVolume(v,v);
+   float v=Math.max(0.35f,volume/100f);previewPlayer.setVolume(v,v);
    previewPlayer.setOnPreparedListener(mp->{if(gen!=previewGen||!"sound".equals(screen)){finishPreview(gen);return;}
     try{mp.start();}catch(Exception e){finishPreview(gen);}});
    previewPlayer.setOnCompletionListener(mp->finishPreview(gen));
@@ -1367,41 +1364,29 @@ public class MainActivity extends Activity{
  void previewSynthStyle(String style){
   int volume=effectVolume();
   if(volume<=0){toast(t("Effect Volume ০% — আগে Volume বাড়ান","Effect volume is 0% — raise it first"));return;}
-  int gen=beginPreview("style:"+style);if(gen<0)return;
-  String[] events="alert".equals(style)?new String[]{"start","wrong"}
-   :new String[]{"start","coin","win"};
+  String key="style:"+style;
+  if(key.equals(previewKey)){stopPreview();return;}
+  stopPreview();previewKey=key;refreshPreviewButtons();int gen=previewGen;
+  // v6.8: render the preview to a WAV and play it with MediaPlayer.
+  // The old direct AudioTrack preview could stay silent on some
+  // phones even though the button changed to Stop.
   new Thread(()->{try{
-   List<short[]> parts=new ArrayList<>();int total=0;
-   for(String ev:events){short[] pcm=synthEvent(ev,style,volume);parts.add(pcm);total+=pcm.length+1985;}
-   short[] all=new short[total];int pos=0;
-   for(short[] pcm:parts){System.arraycopy(pcm,0,all,pos,pcm.length);pos+=pcm.length+1985;}
-   int rate=22050,minBuf=AudioTrack.getMinBufferSize(rate,AudioFormat.CHANNEL_OUT_MONO,
-    AudioFormat.ENCODING_PCM_16BIT);
-   AudioTrack track=new AudioTrack.Builder()
-    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-    .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
-     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-    .setBufferSizeInBytes(Math.max(minBuf,all.length*2))
-    .setTransferMode(AudioTrack.MODE_STATIC).build();
-   if(track.getState()!=AudioTrack.STATE_INITIALIZED){track.release();handler.post(()->finishPreview(gen));return;}
-   if(gen!=previewGen||!"sound".equals(screen)||!activityResumed){track.release();return;}
-   if(track.write(all,0,all.length)<0){track.release();handler.post(()->finishPreview(gen));return;}
-   activeTracks.add(track);track.play();
-   handler.postDelayed(()->{activeTracks.remove(track);
-    try{track.release();}catch(Throwable ignored){}finishPreview(gen);},all.length*1000/rate+180);
-  }catch(Throwable e){handler.post(()->finishPreview(gen));}}).start();}
+   String[] events="alert".equals(style)?new String[]{"start","wrong"}
+    :"classic".equals(style)?new String[]{"coin","win","start"}
+    :new String[]{"start","coin","win"};
+   int rate=22050,gap=rate*12/100;java.io.ByteArrayOutputStream pcm=new java.io.ByteArrayOutputStream();
+   for(String ev:events){short[] part=synthEvent(ev,"classic".equals(style)?"classic":style,100);
+    for(short v:part){pcm.write(v&0xff);pcm.write((v>>8)&0xff);}
+    for(int i=0;i<gap;i++){pcm.write(0);pcm.write(0);}}
+   File f=new File(getCacheDir(),"sound_preview.wav");
+   try(OutputStream out=new FileOutputStream(f)){
+    writeWavHeader(out,rate,pcm.size());out.write(pcm.toByteArray());}
+   handler.post(()->{if(gen!=previewGen||!"sound".equals(screen))return;
+    previewKey="";previewFile(key,f,Math.max(35,volume),6000);});
+  }catch(Throwable e){handler.post(()->{if(gen==previewGen){finishPreview(gen);
+   toast(t("Preview বাজানো যায়নি","Could not play preview"));}});}}).start();}
  void previewSoundStyle(String style){
   if("custom".equals(style)){previewFile("style:custom",customSoundFile(),effectVolume(),15000);return;}
-  if("classic".equals(style)){
-   int coin=premiumSoundId("coin.wav"),win=premiumSoundId("win.wav");
-   if(effectVolume()>0&&coin!=0&&win!=0&&premiumLoaded.contains(coin)&&premiumLoaded.contains(win)){
-    int gen=beginPreview("style:classic");if(gen<0)return;float v=effectVolume()/100f;
-    int s1=premiumPool.play(coin,v,v,2,0,1f);if(s1!=0)previewStreamIds.add(s1);
-    previewStopTask=()->{if(gen!=previewGen)return;
-     int s2=premiumPool.play(win,v,v,2,0,1f);if(s2!=0)previewStreamIds.add(s2);
-     previewStopTask=()->finishPreview(gen);handler.postDelayed(previewStopTask,1100);};
-    handler.postDelayed(previewStopTask,430);return;}}
   previewSynthStyle(style);}
  void previewBackground(String mode){
   if(musicVolume()<=0){toast(t("Song Volume ০% — আগে Volume বাড়ান","Song volume is 0% — raise it first"));return;}
@@ -1859,13 +1844,13 @@ public class MainActivity extends Activity{
    effectPlayer.setOnCompletionListener(mp->{try{mp.release();}catch(Exception ignored){}if(effectPlayer==mp)effectPlayer=null;});
    effectPlayer.prepare();effectPlayer.start();}catch(Exception e){toast(t("Custom Sound বাজানো যায়নি","Could not play custom sound"));}}
  // Built-in background loops are synthesised on-device (no bundled audio files).
- File builtInSongFile(String style){return new File(getFilesDir(),"builtin_"+style+".wav");}
+ File builtInSongFile(String style){return new File(getFilesDir(),"builtin_v68_"+style+".wav");}
  boolean ensureBuiltInSong(String style){File f=builtInSongFile(style);
   // v4.6: copy the bundled loop ONCE. The old code re-copied the
   // 4.2MB asset on the UI thread on every scaffold() (every game
   // entry) and, because lastModified changed, rebuilt the
   // MediaPlayer every time too.
-  if(f.exists()&&f.length()>1000000)return true;
+  if(f.exists()&&f.length()>500000)return true;
   // v3.5: richer bundled 24s stereo loops replace on-device synth
   try(InputStream in=getAssets().open("sounds/music_"+style+".wav");
       OutputStream out=new FileOutputStream(f)){
@@ -2541,7 +2526,7 @@ public class MainActivity extends Activity{
     {t("🎁 Reward — Spin, Login, Weekly","🎁 Rewards — Spin, Login, Weekly"),
      t("প্রতিদিন 🎡 Spin Wheel, ৭ দিনের Login Reward, Weekly Challenge, 🏆 Leaderboard, Level Up উদ্‌যাপন ও 🎖️ VIP Medal","Daily 🎡 Spin Wheel, 7-day login reward, Weekly Challenge, 🏆 Leaderboard, Level Up celebration and 🎖️ VIP Medal"),yes},
     {t("📸 Score Share ও 🎵 নিজের Music","📸 Score share & 🎵 your music"),
-     t("Score-এর ছবি বানিয়ে Share; Sound পেজে ▶ শুনুন Preview; একসঙ্গে অনেক গান যোগ করে নিজের Playlist (Shuffle/Repeatসহ) Background Music হিসেবে শুধু গেমে","Share your score as an image; ▶ Preview on the Sound page; add many songs at once into your own playlist (with shuffle/repeat) as in-game background music"),yes},
+     t("Score-এর ছবি বানিয়ে Share; Sound পেজে ▶ শুনুন Preview; ৬টি আলাদা Built-in Background Track (Calm/Arcade/Focus/Drive/Night/Energy); একসঙ্গে অনেক গান যোগ করে নিজের Playlist (Shuffle/Repeatসহ) Background Music হিসেবে শুধু গেমে","Share your score as an image; ▶ Preview on the Sound page; 6 distinct built-in background tracks (Calm/Arcade/Focus/Drive/Night/Energy); add many songs at once into your own playlist (with shuffle/repeat) as in-game background music"),yes},
     {t("🏆 Badge / Achievement","🏆 Badges / achievements"),
      t("৫৩টি Badge, ৮টি Category — লক্ষ্য কঠিন, খেলে আনলক","53 badges in 8 categories — hard goals, unlock by playing"),
      t("👑 সব Badge +\nGold Member Badge ও Lifetime Badge","👑 All badges +\nGold Member badge & Lifetime badge")}},
@@ -2721,7 +2706,19 @@ public class MainActivity extends Activity{
     if(v instanceof Integer)e.putInt(k,Math.max(0,(Integer)v/2));}
   e.putBoolean("points_harder_scale_v48",true);e.apply();}
  int totalPoints(){applyHarderPointsScale();
-  return sp().getInt("total_points",0);}
+  return Math.max(0,sp().getInt("total_points",0));}
+ /** Profile lifetime total: earned points only. Swap uses the
+     separate spendable total_points balance, so swapping can never
+     reduce the Profile total or Level. */
+ int profilePoints(){ensurePerGamePoints();
+  if(!sp().contains("profile_total_points")){
+   int buckets=sp().getInt("points_bonus",0)+sp().getInt("points_legacy",0);
+   for(String g:POINT_GAMES)buckets+=Math.max(0,sp().getInt("points_"+g,0));
+   int init=Math.max(totalPoints(),buckets);
+   sp().edit().putInt("profile_total_points",init).apply();return init;}
+  return Math.max(0,sp().getInt("profile_total_points",0));}
+ void addProfilePoints(SharedPreferences.Editor e,int pts){
+  if(pts>0)e.putInt("profile_total_points",profilePoints()+pts);}
  static final String[] POINT_GAMES={"snake","puzzle","quiz","racing","tictactoe"}; // puzzle/quiz kept only so old earned points stay allocated in data
  /** One-time split of the old combined total into per-game points.
      Points always equalled the recorded score, so recent history
@@ -2773,9 +2770,9 @@ public class MainActivity extends Activity{
  int gamePoints(String game){ensurePerGamePoints();return sp().getInt("points_"+game,0);}
  int legacyPoints(){ensurePerGamePoints();return sp().getInt("points_legacy",0);}
  static final int POINTS_PER_LEVEL=1000; // harder but balanced level targets (v4.8, was 500)
- int level(){return 1+totalPoints()/POINTS_PER_LEVEL;}
- int levelProgressPct(){return (totalPoints()%POINTS_PER_LEVEL)*100/POINTS_PER_LEVEL;}
- int pointsToNextLevel(){return POINTS_PER_LEVEL-(totalPoints()%POINTS_PER_LEVEL);}
+ int level(){return 1+profilePoints()/POINTS_PER_LEVEL;}
+ int levelProgressPct(){return (profilePoints()%POINTS_PER_LEVEL)*100/POINTS_PER_LEVEL;}
+ int pointsToNextLevel(){return POINTS_PER_LEVEL-(profilePoints()%POINTS_PER_LEVEL);}
  String levelTitle(){int l=level();if(l>=35)return t("কিংবদন্তি","Legend");if(l>=20)return t("মাস্টার","Master");if(l>=10)return t("চ্যাম্পিয়ন","Champion");if(l>=5)return t("প্রো খেলোয়াড়","Pro Player");if(l>=3)return t("উদীয়মান তারকা","Rising Star");return t("নতুন খেলোয়াড়","New Player");}
  int effectiveStreak(){String last=sp().getString("streak_last","");
   String today=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date());
@@ -2809,6 +2806,7 @@ public class MainActivity extends Activity{
   earned+=bonus;
   SharedPreferences.Editor e=sp().edit();
   e.putInt("total_points",totalPoints()+earned);
+  addProfilePoints(e,earned);
   e.putInt("points_"+game,sp().getInt("points_"+game,0)+earned);
   e.putString(dayKey,today);if(finished)e.putInt(countKey,todayCount+1);
   if(!finished&&score>sp().getInt("best_"+game,0))e.putInt("best_"+game,score);
@@ -2835,8 +2833,10 @@ public class MainActivity extends Activity{
   for(Badge b:all)if(b.unlocked&&!rewarded.contains(b.titleEn)){
    rewarded.add(b.titleEn);newly++;names+=(names.isEmpty()?"":", ")+(bn()?b.titleBn:b.titleEn);}
   if(newly>0){int pay=newly*25;
-   sp().edit().putInt("total_points",totalPoints()+pay).putInt("points_bonus",sp().getInt("points_bonus",0)+pay)
-    .putString("rewarded_badges",String.join("|",rewarded)).apply();
+   SharedPreferences.Editor be=sp().edit();
+   be.putInt("total_points",totalPoints()+pay).putInt("points_bonus",sp().getInt("points_bonus",0)+pay)
+    .putString("rewarded_badges",String.join("|",rewarded));
+   addProfilePoints(be,pay);be.apply();
    toast(t("🏆 নতুন Badge: ","🏆 New badge: ")+names+"  +"+num(pay)+t(" Points"," points"));}}
  int playedTotal(){int s=0;for(String g:new String[]{"snake","puzzle","tictactoe","racing"})s+=sp().getInt("played_"+g,0);return s;}
  // ---------- lifecycle ----------
@@ -3527,11 +3527,11 @@ public class MainActivity extends Activity{
   {TextView tag=tv(t("খেলুন, জিতুন, লেভেল বাড়ান","Play, win, level up"),11.5f,gameTop?hudMuted():MUTED);
   tag.setSingleLine(true);tag.setEllipsize(TextUtils.TruncateAt.END);titles.addView(tag);}
   top.addView(titles);
-  TextView pts=tv("⭐ "+num(totalPoints()),16.5f,gameTop?hudAccent():ACCENT,true);pts.setSingleLine(true);
+  TextView pts=tv("⭐ "+num(profilePoints()),16.5f,gameTop?hudAccent():ACCENT,true);pts.setSingleLine(true);
   pts.setBackground(ripple(gameTop?bg(hudBg(),999,2,hudBorder())
    :modernGrad(CARD2,CARD,999,1,blend(LINE,ACCENT,0.5f)),blend(ACCENT,0x00000000,0.5f)));
   pts.setElevation(dp(2));pts.setPadding(dp(9),dp(5),dp(9),dp(5));pts.setSingleLine(true);
-  pts.setContentDescription(t("মোট Points ","Total points ")+num(totalPoints()));
+  pts.setContentDescription(t("মোট Points ","Total points ")+num(profilePoints()));
   pts.setOnClickListener(v->{collectPartialPoints();showStats();});top.addView(pts);
   View gap=new View(this);gap.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));top.addView(gap);
   ImageView av=avatarView(36);av.setOnClickListener(v->{collectPartialPoints();showProfile();});top.addView(av);
@@ -4041,7 +4041,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   hero.setElevation(dp(7));
   LinearLayout stats=row();stats.setGravity(Gravity.TOP);
   stats.addView(homeStatCell(t("⭐ মোট Points","⭐ Total Points"),
-   num(totalPoints()),levelTitle()));addHGap(stats,7);
+   num(profilePoints()),levelTitle()));addHGap(stats,7);
   stats.addView(homeStatCell("🏅 Level",num(level()),
    t("পরের Level: ","Next: ")+num(level()+1)));addHGap(stats,7);
   stats.addView(homeStatCell(t("🔥 Streak","🔥 Streak"),
@@ -4363,7 +4363,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void showStats(){stopTimers();screen="stats";tab="stats";backTo=null;palette();LinearLayout l=col();
   pageTitle(l,t("📊 পরিসংখ্যান","📊 Statistics"),null);
   LinearLayout hero=card();hero.setBackground(bg(CARD2,20,2,ACCENT));
-  hero.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(totalPoints())+"   •   Level "+num(level())+" ("+levelTitle()+")",15.5f,TEXT,true));
+  hero.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(profilePoints())+"   •   Level "+num(level())+" ("+levelTitle()+")",15.5f,TEXT,true));
   hero.addView(tv("🔥 "+t("Streak: ","Streak: ")+num(effectiveStreak())+t(" দিন (সেরা "," days (best ")+num(sp().getInt("best_streak",0))+")   •   🎮 "+num(playedTotal())+t("টি গেম"," games"),14,MUTED));
   addGap(hero,8);ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setProgress(levelProgressPct());
   pb.getProgressDrawable().setColorFilter(ACCENT,PorterDuff.Mode.SRC_IN);hero.addView(pb);l.addView(hero);
@@ -4435,7 +4435,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   who.addView(tv(levelTitle()+"  •  Level "+num(level()),12.5f,cardMuted,true));
   mid.addView(who);front.addView(mid);addGap(front,7);
   LinearLayout stats=row();
-  String[][] cells={{"⭐",num(totalPoints()),t("মোট Points","Total Points")},
+  String[][] cells={{"⭐",num(profilePoints()),t("মোট Points","Total Points")},
    {"🏆",num(level()),t("Level","Level")},{"🔥",num(effectiveStreak()),t("Streak","Streak")}};
   for(int i=0;i<cells.length;i++){LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);
    cell.setPadding(dp(5),dp(7),dp(5),dp(7));cell.setBackground(bg(0x33000000,13,1,0x66D4AF37));
@@ -4468,7 +4468,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +sp().getInt("points_bonus",0)+legacyPoints();
   if(legacyCard>0)back.addView(tv(t("🕰 আগের গেম ও Badge বোনাস: ",
    "🕰 Earlier games & badge bonus: ")+num(legacyCard),12,cardMuted));
-  back.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(totalPoints())
+  back.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(profilePoints())
    +"  •  Member ID "+num(memberId()),13.5f,cardText,true));
   front.setVisibility(memberCardFlipped?View.GONE:View.VISIBLE);
   back.setVisibility(memberCardFlipped?View.VISIBLE:View.GONE);
@@ -4976,7 +4976,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
     cv.drawRoundRect(bx,by,bx+bw,by+bh,dp(16),dp(16),p);p.setStyle(Paint.Style.FILL);
     p.setColor(0xFFFFF8E7);p.setTextAlign(Paint.Align.CENTER);
-    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(15));
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(13));
     cv.drawText(sOverReason,getWidth()/2f,by+dp(27),p);p.setTypeface(Typeface.DEFAULT);}
    if("snake".equals(screen)&&(!sOver||now-sCrashAtMs<1000||!snakeFx.isEmpty())
     &&(!sPaused||!snakeFx.isEmpty()))
@@ -5505,7 +5505,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   String msg=sOverReason+"\n"+t("লম্বা: ","Length: ")+num(snake.size())
     +"  •  "+t("খাবার: ","Food eaten: ")+num(sFoodEaten)
     +"\n"+t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
-    +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")"
+    +"\n"+t("মোট Points: ","Total points: ")+num(profilePoints())+" (Level "+num(level())+")"
     +(missionMsg.isEmpty()?"":"\n"+missionMsg)
     +(weeklyMsg.isEmpty()?"":"\n"+weeklyMsg)+tourMsg+levelUpLine();
   final int resultGen=sResultGen;
@@ -6015,7 +6015,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    String msg=tttInfoText()
     +(tttStreak>=2?"\n🔥 "+t("Streak ","Streak ")+num(tttStreak):"")
     +"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")
-    +"\n"+t("মোট Points: ","Total: ")+num(totalPoints())
+    +"\n"+t("মোট Points: ","Total: ")+num(profilePoints())
     +(missionMsg.isEmpty()?"":"\n"+missionMsg)
     +(weeklyMsg.isEmpty()?"":"\n"+weeklyMsg)+tourMsg+levelUpLine();
    if(w!=0&&(tttMode==1||w==tttHuman)){playGameSound("tttWin");suppressCelebrateSound=true;
@@ -6298,7 +6298,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(!qRecorded){qRecorded=true;sp().edit().putInt("stat_quiz_correct",sp().getInt("stat_quiz_correct",0)+qCorrect).putInt("stat_quiz_perfect",sp().getInt("stat_quiz_perfect",0)+(qRound.size()>=5&&qCorrect==qRound.size()?1:0)).apply();earned=recordGame("quiz",qScore,Math.max(0,qScore+completionBonus-qPartialBase));}
   String msg=t("সঠিক উত্তর: ","Correct: ")+num(qCorrect)+"/"+num(qRound.size())
    +"\nScore: "+num(qScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points (শেষ করার বোনাসসহ)"," points (incl. completion bonus)")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_quiz",0))
-   +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())+" (Level "+num(level())+")"
+   +"\n"+t("মোট Points: ","Total points: ")+num(profilePoints())+" (Level "+num(level())+")"
    +(qCorrect*5>=qRound.size()*4?t("\n🌟 অসাধারণ!"," \n🌟 Excellent!"):qCorrect*2>=qRound.size()?t("\n👍 ভালো করেছেন!","\n👍 Well done!"):t("\n💪 আবার চেষ্টা করুন, পারবেন!","\n💪 Try again, you can do it!"));
   if(celebrateWin)celebrate(t("🧠 Quiz শেষ!","🧠 Quiz Finished!"),msg,()->startQuiz());
   else premiumDialog(t("🧠 Quiz শেষ!","🧠 Quiz Finished!"),msg,
@@ -7301,14 +7301,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // Next fuel bottle distance: small pill at the top, directly
   // below the bank-truck pill when both are showing.
   {
-   float fw=Math.min(dp(118),Math.max(dp(92),W-dp(240)));
+   float fw=dp(92);
    float fx=(dp(104)+(W-dp(116))-fw)/2f;
    float fy=ty+th+dp(7)+(bankDistanceM>=0?dp(47):0);
-   hudPanelPath(cv,p,fx,fy,fw,dp(32),dp(10));
+   hudPanelPath(cv,p,fx,fy,fw,dp(26),dp(9));
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(15));
    p.setColor(rFuel<=FUEL_LOW?0xFFF87171:0xFFFCA5A5);
    p.setTextAlign(Paint.Align.CENTER);
-   cv.drawText("⛽ ↑ "+num(fuelDistanceAheadM())+" m",fx+fw/2,fy+dp(22),p);}
+   cv.drawText("⛽ ↑ "+num(fuelDistanceAheadM())+"m",fx+fw/2,fy+dp(18),p);}
   // speedometer directly below the pause button (top-right stack:
   // pause -> speedometer -> coin -> nitro), so the bottom of the
   // road stays free — the horn button lives down there now.
@@ -7371,52 +7371,51 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     Collections.sort(rivalSorted,
      (a,b)->Float.compare(rivalGapM(b),rivalGapM(a)));
     boolean compact=H<dp(600);
-    float rowH=compact?dp(15.5f):dp(19);
-    float pw2=dp(164),px2=W-pw2-dp(8),py2=ny+dp(34);
-    float ph2=dp(24)+rowH*(rivalSorted.size()+1)+dp(6);
+    float rowH=compact?dp(14):dp(16);
+    float pw2=dp(118),px2=W-pw2-dp(6),py2=ny+dp(32);
+    float ph2=dp(20)+rowH*(rivalSorted.size()+1)+dp(4);
     hudPanelPath(cv,p,px2,py2,pw2,ph2,dp(12));
     p.setTypeface(Typeface.DEFAULT_BOLD);
-    p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(12));
+    p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(10.5f));
     p.setColor(0xFFFFD700);
-    cv.drawText(t("🏁 প্রতিযোগী","🏁 RIVALS"),px2+dp(9),py2+dp(16),p);
-    p.setTextAlign(Paint.Align.RIGHT);p.setTextSize(dp(10.5f));
+    cv.drawText("🏁",px2+dp(7),py2+dp(14),p);
+    p.setTextAlign(Paint.Align.RIGHT);p.setTextSize(dp(10));
     p.setColor(0xFFD1FAE5);
-    cv.drawText(num(racePosition())+"/"+num(rivalSorted.size()+1)
-     +"  •  ≤"+num(RIVAL_GAP_SHOW_M)+" m",px2+pw2-dp(9),py2+dp(16),p);
+    cv.drawText(num(racePosition())+"/"+num(rivalSorted.size()+1),px2+pw2-dp(7),py2+dp(14),p);
     int idx=0;boolean youDrawn=false;
     for(int rank=1;rank<=rivalSorted.size()+1;rank++){
      TrafficCar rv=idx<rivalSorted.size()?rivalSorted.get(idx):null;
      boolean you=!youDrawn&&(rv==null||rivalGapM(rv)<=0);
      if(!you)idx++;
-     float ry=py2+dp(24)+rowH*(rank-1);
+     float ry=py2+dp(20)+rowH*(rank-1);
      if(you){
       youDrawn=true;
       p.setColor(0x33FFD700);
       cv.drawRoundRect(px2+dp(4),ry+dp(1),px2+pw2-dp(4),ry+rowH-dp(1),
        dp(6),dp(6),p);
       p.setTextAlign(Paint.Align.LEFT);
-      p.setTextSize(compact?dp(11):dp(12.5f));
+      p.setTextSize(dp(10.5f));
       p.setColor(0xFFFFFFFF);
       cv.drawText(num(rank)+". "+t("আপনি","You"),
-       px2+dp(10),ry+rowH-dp(5),p);
+       px2+dp(7),ry+rowH-dp(4),p);
       p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xFFFFD700);
       cv.drawText("🏁 "+num(Math.max(0,RACE_FINISH_M-(int)rDistance))+" m",
-       px2+pw2-dp(9),ry+rowH-dp(5),p);
+       px2+pw2-dp(7),ry+rowH-dp(4),p);
      }else{
       p.setColor(rv.color);
-      cv.drawCircle(px2+dp(14),ry+rowH/2,dp(4.5f),p);
+      cv.drawCircle(px2+dp(11),ry+rowH/2,dp(3.5f),p);
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));
       p.setColor(0xFFFFFFFF);
-      cv.drawCircle(px2+dp(14),ry+rowH/2,dp(4.5f),p);
+      cv.drawCircle(px2+dp(11),ry+rowH/2,dp(3.5f),p);
       p.setStyle(Paint.Style.FILL);
       p.setTextAlign(Paint.Align.LEFT);
-      p.setTextSize(compact?dp(11):dp(12.5f));
+      p.setTextSize(dp(10.5f));
       p.setColor(0xFFFFFFFF);
       cv.drawText(num(rank)+". "+rivalName(rv),
-       px2+dp(23),ry+rowH-dp(5),p);
+       px2+dp(18),ry+rowH-dp(4),p);
       p.setTextAlign(Paint.Align.RIGHT);
       p.setColor(rivalGapM(rv)>0?0xFFFCA5A5:0xFF6EE7B7);
-      cv.drawText(rivalGapText(rv),px2+pw2-dp(9),ry+rowH-dp(5),p);}}
+      cv.drawText(rivalGapShort(rv),px2+pw2-dp(7),ry+rowH-dp(4),p);}}
     p.setTextAlign(Paint.Align.CENTER);}}
   // ---- vertical FUEL bar, left hand side ----
   // v6.1 (user screenshot): panel centre at the marked spot,
@@ -7658,7 +7657,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     // v4.4: speed white streak lines beside the car REMOVED
     // (user request) — cleaner view, less eye strain.
     // ---- traffic + coins, far to near ----
-    raceSorted.clear();raceSorted.addAll(traffic);
+    raceSorted.clear();raceSorted.addAll(traffic);rivalLabelRects.clear();
     Collections.sort(raceSorted,(a,b)->Float.compare(a.y,b.y));
     List<TrafficCar> sorted=raceSorted;
     for(TrafficCar it:sorted){try{
@@ -7791,7 +7790,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setColor(0xFF92400E);cv.drawText("★",sx,sy+r*0.36f,p);
       p.setTypeface(Typeface.DEFAULT);
      }else{
-      float vw=W*0.148f*sc*vehScaleW(it)/0.96f;
+      float vw=W*0.124f*sc*vehScaleW(it)/0.96f;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       float doorOpen=0f;
       if(it.type==3&&it.doorStartMs>0){
@@ -7810,18 +7809,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
         p.setColor(red?0xFF3B82F6:0xFFEF4444);
         cv.drawCircle(sx+vw*0.22f,sy-vw*0.52f,Math.max(dp(4),vw*0.10f),p);
         p.setColor(0xFFFFFFFF);cv.drawText("POLICE",sx,sy+vw*0.10f,p);}
-       else{String label="🏁 "+rivalName(it)+" • "+rivalGapText(it);
-        p.setTextSize(Math.max(dp(10.5f),Math.min(dp(13),vw*0.20f)));
-        float lw=p.measureText(label)+dp(16),lh=dp(20);
+       else{String label=rivalName(it)+" "+rivalGapShort(it);
+        p.setTextSize(dp(10.5f));
+        float lw=p.measureText(label)+dp(12),lh=dp(17);
         float lx=Math.max(lw/2+dp(4),Math.min(W-lw/2-dp(4),sx));
-        float ly=Math.max(lh/2+dp(4),sy-vw*0.62f);
+        float ly=Math.max(lh/2+dp(4),sy-vw*0.60f);
+        // stack labels upward instead of overlapping each other
+        for(int guard=0;guard<6;guard++){boolean hit=false;
+         for(RectF q:rivalLabelRects)if(Math.abs(q.centerX()-lx)<(q.width()+lw)/2+dp(3)
+          &&Math.abs(q.centerY()-ly)<lh+dp(3)){hit=true;break;}
+         if(!hit)break;ly-=lh+dp(3);if(ly<lh/2+dp(4)){ly=lh/2+dp(4);break;}}
+        rivalLabelRects.add(new RectF(lx-lw/2,ly-lh/2,lx+lw/2,ly+lh/2));
         p.setColor(0xE6021F16);
         cv.drawRoundRect(lx-lw/2,ly-lh/2,lx+lw/2,ly+lh/2,dp(10),dp(10),p);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.6f));
         p.setColor(0xFFFFD700);
         cv.drawRoundRect(lx-lw/2,ly-lh/2,lx+lw/2,ly+lh/2,dp(10),dp(10),p);
         p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);
-        cv.drawText(label,lx,ly+dp(4.5f),p);}
+        cv.drawText(label,lx,ly+dp(3.5f),p);}
        p.setTypeface(Typeface.DEFAULT);}
       if(it.type==3&&it.y>-0.17f){
        // No big floating label over the truck. A small red arrow
@@ -7917,7 +7922,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     // the same depth (traffic ~0.185W there) so the road ahead and
     // the passable gap stay clearly visible ----
     float px=perspX(carX,0.84f,W),py=perspY(0.84f,H);
-    float pw=W*0.142f;
+    float pw=W*0.118f;
     float tilt=Math.max(-dp(8),Math.min(dp(8),carVelX*dp(9)));
     if(rRunning&&!rPaused&&rSpeedFrac>0.25f){
      for(int i=0;i<5;i++){float age=((now/90+i*37)%100)/100f;
@@ -8954,7 +8959,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_racing",0))
    +"\n"+t("Car Racing Points: ","Car Racing points: ")
    +num(gamePoints("racing"))
-   +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())
+   +"\n"+t("মোট Points: ","Total points: ")+num(profilePoints())
    +" (Level "+num(level())+")"
    +(missionMsg.isEmpty()?"":"\n"+missionMsg)
    +(weeklyMsg.isEmpty()?"":"\n"+weeklyMsg)+levelUpLine();
@@ -9376,6 +9381,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    {"calm",t("🌿 Calm (Built-in)","🌿 Calm (built-in)"),t("শান্ত সুর, App-এর ভেতরেই তৈরি","Calm loop, made inside the app")},
    {"arcade",t("🕹 Arcade (Built-in)","🕹 Arcade (built-in)"),t("মজার Arcade সুর","Fun arcade loop")},
    {"focus",t("🎯 Focus (Built-in)","🎯 Focus (built-in)"),t("গভীর, মনোযোগের সুর","Deep focus loop")},
+   {"drive",t("🏎️ Drive (Built-in)","🏎️ Drive (built-in)"),t("Racing-এর জন্য জোরালো Beat ও Bass","Strong beat and bass for racing")},
+   {"night",t("🌙 Night Drive (Built-in)","🌙 Night Drive (built-in)"),t("রাতের শান্ত Synth সুর","Calm night synth melody")},
+   {"energy",t("⚡ Energy (Built-in)","⚡ Energy (built-in)"),t("দ্রুত, উত্তেজনাপূর্ণ Game সুর","Fast, exciting game music")},
    {"custom",t("🎵 আমার Playlist","🎵 My Playlist"),
     tracks.length()>0?t("Playlist-এ ","")+num(tracks.length())+t("টি গান — গেমে একটার পর একটা বাজবে"," song(s) — they play one after another in games")
      :t("এখনো গান নেই — নিচে একসঙ্গে অনেক গান যোগ করুন","No songs yet — add many songs at once below")}};
@@ -9621,7 +9629,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(k.equals("accent")||k.equals("text_scale")||k.equals("auto_lock_min")||k.equals("racing_mode")
    ||k.equals("quiz_question_count")||k.equals("effect_volume")||k.equals("music_volume")
    ||k.equals("snake_speed")||k.equals("racing_control"))return true;
-  return k.matches("^(total_points|points_[a-z]+|played_[a-z]+|best_[a-z0-9_]+|streak|best_streak|hint_used|earn_count_[a-z]+|stat_[a-z0-9_]+|hint_used_[a-z]+)$")
+  return k.matches("^(profile_total_points|total_points|points_[a-z]+|played_[a-z]+|best_[a-z0-9_]+|streak|best_streak|hint_used|earn_count_[a-z]+|stat_[a-z0-9_]+|hint_used_[a-z]+)$")
    ||k.matches("^earn_day_[a-z]+$");}
  /** Validate + sanitise everything BEFORE touching current data, so a
      corrupt/tampered backup can never half-wipe the app. */
@@ -9650,7 +9658,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(k.equals("effect_volume")||k.equals("music_volume")){
     if(v instanceof Number)clean.put(k,Math.max(0,Math.min(100,((Number)v).intValue())));continue;}
    if(k.equals("sound_style")){if(v instanceof String&&Arrays.asList("classic","chime","arcade","soft","alert","custom").contains(v))clean.put(k,v);continue;}
-   if(k.equals("bg_music")){if(v instanceof String&&Arrays.asList("off","calm","arcade","focus","custom").contains(v))clean.put(k,v);continue;}
+   if(k.equals("bg_music")){if(v instanceof String&&Arrays.asList("off","calm","arcade","focus","drive","night","energy","custom").contains(v))clean.put(k,v);continue;}
    if(BACKUP_STRING_KEYS.contains(k)||k.startsWith("earn_day_")||k.startsWith("hint_day_")
      ||k.startsWith("save_")){
     if(v instanceof String&&((String)v).length()<=20000){

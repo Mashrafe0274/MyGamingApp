@@ -2,7 +2,7 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 6.7 (versionCode 58)
+- **Version:** 6.8 (versionCode 59)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -111,7 +111,7 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   ছোট Edit বোতাম → এক পেজে নাম/Bio/Gallery ছবি (Photo Picker), এক Save
 - Settings: ভাষা বাংলা/English, Theme, Accent, Text Size,
   Sound (৫টি Built-in Style + Gallery/File থেকে নিজের Custom Sound,
-  প্রতিটিতে ▶ শুনুন Preview) ও Background Song (৩টি Built-in Loop
+  প্রতিটিতে ▶ শুনুন Preview) ও Background Song (৬টি আলাদা Built-in Track — Calm Piano, Arcade Chiptune, Focus Drone/Bell, Drive Rock, Night Lo-fi, Energy EDM; সব স্পষ্ট শোনা যায়
   Previewসহ, অথবা একসঙ্গে অনেক গান যোগ করে নিজের Playlist —
   Shuffle/Repeat, সাজানো/মোছা, গেমে একটার পর একটা) — দুটোই শুধু
   গেমের ভেতরে বাজে; App-এর অন্য কোথাও কোনো Option-এ Click করলে কোনো
@@ -361,3 +361,6 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
 - গেমে Playlist একটার পর একটা বাজে; গানের নামে চাপ দিলে সেই গান
   থেকে শুরু হয়। আগের একটা নিজের গান থাকলে সেটা নিজে Playlist-এ
   চলে আসবে — কিছু হারাবে না
+
+
+**v6.8:** Sound Preview ঠিক (MediaPlayer দিয়ে বাজে), Profile-এর মোট Points/Level Swap-এ কখনো কমে না (Swap Balance আলাদা), ৬টি আলাদা Background Music Track, ছোট Rival Panel/Label, ছোট গাড়ি ও Compact Fuel Distance।
