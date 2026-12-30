@@ -653,27 +653,63 @@ public class MainActivity extends Activity{
    GARAGE_COLORS[Math.max(0,Math.min(GARAGE_COLORS.length-1,colorIdx))],
    type,designIdx,stickerIdx);}
  void showGarage(){showGarage(null);}
- void showGarageFor(String game){garageFocus=game;showGarage();}
+ void showGarageFor(String game){garageFocus=game;showGarage("setup_"+game);}
  void showGarage(String from){
+  if(!"garage".equals(screen)&&(from==null||"coinshop".equals(from)))
+   garageFocus="racing";
   if(from!=null)garageReturnScreen=from;
   else if(!"garage".equals(screen))garageReturnScreen=screen;
   stopTimers();screen="garage";backTo=()->returnToScreen(garageReturnScreen);palette();
   LinearLayout l=col();
   compactTitle(l,t("🛠️ Garage — Skin/Design কিনুন","🛠️ Garage — skins & designs"),
    ()->returnToScreen(garageReturnScreen));
+  // v7.2: three separate game tabs at the top; each tab contains
+  // only that game's items.
+  LinearLayout tabs=row();tabs.setGravity(Gravity.CENTER_VERTICAL);
+  String[][] tabDefs={{"racing","🏎️ Car"},{"snake","🐍 Snake"},
+   {"tictactoe","❌⭕ Tic Tac Toe"}};
+  for(int i=0;i<tabDefs.length;i++){final String tab=tabDefs[i][0];
+   boolean selected=tab.equals(garageFocus);
+   Button b=btn((selected?"✅ ":"")+tabDefs[i][1],selected);
+   b.setLayoutParams(new LinearLayout.LayoutParams(0,dp(48),1f));
+   b.setPadding(dp(4),dp(4),dp(4),dp(4));setTextDp(b,13f);
+   b.setContentDescription(tabDefs[i][1]+" Garage");
+   b.setOnClickListener(v->{if(!tab.equals(garageFocus)){
+    garageFocus=tab;showGarage(garageReturnScreen);}});
+   tabs.addView(b);if(i<tabDefs.length-1)addHGap(tabs,7);}
+  LinearLayout.LayoutParams tabsLp=new LinearLayout.LayoutParams(-1,-2);
+  tabsLp.setMargins(0,0,0,dp(10));tabs.setLayoutParams(tabsLp);l.addView(tabs);
   LinearLayout c=card();c.setPadding(dp(10),dp(8),dp(10),dp(8));
   LinearLayout head=row();
-  Views.CarPreview hero=carPreview(garageTypeIdx(),garageColorIdx(),
-   garageDesignIdx(),sp().getInt("garage_sticker",0));
+  View hero;
+  if("snake".equals(garageFocus)){
+   int[] cols=snakeSkinColorsFor(sp().getInt("snake_skin",0));
+   hero=new Views.SkinPreview(this,cols[0],cols[1]);
+   hero.setContentDescription(t("আপনার বর্তমান Snake Skin","Your current Snake skin"));
+  }else if("tictactoe".equals(garageFocus)){
+   int[] cols=tttThemeColorsFor(sp().getInt("ttt_theme",0));
+   hero=new Views.ThemePreview(this,cols[0],cols[1]);
+   hero.setContentDescription(t("আপনার বর্তমান Tic Tac Toe Theme","Your current Tic Tac Toe theme"));
+  }else{
+   hero=carPreview(garageTypeIdx(),garageColorIdx(),
+    garageDesignIdx(),sp().getInt("garage_sticker",0));
+   hero.setContentDescription(t("আপনার বর্তমান গাড়ি","Your current car"));
+  }
   hero.setLayoutParams(new LinearLayout.LayoutParams(dp(128),dp(82)));
-  hero.setContentDescription(t("আপনার বর্তমান গাড়ি","Your current car"));
   head.addView(hero);addHGap(head,9);
   LinearLayout ht=col();ht.setLayoutParams(weight());
   TextView coinTv=tv("🪙 "+t("Garage Coin: ","Garage coins: ")+num(garageCoins()),
    16,ACCENT,true);coinTv.setSingleLine(false);ht.addView(coinTv);
-  TextView cur=tv(garageTypeNames()[garageTypeIdx()]+" • "
-   +garageColorNames()[garageColorIdx()]+" • "
-   +garageDesignNames()[garageDesignIdx()],12.5f,TEXT,true);
+  String current="snake".equals(garageFocus)
+   ?snakeSkinNames()[Math.max(0,Math.min(snakeSkinNames().length-1,
+     sp().getInt("snake_skin",0)))]
+   :"tictactoe".equals(garageFocus)
+   ?tttThemeNames()[Math.max(0,Math.min(tttThemeNames().length-1,
+     sp().getInt("ttt_theme",0)))]
+   :garageTypeNames()[garageTypeIdx()]+" • "
+    +garageColorNames()[garageColorIdx()]+" • "
+    +garageDesignNames()[garageDesignIdx()];
+  TextView cur=tv(current,12.5f,TEXT,true);
   cur.setSingleLine(false);cur.setEllipsize(null);ht.addView(cur);
   TextView disc=tv(shopDiscountLine(),12,ACCENT,true);
   disc.setSingleLine(false);disc.setEllipsize(null);ht.addView(disc);
@@ -774,10 +810,10 @@ public class MainActivity extends Activity{
       "ttt_theme",refresh)));}
    addShopGrid(l,items);}
   };
-  // Opened from a game's setup: that game's skins show first.
-  if("snake".equals(garageFocus)){snakeSection.run();carSections.run();tttSection.run();}
-  else if("tictactoe".equals(garageFocus)){tttSection.run();carSections.run();snakeSection.run();}
-  else{carSections.run();snakeSection.run();tttSection.run();}
+  // Only the selected tab's items are shown.
+  if("snake".equals(garageFocus)){snakeSection.run();scaffold(l,"games");return;}
+  if("tictactoe".equals(garageFocus)){tttSection.run();scaffold(l,"games");return;}
+  carSections.run();
   setupLabel(l,t("🔤 গাড়িতে আপনার নাম (Number Plate)","🔤 Your name on the car (plate)"));
   EditText nameIn=input(t("নাম লিখুন (সর্বোচ্চ ৮ অক্ষর)","Your name (max 8 letters)"),false,false);
   nameIn.setText(carPlateName());nameIn.setFilters(new InputFilter[]{

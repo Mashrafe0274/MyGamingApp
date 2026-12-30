@@ -2,7 +2,7 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 7.0 (versionCode 61)
+- **Version:** 7.2 (versionCode 63)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -381,3 +381,6 @@ Spin Wheel ৩০ বার) আর 🛠️ Garage ও Collection (৩ ধরন
 ১,০০০ Coin/এক রেসে ১০,০০০ মিটার/১০০ Overtake, Points ২৫,০০,০০০,
 Streak ৭৩০ দিন, Level ৭৫, মোট ৩,০০০ গেম, সব গেমে ১০০ বার করে ও ৩৬৫
 দিন খেলার Badge। নতুন Badge আনলক হলেই আগের মতো Points বোনাস পাওয়া যাবে।
+
+
+**v7.2:** 🛠️ Garage-এর উপরে আলাদা **🏎️ Car / 🐍 Snake / ❌⭕ Tic Tac Toe** ট্যাব — প্রতিটি ট্যাবের ভেতরে শুধু সেই গেমের Skin/Design/Theme/গাড়ির জিনিস থাকবে। কোনো গেমের Setup থেকে Garage খুললে সেই গেমের ট্যাবই প্রথমে খুলবে।
