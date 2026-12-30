@@ -1,10 +1,15 @@
 package com.mashrafe.mygamingapp;
-import android.app.*;import android.content.*;import android.os.Build;
+import android.app.*;import android.content.*;import android.content.res.Configuration;import android.os.Build;
 import java.text.SimpleDateFormat;import java.util.*;
 public class Prefs{
  public static SharedPreferences sp(Context c){return c.getSharedPreferences("settings",Context.MODE_PRIVATE);}
  public static boolean bn(Context c){return sp(c).getBoolean("bn",true);}
- public static String theme(Context c){return sp(c).getString("theme","dark");}
+ public static String themeRaw(Context c){return sp(c).getString("theme","dark");}
+ public static String theme(Context c){String t=themeRaw(c);
+  if("system".equals(t)){int night=c.getResources().getConfiguration().uiMode
+    &Configuration.UI_MODE_NIGHT_MASK;
+   return night==Configuration.UI_MODE_NIGHT_YES?"dark":"light";}
+  return t;}
  public static int accent(Context c){return sp(c).getInt("accent",0);}
  public static boolean autoUpdate(Context c){return sp(c).getBoolean("auto_update",true);}
  public static boolean notifications(Context c){return sp(c).getBoolean("notifications",true);}
