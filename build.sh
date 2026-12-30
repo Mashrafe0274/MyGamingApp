@@ -64,8 +64,7 @@ fi
 EXPECTED_CERT_SHA256="f4184274105d46437ed7eefc5f2d785a213e8b53297ace88ed59cd32a597c61a"
 ACTUAL_CERT_SHA256="$("$BT/apksigner" verify --print-certs MyGamingApp.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
 echo "signer SHA-256: $ACTUAL_CERT_SHA256"
-if [ -n "$EXPECTED_CERT_SHA256" ] && [ "$EXPECTED_CERT_SHA256" != "f4184274105d46437ed7eefc5f2d785a213e8b53297ace88ed59cd32a597c61a" ] \
-   && [ "${ALLOW_NEW_KEYSTORE:-0}" != "1" ] && [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+if [ -n "$EXPECTED_CERT_SHA256" ] && [ "${ALLOW_NEW_KEYSTORE:-0}" != "1" ] && [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
   echo "ERROR: signer certificate changed! expected $EXPECTED_CERT_SHA256 actual $ACTUAL_CERT_SHA256" >&2
   exit 1
 fi

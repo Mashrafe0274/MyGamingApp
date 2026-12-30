@@ -6,12 +6,13 @@ public class Views{
   int accent; public Logo(Context c,int accent){super(c);this.accent=accent;}
   protected void onDraw(Canvas cv){super.onDraw(cv);float w=getWidth(),h=getHeight(),s=Math.min(w,h);
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   p.setColor(0xFF032116);cv.drawRoundRect(0,0,w,h,s*0.28f,s*0.28f,p);
+   p.setShader(new LinearGradient(0,0,w,h,new int[]{0xFF0B4229,0xFF032116,0xFF120B02},null,Shader.TileMode.CLAMP));cv.drawRoundRect(0,0,w,h,s*0.28f,s*0.28f,p);p.setShader(null);
+   p.setColor(0x33FFD700);cv.drawCircle(w*0.82f,h*0.16f,s*0.20f,p);p.setColor(0x2210B981);cv.drawCircle(w*0.14f,h*0.86f,s*0.24f,p);
    p.setColor(accent);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*0.05f);
    cv.drawRoundRect(s*0.04f,s*0.04f,w-s*0.04f,h-s*0.04f,s*0.24f,s*0.24f,p);p.setStyle(Paint.Style.FILL);
    // controller body
    RectF body=new RectF(w*0.11f,h*0.32f,w*0.89f,h*0.68f);
-   p.setColor(0xFFFFD700);cv.drawRoundRect(body,s*0.17f,s*0.17f,p);
+   p.setShader(new LinearGradient(body.left,body.top,body.right,body.bottom,new int[]{0xFFFFF3C4,0xFFFFD700,0xFFB8860B},null,Shader.TileMode.CLAMP));cv.drawRoundRect(body,s*0.17f,s*0.17f,p);p.setShader(null);
    p.setColor(0xFFFFFFFF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(s*0.035f);
    cv.drawRoundRect(body,s*0.17f,s*0.17f,p);p.setStyle(Paint.Style.FILL);
    p.setColor(0xFF07301E);RectF inner=new RectF(w*0.16f,h*0.37f,w*0.84f,h*0.63f);cv.drawRoundRect(inner,s*0.12f,s*0.12f,p);
@@ -28,19 +29,19 @@ public class Views{
   }
  }
  public static class Bars extends View{
-  List<String> labels;List<Integer> values;int accent,textCol,mutedCol;boolean bn;
+  List<String> labels;List<Integer> values;int accent,textCol,mutedCol;boolean bn;long startMs=0;
   public Bars(Context c,List<String> l,List<Integer> v,int a,int t,int m,boolean bn){super(c);labels=l;values=v;accent=a;textCol=t;mutedCol=m;this.bn=bn;}
   protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),dp(170));}
   int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
-  protected void onDraw(Canvas cv){super.onDraw(cv);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  protected void onDraw(Canvas cv){super.onDraw(cv);if(startMs==0)startMs=System.currentTimeMillis();float anim=Math.min(1f,(System.currentTimeMillis()-startMs)/650f);anim=1f-(1f-anim)*(1f-anim);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
    int max=1;for(int v:values)max=Math.max(max,v);
    float W=getWidth(),H=getHeight(),base=H-dp(32),top=dp(24);
    p.setColor(mutedCol);p.setStrokeWidth(dp(1));cv.drawLine(dp(8),base,W-dp(8),base,p);
    int n=Math.max(1,values.size());float slot=(W-dp(16))/n,bw=Math.min(dp(46),slot*0.55f);
    p.setTextAlign(Paint.Align.CENTER);
-   for(int i=0;i<values.size();i++){float cx=dp(8)+slot*i+slot/2;float bh=(base-top)*values.get(i)/max;
-    p.setColor(accent);float drawH=Math.max(bh,dp(3));
-    RectF r=new RectF(cx-bw/2,base-drawH,cx+bw/2,base);cv.drawRoundRect(r,dp(6),dp(6),p);
+   for(int i=0;i<values.size();i++){float cx=dp(8)+slot*i+slot/2;float bh=(base-top)*values.get(i)/max*anim;
+    int[] cols={0xFF10B981,0xFFA78BFA,0xFF38BDF8,0xFFF59E0B};p.setShader(new LinearGradient(0,base-bh,0,base,cols[i%cols.length],accent,Shader.TileMode.CLAMP));float drawH=Math.max(bh,dp(3));
+    RectF r=new RectF(cx-bw/2,base-drawH,cx+bw/2,base);cv.drawRoundRect(r,dp(8),dp(8),p);p.setShader(null);
     p.setColor(textCol);p.setTextSize(dp(13));p.setTypeface(Typeface.DEFAULT_BOLD);
     cv.drawText(Prefs.num(getContext(),String.valueOf(values.get(i))),cx,base-Math.max(bh,dp(3))-dp(6),p);
     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));p.setColor(textCol);
@@ -61,7 +62,7 @@ public class Views{
    int alpha=t>3?Math.max(0,(int)(255*(4-t))):255;
    for(float[] a:parts){float y=((a[1]+t*a[2])%1.2f)*getHeight();float x=a[0]*getWidth()+ (float)Math.sin(t*3+a[3])*dp(8);
     p.setColor(COLS[(int)a[4]]);p.setAlpha(alpha);cv.save();cv.translate(x,y);cv.rotate(a[3]+t*180);
-    cv.drawRect(-dp(4),-dp(2),dp(4),dp(2),p);cv.restore();}
-   if(t<4)postInvalidateDelayed(33);}
+    if(((int)a[4])%3==0)cv.drawCircle(0,0,dp(3.5f),p);else if(((int)a[4])%3==1)cv.drawRect(-dp(4),-dp(2),dp(4),dp(2),p);else{Path star=new Path();star.moveTo(0,-dp(5));star.lineTo(dp(2),-dp(1));star.lineTo(dp(5),0);star.lineTo(dp(2),dp(2));star.lineTo(0,dp(5));star.lineTo(-dp(2),dp(2));star.lineTo(-dp(5),0);star.lineTo(-dp(2),-dp(1));star.close();cv.drawPath(star,p);}cv.restore();}
+   if(t<4)postInvalidateDelayed(16);}
  }
 }

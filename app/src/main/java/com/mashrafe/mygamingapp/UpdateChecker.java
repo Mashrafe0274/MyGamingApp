@@ -64,16 +64,17 @@ public class UpdateChecker {
         Prefs.sp(c).edit()
             .remove("pending_version").remove("pending_changelog")
             .remove("pending_apk_url").remove("pending_digest")
-            .remove("pending_size")
-            .apply();
+            .remove("pending_size").apply();
+        Prefs.cancelNotification(c,7401);
     }
     public static List<String> changelogItems(Context c){
         List<String> out=new ArrayList<>();
         String body=Prefs.sp(c).getString("pending_changelog","");
         String decoded=decodeChangelog(body);
         if(decoded!=null)
-            for(String line:decoded.split("\n"))
-                if(!line.trim().isEmpty()) out.add(line.trim());
+            for(String line:decoded.split("\n")){
+                String t=line.trim().replaceFirst("^[0-9\u09E6-\u09EF]+[.)]\\s*","");
+                if(!t.isEmpty()) out.add(t);}
         return out;
     }
     /** Decode MSC1 block; null if absent/invalid. */
@@ -125,6 +126,7 @@ public class UpdateChecker {
             return;
         }
         final Context app=ctx.getApplicationContext();
+        Prefs.sp(app).edit().putLong("last_update_attempt",System.currentTimeMillis()).apply();
         try{
             boolean bn=Prefs.bn(app);
             lastError="";
@@ -234,7 +236,7 @@ public class UpdateChecker {
             status="update";
             msg=(bn?"নতুন Version ":"New version ")+ver
                 +(bn?" পাওয়া গেছে!":" available!");
-            if(!manual&&!ver.equals(
+            if(!ver.equals(
                     Prefs.sp(app).getString("notified_version",""))){
                 boolean sent=Prefs.notify(app,Prefs.CH_UPDATES,7401,
                     "My Gaming App "+ver,msg);
@@ -301,6 +303,12 @@ public class UpdateChecker {
                 File dir=new File(app.getFilesDir(),"updates");
                 if(!dir.exists()) dir.mkdirs();
                 File out=new File(dir,ASSET); outFile=out;
+                // Reuse an already-downloaded, fully verified APK
+                // (e.g. after granting install permission) — no re-download.
+                if(out.exists()&&out.length()>10000&&verify(app,out)==null){
+                    if(cb!=null){cb.onProgress(100);cb.onDone(out,null);}
+                    return;
+                }
                 HttpURLConnection con=(HttpURLConnection)
                     new URL(url).openConnection();
                 con.setConnectTimeout(15000); con.setReadTimeout(60000);

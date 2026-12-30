@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 <string name="app_name">My Gaming App</string>
-<string name="changelog_v19">১. 🎨 সব Icon এখন Dark, Mid, Light — সব Mode-এই একদম স্পষ্ট — সাদা Plate-এর উপর Icon, চারপাশে গাঢ় Frame ও সোনালি Border, তাই Background-এর রঙের সঙ্গে মিশে যাবে না\n২. 👑 Gold/Member Card-এর Crown Icon-এর সোনালি-উপর-সোনালি সমস্যা ঠিক হয়েছে\n৩. 🏆 Achievements এখন দুই Column-এ — প্রতিটি গেমের Section-এ Badge পাশাপাশি, ছোট ও সহজে দেখা যায়</string>
 </resources>
