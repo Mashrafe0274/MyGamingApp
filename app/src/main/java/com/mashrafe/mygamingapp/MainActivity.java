@@ -2782,54 +2782,132 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFFFFD700);
    cv.drawRoundRect(dp(2),dp(2),getWidth()-dp(2),getHeight()-dp(2),dp(18),dp(18),p);
    p.setStyle(Paint.Style.FILL);
-   // food: glowing apple with expanding rings + highlight
+   // food: realistic glossy apple — shadow, body shading, stem, leaf
    long now=System.currentTimeMillis();
    float fx=(food.x+0.5f)*cell,fy=(food.y+0.5f)*cell;
-   float pulse=0.44f+0.07f*(float)Math.sin(now/180.0);
-   p.setColor(0x66FB7185);cv.drawCircle(fx,fy,cell*pulse,p);
-   if(animOn()){float ring=((now%900)/900f);
-    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));
-    p.setColor(Color.argb((int)(170*(1-ring)),0xFB,0x71,0x85));
-    cv.drawCircle(fx,fy,cell*(0.4f+0.55f*ring),p);p.setStyle(Paint.Style.FILL);}
-   p.setShader(new RadialGradient(fx-cell*0.12f,fy-cell*0.14f,cell*0.42f,
-    new int[]{0xFFFECDD3,0xFFFB7185,0xFFE11D48},null,Shader.TileMode.CLAMP));
-   cv.drawCircle(fx,fy,cell*0.41f,p);p.setShader(null);
-   p.setColor(0xFF10B981);cv.drawCircle(fx+cell*0.14f,fy-cell*0.30f,cell*0.15f,p);
-   p.setColor(0xAAFFFFFF);cv.drawCircle(fx-cell*0.13f,fy-cell*0.15f,cell*0.09f,p);
-   // snake: glossy gradient body, white rim, shine, eyes + tongue
+   float bob=animOn()?cell*0.03f*(float)Math.sin(now/260.0):0;
+   p.setColor(0x55000000);cv.drawOval(fx-cell*0.34f,fy+cell*0.30f,fx+cell*0.34f,fy+cell*0.46f,p);
+   if(animOn()){float ring=((now%1100)/1100f);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
+    p.setColor(Color.argb((int)(140*(1-ring)),0xFB,0x71,0x85));
+    cv.drawCircle(fx,fy+bob,cell*(0.42f+0.42f*ring),p);p.setStyle(Paint.Style.FILL);}
+   Path apple=new Path();
+   apple.moveTo(fx,fy-cell*0.30f+bob);
+   apple.cubicTo(fx-cell*0.16f,fy-cell*0.42f+bob,fx-cell*0.44f,fy-cell*0.34f+bob,fx-cell*0.42f,fy-cell*0.02f+bob);
+   apple.cubicTo(fx-cell*0.40f,fy+cell*0.30f+bob,fx-cell*0.16f,fy+cell*0.44f+bob,fx,fy+cell*0.40f+bob);
+   apple.cubicTo(fx+cell*0.16f,fy+cell*0.44f+bob,fx+cell*0.40f,fy+cell*0.30f+bob,fx+cell*0.42f,fy-cell*0.02f+bob);
+   apple.cubicTo(fx+cell*0.44f,fy-cell*0.34f+bob,fx+cell*0.16f,fy-cell*0.42f+bob,fx,fy-cell*0.30f+bob);
+   apple.close();
+   p.setShader(new RadialGradient(fx-cell*0.16f,fy-cell*0.18f+bob,cell*0.62f,
+    new int[]{0xFFFFC4C4,0xFFF43F5E,0xFF9F1239},new float[]{0f,0.45f,1f},Shader.TileMode.CLAMP));
+   cv.drawPath(apple,p);p.setShader(null);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2.5f));p.setColor(0xFF6B3410);
+   p.setStrokeCap(Paint.Cap.ROUND);
+   cv.drawLine(fx,fy-cell*0.30f+bob,fx+cell*0.07f,fy-cell*0.50f+bob,p);
+   p.setStyle(Paint.Style.FILL);
+   p.setShader(new LinearGradient(fx,fy-cell*0.52f+bob,fx+cell*0.34f,fy-cell*0.30f+bob,
+    new int[]{0xFF86EFAC,0xFF16A34A},null,Shader.TileMode.CLAMP));
+   Path leaf=new Path();leaf.moveTo(fx+cell*0.05f,fy-cell*0.44f+bob);
+   leaf.quadTo(fx+cell*0.30f,fy-cell*0.58f+bob,fx+cell*0.38f,fy-cell*0.34f+bob);
+   leaf.quadTo(fx+cell*0.18f,fy-cell*0.26f+bob,fx+cell*0.05f,fy-cell*0.44f+bob);leaf.close();
+   cv.drawPath(leaf,p);p.setShader(null);
+   p.setColor(0xB3FFFFFF);cv.drawOval(fx-cell*0.30f,fy-cell*0.28f+bob,fx-cell*0.12f,fy+cell*0.02f+bob,p);
+   // ---- realistic snake: smooth tapered body along interpolated spine,
+   // scale arcs + dorsal stripe, oriented head, eyes, flicking forked tongue
    float sFrac=(!animOn()||sPaused||sOver||!sRunning||prevSnake.isEmpty())?1f
     :Math.max(0f,Math.min(1f,(now-sLastStepMs)/(float)SNAKE_MS[sSpeed]));
-   int idx=0;for(Point sp2:snake){float inset=idx==0?1f:1.6f;
-    Point pv=idx<prevSnake.size()?prevSnake.get(idx):prevSnake.getLast();
-    float gx=pv.x+(sp2.x-pv.x)*sFrac,gy=pv.y+(sp2.y-pv.y)*sFrac;
-    p.setColor(0x66000000);cv.drawRoundRect(gx*cell+inset+dp(1),gy*cell+inset+dp(2),(gx+1)*cell-inset+dp(1),(gy+1)*cell-inset+dp(2),cell*0.34f,cell*0.34f,p);
-    p.setShader(new LinearGradient(gx*cell,gy*cell,(gx+1)*cell,(gy+1)*cell,
-     idx==0?new int[]{0xFFFFF7CC,0xFFFFD700,0xFFF59E0B}
-      :new int[]{blend(0xFFD9F99D,0xFF84CC16,Math.min(0.45f,idx*0.03f)),
-        blend(0xFF4ADE80,0xFF15803D,Math.min(0.45f,idx*0.03f))},
-     null,Shader.TileMode.CLAMP));
-    cv.drawRoundRect(gx*cell+inset,gy*cell+inset,(gx+1)*cell-inset,(gy+1)*cell-inset,cell*0.34f,cell*0.34f,p);p.setShader(null);
-    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,dp(1)*0.7f));
-    p.setColor(0xFFFFFFFF);
-    cv.drawRoundRect(gx*cell+inset,gy*cell+inset,(gx+1)*cell-inset,(gy+1)*cell-inset,cell*0.34f,cell*0.34f,p);
+   int nSeg=snake.size();
+   float[] sx=new float[Math.max(1,nSeg)],sy=new float[Math.max(1,nSeg)];
+   for(int i=0;i<nSeg;i++){Point cur=snake.get(i);
+    Point pv=prevSnake.isEmpty()?cur:(i<prevSnake.size()?prevSnake.get(i):prevSnake.getLast());
+    sx[i]=(pv.x+(cur.x-pv.x)*sFrac+0.5f)*cell;
+    sy[i]=(pv.y+(cur.y-pv.y)*sFrac+0.5f)*cell;}
+   if(nSeg>0){
+    p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+    // soft shadow under body
+    p.setStyle(Paint.Style.STROKE);p.setColor(0x50000000);
+    for(int i=nSeg-1;i>0;i--){float t=(float)i/Math.max(1,nSeg-1);
+     p.setStrokeWidth(cell*(0.86f-0.52f*t));
+     cv.drawLine(sx[i]+dp(2),sy[i]+dp(3),sx[i-1]+dp(2),sy[i-1]+dp(3),p);}
+    // body segments tail -> head, tapering, green gradient by position
+    for(int i=nSeg-1;i>0;i--){float t=(float)i/Math.max(1,nSeg-1);
+     float wdt=cell*(0.88f-0.54f*t);
+     p.setShader(new LinearGradient(sx[i],sy[i]-wdt/2,sx[i],sy[i]+wdt/2,
+      new int[]{blend(0xFFBBF7D0,0xFF4ADE80,t*0.5f),
+       blend(0xFF22C55E,0xFF15803D,t*0.6f),
+       blend(0xFF14532D,0xFF052E16,t*0.5f)},
+      new float[]{0f,0.5f,1f},Shader.TileMode.CLAMP));
+     p.setStrokeWidth(wdt);
+     cv.drawLine(sx[i],sy[i],sx[i-1],sy[i-1],p);p.setShader(null);}
+    // scale arcs + dorsal stripe dots along the spine
+    p.setStyle(Paint.Style.STROKE);
+    for(int i=nSeg-1;i>=1;i--){float t=(float)i/Math.max(1,nSeg-1);
+     float wdt=cell*(0.88f-0.54f*t);
+     float dx=sx[i-1]-sx[i],dy=sy[i-1]-sy[i];float len=(float)Math.hypot(dx,dy);
+     if(len<1)continue;float ux=dx/len,uy=dy/len,px=-uy,py=ux;
+     for(float f=0.25f;f<1f;f+=0.38f){
+      float cxp=sx[i]+dx*f,cyp=sy[i]+dy*f;
+      p.setColor(0x4014532D);p.setStrokeWidth(Math.max(1f,cell*0.045f));
+      cv.drawLine(cxp-px*wdt*0.34f-ux*wdt*0.10f,cyp-py*wdt*0.34f-uy*wdt*0.10f,
+       cxp+px*wdt*0.34f-ux*wdt*0.10f,cyp+py*wdt*0.34f-uy*wdt*0.10f,p);
+      p.setColor(0x33FFFFFF);
+      cv.drawLine(cxp-px*wdt*0.30f,cyp-py*wdt*0.30f,
+       cxp+px*wdt*0.30f,cyp+py*wdt*0.30f,p);}
+     p.setStyle(Paint.Style.FILL);p.setColor(0xCCFDE68A);
+     cv.drawCircle((sx[i]+sx[i-1])/2f,(sy[i]+sy[i-1])/2f,Math.max(1.2f,cell*0.055f*(1-t*0.6f)),p);
+     p.setStyle(Paint.Style.STROKE);}
+    // head, oriented along neck -> head direction
+    float hx=sx[0],hy=sy[0];
+    float hdx=nSeg>1?hx-sx[1]:(sDir==1?1:sDir==3?-1:0);
+    float hdy=nSeg>1?hy-sy[1]:(sDir==2?1:sDir==0?-1:0);
+    if(Math.hypot(hdx,hdy)<1){hdx=sDir==1?1:sDir==3?-1:0;hdy=sDir==2?1:sDir==0?-1:0;}
+    float ang=(float)Math.toDegrees(Math.atan2(hdy,hdx));
+    cv.save();cv.translate(hx,hy);cv.rotate(ang);
+    // forked tongue flicking in/out (real snake behaviour)
+    if(animOn()&&!sOver){long ph=now%1700;
+     float ext=ph<520?(float)Math.sin(ph/520.0*Math.PI):0f;
+     if(ext>0.05f){float tl=cell*(0.28f+0.42f*ext);
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.6f,cell*0.055f));
+      p.setColor(0xFFE11D48);p.setStrokeCap(Paint.Cap.ROUND);
+      cv.drawLine(cell*0.34f,0,cell*0.34f+tl,0,p);
+      cv.drawLine(cell*0.34f+tl,0,cell*0.34f+tl+cell*0.20f,-cell*0.13f,p);
+      cv.drawLine(cell*0.34f+tl,0,cell*0.34f+tl+cell*0.20f,cell*0.13f,p);}}
+    // head shape: rounded, wider at jaw, tapered snout
+    Path head=new Path();
+    head.moveTo(cell*0.52f,0);
+    head.cubicTo(cell*0.50f,-cell*0.30f,cell*0.16f,-cell*0.46f,-cell*0.14f,-cell*0.44f);
+    head.cubicTo(-cell*0.44f,-cell*0.42f,-cell*0.52f,-cell*0.20f,-cell*0.52f,0);
+    head.cubicTo(-cell*0.52f,cell*0.20f,-cell*0.44f,cell*0.42f,-cell*0.14f,cell*0.44f);
+    head.cubicTo(cell*0.16f,cell*0.46f,cell*0.50f,cell*0.30f,cell*0.52f,0);
+    head.close();
     p.setStyle(Paint.Style.FILL);
-    p.setColor(0x55FFFFFF);
-    cv.drawCircle((gx+0.34f)*cell,(gy+0.30f)*cell,cell*0.10f,p);
-    if(idx>0){p.setColor(0x33064E2E); // scale pattern
-     cv.drawCircle((gx+0.30f)*cell,(gy+0.62f)*cell,cell*0.09f,p);
-     cv.drawCircle((gx+0.68f)*cell,(gy+0.40f)*cell,cell*0.09f,p);
-     cv.drawCircle((gx+0.52f)*cell,(gy+0.78f)*cell,cell*0.07f,p);}
-    if(idx==0){float ex=(gx+0.5f)*cell,ey=(gy+0.5f)*cell,o=cell*0.16f;
-     float fxx=sDir==1?o:sDir==3?-o:0,fyy=sDir==2?o:sDir==0?-o:0;
-     p.setColor(0xFFFFFFFF);
-     cv.drawCircle(ex-o+fxx,ey-o+fyy,cell*0.13f,p);cv.drawCircle(ex+o+fxx,ey-o+fyy,cell*0.13f,p);
-     p.setColor(0xFF04231A);
-     cv.drawCircle(ex-o+fxx*1.4f,ey-o+fyy*1.4f,cell*0.07f,p);
-     cv.drawCircle(ex+o+fxx*1.4f,ey-o+fyy*1.4f,cell*0.07f,p);
-     if(animOn()&&(now/420)%2==0){p.setColor(0xFFE11D48);
-      p.setStrokeWidth(dp(2));float tx=ex+fxx*2.6f,ty=ey+fyy*2.6f;
-      cv.drawLine(ex+fxx*1.6f,ey+fyy*1.6f,tx,ty,p);}}
-    idx++;}
+    p.setShader(new LinearGradient(0,-cell*0.46f,0,cell*0.46f,
+     new int[]{0xFFBBF7D0,0xFF22C55E,0xFF14532D},new float[]{0f,0.5f,1f},
+     Shader.TileMode.CLAMP));
+    cv.drawPath(head,p);p.setShader(null);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,cell*0.04f));
+    p.setColor(0x6614532D);cv.drawPath(head,p);
+    // head scale marks
+    p.setColor(0x4014532D);
+    cv.drawArc(new RectF(-cell*0.34f,-cell*0.34f,cell*0.30f,cell*0.30f),200,140,false,p);
+    cv.drawArc(new RectF(-cell*0.10f,-cell*0.40f,cell*0.44f,cell*0.40f),190,160,false,p);
+    // nostrils
+    p.setStyle(Paint.Style.FILL);p.setColor(0xFF052E16);
+    cv.drawCircle(cell*0.42f,-cell*0.10f,Math.max(1.1f,cell*0.035f),p);
+    cv.drawCircle(cell*0.42f,cell*0.10f,Math.max(1.1f,cell*0.035f),p);
+    // eyes: golden iris, vertical slit pupil, shine
+    for(int side=-1;side<=1;side+=2){
+     float ex=cell*0.08f,ey=side*cell*0.27f;
+     p.setColor(0xFF052E16);cv.drawCircle(ex,ey,cell*0.165f,p);
+     p.setShader(new RadialGradient(ex-cell*0.04f,ey-side*cell*0.04f,cell*0.16f,
+      new int[]{0xFFFDE68A,0xFFF59E0B,0xFF92400E},null,Shader.TileMode.CLAMP));
+     cv.drawCircle(ex,ey,cell*0.145f,p);p.setShader(null);
+     p.setColor(0xFF000000);
+     cv.drawOval(ex-cell*0.035f,ey-cell*0.11f,ex+cell*0.035f,ey+cell*0.11f,p);
+     p.setColor(0xE6FFFFFF);
+     cv.drawCircle(ex-cell*0.05f,ey-side*cell*0.05f,cell*0.04f,p);}
+    cv.restore();
+    p.setStyle(Paint.Style.FILL);}
    // eat burst particles
    Iterator<Fx> fit=snakeFx.iterator();
    while(fit.hasNext()){Fx f=fit.next();float age=(now-f.start)/450f;
@@ -2846,7 +2924,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(sPaused&&!sOver){p.setColor(0xB302140C);cv.drawRect(0,0,getWidth(),getHeight(),p);
     p.setColor(0xFFFFFFFF);p.setTextSize(dp(26));p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
     cv.drawText(t("⏸ Paused","⏸ Paused"),getWidth()/2f,getHeight()/2f,p);}
-   if(animOn()&&"snake".equals(screen)&&(sRunning&&!sPaused||!snakeFx.isEmpty()))
+   if(animOn()&&"snake".equals(screen)&&!sOver&&(!sPaused||!snakeFx.isEmpty()))
     postInvalidateDelayed(16); // ~60fps smooth glide between steps
   }}
 
@@ -2939,8 +3017,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(sRunning&&!sPaused&&!sOver)playGameSound("turn");}sNextDir=d;
   if(snakeBoard!=null)snakeBoard.invalidate();}
  void resetSnake(){snake.clear();snake.add(new Point(10,10));snake.add(new Point(9,10));snake.add(new Point(8,10));
+  prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();snakeFx.clear();
   sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;placeFood();}
- void placeFood(){Random r=new Random();do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
+ void placeFood(){if(snake.size()>=GRID*GRID)return;Random r=new Random();do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
  void stepSnake(){prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
   if(sDir==0)ny--;else if(sDir==1)nx++;else if(sDir==2)ny++;else nx--;
@@ -3002,6 +3081,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   int keepPartial=sPartialBase;Deque<Integer> keepQueue=new ArrayDeque<>(sDirQueue);
   showSnake();snake=keepSnake;food=keepFood;sScore=keepScore;sDir=keepDir;sNextDir=keepNext;sSpeed=keepSpeed;
   sOver=keepOver;sPaused=keepPaused;sRecorded=keepRec;sPartialBase=keepPartial;sDirQueue=keepQueue;
+  prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   sRunning=(keepRunning||keepPaused)&&!keepOver;
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();
