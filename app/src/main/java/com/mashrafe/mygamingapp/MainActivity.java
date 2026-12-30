@@ -27,7 +27,18 @@ public class MainActivity extends Activity{
  Map<String,Bitmap> assetBitmaps=new HashMap<>();
  SoundPool premiumPool=null;Map<String,Integer> premiumSoundIds=new HashMap<>();
  Set<Integer> premiumLoaded=new HashSet<>();
- AudioTrack engineTrack=null;volatile boolean engineOn=false;long lastTurnSoundMs=0,lastSteerSoundMs=0,lastSnakeHissSoundMs=0,lastPreySoundMs=0;
+ AudioTrack engineTrack=null;volatile boolean engineOn=false;
+ // v4.6 engine-thread ownership: exactly one engine thread may live
+ // at a time and only that thread stops/releases its own AudioTrack.
+ // The old code released the track from the UI thread while the
+ // engine thread was writing to it, and a dying engine thread set
+ // engineOn=false even after a NEW engine had started — so the
+ // per-frame startEngineSound() kept spawning extra engine threads
+ // and AudioTracks until the app was killed a second or two into
+ // Car Racing (user report). Generation + alive flag + restart
+ // queue + failure backoff close every path to that cascade.
+ volatile boolean engineThreadAlive=false,engineRestartWanted=false;
+ volatile int engineGen=0;volatile long engineRetryAtMs=0;long lastTurnSoundMs=0,lastSteerSoundMs=0,lastSnakeHissSoundMs=0,lastPreySoundMs=0;
  boolean suppressCelebrateSound=false;LinkedList<Point> prevSnake=new LinkedList<>();long sLastStepMs=0;
  // snake
  static final int GRID=20;LinkedList<Point> snake=new LinkedList<>();Point food=new Point(14,10);
@@ -618,10 +629,15 @@ public class MainActivity extends Activity{
  // Continuous engine loop while racing: pitch/volume follow speed,
  // mode and steering. Stops on pause/crash/leave/sound-off.
  void startEngineSound(){
-  if(engineOn||!"racing".equals(screen)||!rRunning||rPaused||rOver
+  if(!"racing".equals(screen)||!rRunning||rPaused||rOver
    ||!activityResumed||!unlocked||!sp().getBoolean("sound",true)
    ||effectVolume()==0)return;
-  engineOn=true;
+  final int gen;
+  synchronized(this){
+   if(engineOn)return;
+   if(System.currentTimeMillis()<engineRetryAtMs)return;
+   if(engineThreadAlive){engineRestartWanted=true;return;}
+   engineOn=true;engineThreadAlive=true;gen=++engineGen;}
   new Thread(()->{
    AudioTrack track=null;
    try{
@@ -634,11 +650,15 @@ public class MainActivity extends Activity{
       .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
      .setBufferSizeInBytes(Math.max(minBuf,8192))
      .setTransferMode(AudioTrack.MODE_STREAM).build();
-    synchronized(this){if(!engineOn){track.release();return;}engineTrack=track;}
+    synchronized(this){if(!engineOn||gen!=engineGen){track.release();
+     engineThreadAlive=false;boolean again=engineRestartWanted;
+     engineRestartWanted=false;
+     if(again)handler.post(()->startEngineSound());return;}
+    engineTrack=track;}
     track.play();
     short[] chunk=new short[1024];
     double phase=0,lp=0,lp2=0,freq=70;Random noise=new Random(23);
-    while(engineOn&&"racing".equals(screen)&&rRunning&&!rPaused&&!rOver
+    while(engineOn&&gen==engineGen&&"racing".equals(screen)&&rRunning&&!rPaused&&!rOver
      &&activityResumed&&unlocked&&sp().getBoolean("sound",true)
      &&effectVolume()>0){
      String style=sp().getString("sound_style","classic");
@@ -662,19 +682,33 @@ public class MainActivity extends Activity{
        +exhaust+wind)*putter;
       chunk[i]=(short)Math.max(-32767,Math.min(32767,v*gain*25000));
      }
-     if(track.write(chunk,0,chunk.length)<0)break;
+     if(track.write(chunk,0,chunk.length)<0){
+      engineRetryAtMs=System.currentTimeMillis()+5000;break;}
     }
-   }catch(Exception ignored){}
+   }catch(Exception e){
+    engineRetryAtMs=System.currentTimeMillis()+5000;}
    finally{
-    synchronized(this){if(engineTrack==track)engineTrack=null;engineOn=false;}
+    boolean again;
+    synchronized(this){if(engineTrack==track)engineTrack=null;
+     if(gen==engineGen)engineOn=false;
+     engineThreadAlive=false;again=engineRestartWanted;
+     engineRestartWanted=false;}
+    // only the owning thread stops/releases its track
     try{if(track!=null){track.stop();track.release();}}catch(Exception ignored){}
+    if(again)handler.post(()->startEngineSound());
    }
   }).start();
  }
  void stopEngineSound(){
-  engineOn=false;
-  AudioTrack track;synchronized(this){track=engineTrack;engineTrack=null;}
-  try{if(track!=null){track.stop();track.release();}}catch(Exception ignored){}
+  AudioTrack track;
+  synchronized(this){engineOn=false;engineRestartWanted=false;
+   engineGen++;track=engineTrack;}
+  // Never stop()/release() from here: the engine thread may be in
+  // the middle of write() on this track (native crash). Silence and
+  // flush it; the owning thread notices engineOn/gen changed, exits
+  // its loop and stops/releases the track itself.
+  try{if(track!=null){track.setVolume(0f);track.pause();track.flush();}}
+  catch(Exception ignored){}
  }
  void playEffectFile(File f){if(!isGameScreen())return;try{if(effectPlayer!=null){effectPlayer.release();effectPlayer=null;}
    effectPlayer=new MediaPlayer();effectPlayer.setAudioAttributes(new AudioAttributes.Builder()
@@ -685,6 +719,11 @@ public class MainActivity extends Activity{
  // Built-in background loops are synthesised on-device (no bundled audio files).
  File builtInSongFile(String style){return new File(getFilesDir(),"builtin_"+style+".wav");}
  boolean ensureBuiltInSong(String style){File f=builtInSongFile(style);
+  // v4.6: copy the bundled loop ONCE. The old code re-copied the
+  // 4.2MB asset on the UI thread on every scaffold() (every game
+  // entry) and, because lastModified changed, rebuilt the
+  // MediaPlayer every time too.
+  if(f.exists()&&f.length()>1000000)return true;
   // v3.5: richer bundled 24s stereo loops replace on-device synth
   try(InputStream in=getAssets().open("sounds/music_"+style+".wav");
       OutputStream out=new FileOutputStream(f)){
@@ -730,8 +769,10 @@ public class MainActivity extends Activity{
  // sound spills onto Home/Settings/etc.
  void stopGameSounds(){stopEngineSound();try{if(premiumPool!=null)premiumPool.autoPause();}catch(Exception ignored){}try{if(effectPlayer!=null){effectPlayer.stop();effectPlayer.release();}}catch(Exception ignored){}
   effectPlayer=null;
+  // Silence only — each synth track is stopped/released by its own
+  // scheduled cleanup; releasing here could race its write().
   synchronized(activeTracks){for(AudioTrack tr:new ArrayList<>(activeTracks)){
-   try{tr.stop();tr.release();}catch(Exception ignored){}}activeTracks.clear();}}
+   try{tr.setVolume(0f);tr.pause();tr.flush();}catch(Exception ignored){}}}}
  void vibrate(long ms){if(!sp().getBoolean("vibration",true))return;try{Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
   if(v!=null)v.vibrate(VibrationEffect.createOneShot(ms,VibrationEffect.DEFAULT_AMPLITUDE));}catch(Exception ignored){}}
  // Non-game feedback is vibration only — never a click/success/error sound.
@@ -815,6 +856,7 @@ public class MainActivity extends Activity{
  float nextDialogContentFraction=0.38f;
  Dialog premiumDialog(String title,String subtitle,View content,
    String[] labels,int[] kinds,Runnable[] actions,boolean cancelable){
+  if(isFinishing()||isDestroyed())return null; // never BadToken-crash
   palette();
   LinearLayout card=col();card.setBackground(premiumCardBg());card.setElevation(dp(18));
   card.setPadding(dp(20),dp(14),dp(20),dp(14));
@@ -1966,7 +2008,8 @@ public class MainActivity extends Activity{
      .append(it.rel).append(",").append(it.color).append(",")
      .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type).append(";");
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
-     +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb);}
+     +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb+"|"+rElapsedMs+"|"
+     +roadOffset+"|"+rSpeedFrac);}
    else if("snake".equals(screen))e.remove("save_snake");
    else if("puzzle".equals(screen))e.remove("save_puzzle");
    else if("tictactoe".equals(screen))e.remove("save_tictactoe");
@@ -2061,7 +2104,8 @@ public class MainActivity extends Activity{
     tttOver=false;tttRecorded=false;tttWinner=0;tttWinLine=-1;tttHint=-1;
     tttAwaitStart=tttMoves()>0;tttBusy=false;tttMoveGen++;
     showTicTacToeKeep();return;}
-   rMode=Integer.parseInt(f[0]);rScore=Integer.parseInt(f[1]);
+   rMode=Math.max(0,Math.min(3,Integer.parseInt(f[0])));
+   rScore=Integer.parseInt(f[1]);
    rCoins=Integer.parseInt(f[2]);rOvertaken=Integer.parseInt(f[3]);
    rDistance=Float.parseFloat(f[4]);carX=Float.parseFloat(f[5]);carTargetX=carX;
    rPartialBase=Integer.parseInt(f[6]);
@@ -2071,7 +2115,16 @@ public class MainActivity extends Activity{
     String[] it=part.split(",");if(it.length<6)continue;
     TrafficCar tc=new TrafficCar(Float.parseFloat(it[0]),Float.parseFloat(it[1]),
      Float.parseFloat(it[2]),Integer.parseInt(it[3]),"1".equals(it[4]));
-    tc.counted="1".equals(it[5]);if(it.length>6)tc.type=Integer.parseInt(it[6]);traffic.add(tc);}
+    tc.counted="1".equals(it[5]);
+    if(it.length>6)tc.type=Math.max(0,Math.min(2,Integer.parseInt(it[6])));
+    tc.variant=tc.type==0?Math.abs(tc.color)%4:0;traffic.add(tc);}
+   // v4.6: restore clock/road/speed too (old saves: cruising speed,
+   // fresh road) so Continue never starts frozen at 0 km/h.
+   rElapsedMs=f.length>8?Math.max(0,Long.parseLong(f[8])):0;
+   roadOffset=f.length>9?Float.parseFloat(f[9]):0;
+   rSpeedFrac=f.length>10?Math.max(0f,Math.min(1f,Float.parseFloat(f[10])))
+    :RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f;
+   rSpawnMs=600;rCoinMs=1400;clearRaceControls();carVelX=0;
    int keepMode=rMode;rRunning=true;rPaused=true;showRacing();
    rMode=keepMode;rRunMode=keepMode;rRunning=true;rPaused=true;
    refreshRacingToggle();
@@ -4369,7 +4422,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    new int[]{0,1,2},
    new Runnable[]{()->startQuiz(),()->showQuizStart(),()->showHome()},false);}
  // ---------- Car Racing (replaced Fruit Catch in v2.8) ----------
- int raceKmh(){return Math.round(RACE_MAX_KMH[rMode]
+ int raceMode(){return Math.max(0,Math.min(3,rMode));}
+ int raceKmh(){return Math.round(RACE_MAX_KMH[raceMode()]
   *Math.max(0f,Math.min(1f,rSpeedFrac)));}
  String racingInfoText(){return t("🏆 স্কোর: ","🏆 Score: ")+num(rScore)
   +"  •  "+t("সেরা: ","Best: ")+num(Math.max(rScore,sp().getInt("best_racing",0)))
@@ -5321,17 +5375,23 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       drawRearVehicle(cv,sx,sy,vw,it.color,false,it.type,it.variant,
        it.hornUntil>now?it.hornDir:0,blink);}}
-    // Overhead sign gantry FIXED to the road (v4.4): posts stand on
-    // the road edges and the whole gantry travels at exactly road
-    // speed — it never rises up, never vanishes on the car. The
-    // beam hangs high overhead (sign bottom well above the player
-    // car's roof when it reaches the car), the car passes UNDER
-    // it, and the gantry continues behind the car and out of the
-    // bottom of the screen like every other roadside object.
-    // Less frequent: one gantry every 4 road cycles, not every one.
-    float signPhase=(roadOffset*0.55f)%4f;
-    float signD=signPhase;
-    if(signPhase<1.45f){
+    // Overhead sign gantries PERMANENTLY fixed to the road (v4.6,
+    // user: the billboard must stay, car passes under it). Three
+    // gantries spaced 1.45 road-cycles apart in a 4.35 cycle, so at
+    // every moment one is approaching from the horizon, the next is
+    // overhead/behind the car leaving at the bottom, and another is
+    // already on its way — a gantry is ALWAYS on the road, it never
+    // rises up, never vanishes on the car and never disappears for
+    // a long stretch. Posts stand on the road edges, the beam hangs
+    // high overhead (sign bottom well above the player car's roof
+    // when it reaches the car), the car passes UNDER it, and it
+    // continues behind the car out of the bottom of the screen.
+    float signBase=(roadOffset*0.55f)%1.45f;
+    long signSerial=(long)Math.floor(roadOffset*0.55f/1.45f);
+    String[][] signPairs={{"Coastal Hwy ↓","✈ Airport ↓"},
+     {"City Centre ↓","Sea Beach ↓"},{"Dhaka ↓","Chattogram ↓"}};
+    for(int gk=0;gk<3;gk++){
+     float signD=signBase+(gk-1)*1.45f; // -1.45..2.9: approaching, overhead, leaving
      float sy0=-0.20f+signD*1.34f;
      float baseY=perspY(sy0,H),gs=perspScale(sy0);
      float gw=roadWAt(sy0,W);
@@ -5368,7 +5428,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
         dp(5)*gs,dp(5)*gs,p);
        p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
        p.setTypeface(Typeface.DEFAULT_BOLD);
-       String label=sd<0?"Coastal Hwy ↓":"✈ Airport ↓";
+       String[] pair=signPairs[(int)Math.floorMod(signSerial+gk-1,3)];
+       String label=sd<0?pair[0]:pair[1];
        float ts2=Math.min(dp(17),Math.max(dp(8),dp(15)*gs));
        p.setTextSize(ts2);
        while(ts2>dp(7)&&p.measureText(label)>sw-dp(12)){
@@ -5711,6 +5772,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   setBigStart("",false);if(racingBoard!=null)racingBoard.invalidate();}
  void startRacing(){rRunMode=rMode;traffic.clear();racingFx.clear();
   rScore=0;rCoins=0;rOvertaken=0;rDistance=0;rElapsedMs=0;wheelAngle=0;tiltSteer=0;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
+  rMode=raceMode();rRunMode=rMode;
   rSpawnMs=350;rCoinMs=1400;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
@@ -5797,7 +5859,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // v3.4: frac 1.0 = mode top speed (180/200/220/240 km/h).
   // Cruising per mode, ⚡ Speed boosts to the mode maximum,
   // 🛑 Brake toward 25 km/h.
-  float cruiseFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode];
+  rMode=raceMode();float cruiseFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode];
   float targetFrac=cruiseFrac*(0.72f+0.28f*rRamp);
   float scrub=Math.min(0.30f,Math.abs(carVelX)*0.22f);
   targetFrac*=1f-scrub;
@@ -5958,6 +6020,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +"\n"+t("মোট Points: ","Total points: ")+num(totalPoints())
    +" (Level "+num(level())+")";
   if(racingBoard!=null)racingBoard.invalidate();
+  refreshRacingToggle();
+  if(!activityResumed||isFinishing()||isDestroyed())return;
   if(rScore>=300||rScore>=sp().getInt("best_racing",0)&&rScore>0)
    celebrate(t("🏎️ Car Racing শেষ!","🏎️ Car Racing Finished!"),msg,
     ()->showGameSetup("racing"));
