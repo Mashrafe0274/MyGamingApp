@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 3.2 (versionCode 23)
+- **Version:** 3.3 (versionCode 24)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -19,9 +19,10 @@
 - **🏎️ Car Racing:** Realistic গাড়ি/Truck/Motorcycle, Traffic এড়ানো,
   🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই Points), Easy/Normal/Hard/Extreme⭐ Mode,
   Setup screen থেকে Play, swept collision (ধাক্কা লাগলেই Crash)।
-  v3.1 Physics: চওড়া Road, ছোট গাড়ি, Steering Inertia ও Braking feel,
-  Traffic staggered wave-এ আসে — সবসময় অন্তত এক Lane ফাঁকা, তিন গাড়ি
-  একসঙ্গে পুরো Road আটকাতে পারে না (traffic braking-সহ)
+  v3.1 Physics: Steering Inertia ও Braking feel, Traffic staggered
+  wave-এ আসে (traffic braking-সহ)। v3.3: ৫ Lane-এর Road, আরো ছোট
+  গাড়ি, Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রাখে — যাওয়ার জায়গা
+  সবসময় থাকবে; ~60fps (16ms tick) smooth চলাচল
 - Hint শুধু Puzzle ও Tic Tac Toe-তে (Snake/Car Racing-এ Hint নেই);
   Points/Score সব গেমের HUD-এ বড় ও স্পষ্ট
   (খেলার মাঝে Speed বদলালেও খেলা থাকে)
@@ -83,6 +84,13 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 
 ## অন্যান্য Feature
 
+- **Game Sound (v3.3):** প্রতিটি গেমে ঘটনা অনুযায়ী আসল শব্দ —
+  Car Racing-এ Engine-এর চলমান শব্দ (Speed অনুযায়ী Pitch বদলায়),
+  গাড়ি Cross/Overtake করলে Whoosh, Coin, Crash, জোরে Steering-এ
+  Tyre-এর শব্দ; Snake-এ খাওয়া ও ঘোরার শব্দ, Game Over; Puzzle-এ
+  Tile সরার শব্দ ও জয়ের সুর; Tic Tac Toe-তে X/O, জয়/হার/ড্র —
+  Sound শুধু গেমের ভেতরে, Effect/Song Volume Settings-এ আলাদা।
+  সব গেম আরো Smooth: Racing ~60fps, Snake ধাপের মাঝে Glide করে
 - **Welcome Splash (v3.2):** প্রতিবার App খুললেই প্রথমে Logo, App-এর নাম
   (My Gaming App) ও Welcome (স্বাগতম) লেখাসহ সুন্দর Splash Screen —
   নিচের Progress Line ৪-৫ সেকেন্ডে (৪.৫ সেকেন্ড) ধীরে ধীরে ভরে,
@@ -113,6 +121,18 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   যাচাই করে Install, Manual Check + Auto Toggle, Offline-এ নীরব,
   একই Version আবার নতুন বলে দেখায় না
 - `allowBackup=false`; Internet শুধু Update-এর জন্য
+
+## v3.3 Changelog (বাংলা)
+
+১. 🔊 সব গেমে ঘটনা অনুযায়ী আসল Sound — Car Racing-এ Engine-এর
+   শব্দ, গাড়ি Cross করলে Whoosh, Coin ও Crash; Snake-এ খাওয়া/ঘোরা;
+   Puzzle-এ Tile সরা; Tic Tac Toe-তে X/O, জয়/হার/ড্র
+২. 🏎️ Car Racing-এ গাড়ি আরো ছোট, Road-এ এখন ৫টি Lane —
+   Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রাখবে, যাওয়ার জায়গা
+   সবসময় থাকবে
+৩. ✨ সব গেম আরো Smooth — Racing ~60fps, Snake Glide করে চলবে
+৪. 🛑⚡ Car Racing-এ Brake ও Speed বোতাম — চেপে ধরলে গাড়ি
+   ধীরে/জোরে চলবে (আসল Physics), Steering দুই পাশে স্পষ্ট
 
 ## v3.2 Changelog (বাংলা)
 
