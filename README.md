@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 5.8 (versionCode 49)
+- **Version:** 5.9 (versionCode 50)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -79,11 +79,14 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
 পেজেও প্রতিটি মেয়াদের Feature-এর তালিকা আলাদা করে দেওয়া আছে।
 কোনো Ads নেই — সবার জন্যই Ad-free।
 
-**Feature বর্ণনায় দুই কলাম (v1.3):** যেখানেই Feature/সুবিধা বর্ণনা করা হয়
-(সব Feature পেজ, Gold Member পেজ, Gold benefits Dialog, Welcome Intro-র
-শেষ পেজ ও Home-এর Gold Card), সেখানে **👑 Premium / Gold** ও
-**🆓 Normal / Free** Feature পাশাপাশি দুই কলামে দেখানো হয় — বাংলা/English
-দুটোতেই, Dark/Mid/Light Theme-এ মানানসই রঙে, লেখা কাটা/Overlap ছাড়াই।
+**Feature পেজ (v5.9-এ নতুন করে সাজানো):** সব Feature পেজ, Gold Member
+পেজ ও Welcome Intro-র শেষ পেজে Feature-গুলো Category অনুযায়ী সাজানো
+(গেমসমূহ, Life ও Hint, Car Racing-এর Fuel/Bangladesh Bank Truck, Snake/
+Puzzle/Tic Tac Toe, Points/Badge, Theme/Profile, App-এর সুবিধা, Membership)।
+প্রতিটি সারিতে Feature-এর নাম, **🆓 Normal/Free**-তে কেমন আর
+**👑 Premium/Gold**-এ কেমন — ছোট করে পাশাপাশি; ✅ মানে আছে, 👑 মানে
+শুধু Premium-এ বাড়তি (সোনালি করে চিহ্নিত)। উপরে "সহজ কথায়"
+সারসংক্ষেপও আছে। বাংলা/English দুটোতেই, Dark/Mid/Light-এ মানানসই রঙে।
 
 > Private Gold code registry (`GOLD_CODES.private.md`) ও `debug.keystore`
 > **Local Only, gitignored — কখনো Commit করা হয় না।**

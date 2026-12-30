@@ -1478,138 +1478,152 @@ public class MainActivity extends Activity{
  String goldStatusLine(){if(!isGold())return "";
   if(goldTier()>=5)return t("⭐ Lifetime (আজীবন) চালু আছে","⭐ Lifetime active");
   return t("⭐ ","⭐ ")+tierDurationLabel(goldTier())+t(" • বাকি "," • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন"," days left");}
- // ---------- Premium/Gold vs Normal/Free: two columns side by side ----------
+ // ---------- Premium/Gold vs Normal/Free, clearly organised ----------
  // Used wherever features/benefits are described: All Features page, Gold
- // page, Gold benefits dialog, Welcome Intro and the Home Gold card.
- // Each row is {icon, goldTitle, goldDesc, freeTitle, freeDesc}, already
- // localised. Text always wraps (never single-line/ellipsised) and colours
- // come from the current palette, so Dark/Mid/Light (+Gold themes) all stay
- // readable. Icons are inline with the title, never oversized.
- String[][] featureCompareRows(boolean compact){
-  if(compact)return new String[][]{
-   {"👋",t("Welcome Splash","Welcome splash"),t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Welcome Splash","Welcome splash"),t("প্রতিবার App খুললেই Logo, App-এর নাম ও Welcome লেখাসহ সুন্দর Splash — Progress Line ৪-৫ সেকেন্ডে ভরে, চাপ দিলেই এড়িয়ে যাওয়া যায়","Every app open starts with a beautiful splash — logo, app name and Welcome text, a progress line that fills in 4-5 seconds, tap to skip")},
-   {"❌⭕",t("Tic Tac Toe — সব সুবিধা","Tic Tac Toe — everything"),t("Normal-এর সবকিছু + Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint","Everything in Normal + unlimited ∞ hints in Puzzle & Tic Tac Toe"),
-    t("Tic Tac Toe","Tic Tac Toe"),t("Computer-এর বিপক্ষে (সহজ/সাধারণ/কঠিন) বা এক ফোনে ২ জন খেলোয়াড়","Vs computer (Easy/Normal/Hard) or 2 players on one phone")},
-   {"🔥",t("Hard Level","Hard levels"),t("৩ মাস থেকে Snake Extreme ও Car Racing Extreme","From 3 months: Snake Extreme & Car Racing Extreme"),
-    t("সাধারণ Level","Normal levels"),t("Tic Tac Toe সহজ/সাধারণ/কঠিন/Extreme, Car Racing সহজ/সাধারণ/কঠিন, Snake ধীর/সাধারণ/দ্রুত, Puzzle Level ধাপে ধাপে কঠিন","Tic Tac Toe Easy/Normal/Hard/Extreme, Car Racing Easy/Normal/Hard, Snake Slow/Normal/Fast, Puzzle levels get harder")},
-   {"🆘",t("♾️ Unlimited Hint — Puzzle ও Tic Tac Toe","♾️ Unlimited hints — Puzzle & Tic Tac Toe"),t("Puzzle ও Tic Tac Toe-তে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। প্রতিবার Hint চাপলে board-এর ভেতরে একটা visual clue (glow/arrow) দেখা যাবে, নিজে move করলে clue মুছে যাবে, পরের clue-র জন্য আবার Hint চাপতে হবে","Completely unlimited ∞ hints in Puzzle & Tic Tac Toe — no limit at all, every Gold duration. Each Hint tap shows one visual clue (glow/arrow) inside the board; it clears after your move — tap again for the next clue"),
-    t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),t("Free Limit: Puzzle/Tic Tac Toe Hint দিনে ৩টি করে (Snake/Car Racing-এ Hint নেই) — বাকি সংখ্যা গেমেই দেখা যায়, Restart করে বাড়ানো যায় না","Free limits: Puzzle/Tic Tac Toe hints 3/day each (no hints in Snake/Car Racing) — remaining count shown in game, restarting cannot farm more")},
-   {"👑",t("Unlimited Life — সব গেমে","Unlimited Life — every game"),t("Game Over হলে ওইখান থেকেই আবার শুরু — একই Score, Coin ও Level থেকে, Restart নয়। Snake/Car Racing-এ ধাক্কার জায়গা থেকে, Tic Tac Toe-তে হার/ড্র থেকে, Puzzle-এ শেষ Move Undo করে। Premium-এ Life Unlimited, সব Gold মেয়াদেই","Game over? Continue from exactly there — same score, coins and level, no restart. From the crash in Snake/Car Racing, from a loss/draw in Tic Tac Toe, undo the last move in Puzzle. Premium Life is unlimited, in every Gold duration"),
-    t("❤️ Life — প্রতি খেলায় ১টি","❤️ Life — 1 per game"),t("Normal/Free-তে প্রতি খেলা/Run-এ ১টি Life — Game Over হলে একবার ওইখান থেকেই আবার শুরু করা যাবে; Life শেষ হলে নতুন করে শুরু করতে হবে","Normal/Free gets 1 Life in every game/run — continue once from game over; after that Life is used, start again")},
-   {"🎨",t("Gold Theme ও Accent","Gold themes & accents"),t("৬ মাসে Neon Accent, ১ বছরে Royal Purple Theme + Royal Gold Accent, Lifetime-এ Ocean Theme + Hot Pink Accent","6 months: Neon accent; 1 year: Royal Purple theme + Royal Gold accent; Lifetime: Ocean theme + Hot Pink accent"),
-    t("সাধারণ Theme ও Accent","Normal themes & accents"),t("Dark, Mid, Light + ৬টি Accent Color","Dark, Mid, Light + 6 accent colours")},
-   {"👑",t("Exclusive Gold Badge","Exclusive Gold badges"),t("Gold Member Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member badge (from 1 month) + Lifetime badge (Lifetime only)"),
-    t("সাধারণ Badge ও Points","Normal badges & points"),t("Points, Level, Streak, Stats ও সাধারণ Badge","Points, levels, streak, stats & normal badges")},
-   {"🎮",t("Premium Graphics ও Animation","Premium graphics & animation"),t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Premium Graphics ও Animation","Premium graphics & animation"),t("প্রতিটি গেমে Premium Graphics/Animation, উপরের Score সব Mode-এ স্পষ্ট, মাঝপথে ছাড়লে Continue Game / New Game","Premium graphics/animation in every game, top score clear in all modes, Continue Game / New Game when you leave midway")},
-   {"🚫",t("Ad-free + সব Normal সুবিধা","Ad-free + all Normal features"),t("Normal-এর সবকিছুসহ, কোনো Ads নেই","Everything in Normal included, no ads"),
-    t("Ad-free, সব Offline","Ad-free, all offline"),t("৪টি গেমই Offline, কোনো Ads নেই","All 4 games offline, no ads")}};
-  return new String[][]{
-   {"👋",t("Welcome Splash","Welcome splash"),
-    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Welcome Splash","Welcome splash"),
-    t("প্রতিবার App খুললেই প্রথমে Logo, App-এর নাম (My Gaming App) ও Welcome লেখাসহ সুন্দর Splash Screen আসবে — নিচের Progress Line ৪-৫ সেকেন্ডে ধীরে ধীরে ভরবে, তারপর মসৃণ Transition-এ App-এ ঢুকবে। অপেক্ষা করতে না চাইলে Splash-এ চাপ দিলেই সঙ্গে সঙ্গে এড়িয়ে যাওয়া যাবে। এরপর আগের মতোই — প্রথমবার Welcome Intro, Lock থাকলে Password/PIN, না হলে সরাসরি Home","Every app open starts with a beautiful splash screen — logo, app name (My Gaming App) and Welcome text, with a progress line below that fills over 4-5 seconds, then a smooth transition into the app. Tap the splash to skip it instantly. After that the usual flow: Welcome Intro the first time, password/PIN if a lock is set, otherwise straight to Home")},
-   {"❌⭕",t("Tic Tac Toe — সব সুবিধা","Tic Tac Toe — everything"),
-    t("Normal-এর সবকিছু + Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint (board-এ সেরা চাল জ্বলজ্বল করে দেখাবে)","Everything in Normal + unlimited ∞ hints in Puzzle & Tic Tac Toe (best move glows in the board)"),
-    t("Tic Tac Toe","Tic Tac Toe"),
-    t("Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না, সর্বোচ্চ ড্র) বা এক ফোনে ২ জন খেলোয়াড়; জয়/হার/ড্র হিসাব, জিতলে Winning Line ও Confetti","Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable, draw at best) or 2 players on one phone; win/loss/draw tracking, winning line + confetti")},
-   {"▶️",t("Continue Game / New Game","Continue Game / New Game"),
-    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Continue Game / New Game","Continue Game / New Game"),
-    t("খেলা শুরুর আগে Setup-এ Mode/Level (Tic Tac Toe-তে Computer/Friend ও প্রথম চাল) বেছে নিচের Play চাপলেই খেলা শুরু। মাঝপথে গেম ছেড়ে গেলে আবার ঢুকলেই Continue Game / New Game বাছাই আসবে — আগের জায়গা থেকেই খেলা চালিয়ে যাওয়া যাবে, Puzzle-এ Level-সহ। চালিয়ে যান button-এর উপরে লেখা থাকবে কার চাল (Tic Tac Toe-তে Computer/আপনি) বা থামানো অবস্থার Score/Level। গেমে ঢুকলেই Full-screen — উপরের Bar ও নিচের Navigation লুকিয়ে শুধু গেমের Interface (Back, HUD, Options, Controls) বড় করে দেখাবে; Back চাপলেই আবার আগের Interface ফিরবে","Before playing, choose Mode/Level on the setup screen (Computer/Friend and first move in Tic Tac Toe), then tap Play below to start. Leave a game midway and re-enter to choose Continue Game or New Game — resume exactly where you left off, Puzzle level included. Above the Resume button a status line shows whose turn it is (Computer/You in Tic Tac Toe) or the paused score/level. Entering a game goes full-screen — top bar and bottom navigation hide, only the game interface (back, HUD, options, controls) shows bigger; back restores the usual interface")},
-   {"✨",t("Premium Graphics ও Animation","Premium graphics & animation"),
-    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Premium Graphics ও Animation","Premium graphics & animation"),
-    t("প্রতিটি গেমে উজ্জ্বল Gradient, Glow, Shadow, মসৃণ Animation — খাবার খেলে/Coin নিলে Burst ও Floating Points, X/O Animation, টাইল Slide Animation, জয়ে Confetti। গেমের উপরের Score/Time সব Mode-এ (Dark/Mid/Light) স্পষ্ট পড়া যায়। Animation Settings থেকে বন্ধও করা যায়","Rich gradients, glow, shadows and smooth animation in every game — coin bursts and floating points, X/O animation, tile slide animation, win confetti. Top score/time stay clearly readable in Dark/Mid/Light. Animation can be turned off in Settings")},
-   {"🔥",t("Hard Level","Hard levels"),
-    t("৩ মাস থেকে Snake Extreme Speed ও Car Racing Extreme","From 3 months: Snake Extreme speed & Car Racing Extreme"),
-    t("সাধারণ Level","Normal levels"),
-    t("Tic Tac Toe সহজ/সাধারণ/কঠিন/Extreme, Car Racing সহজ/সাধারণ/কঠিন, Snake ধীর/সাধারণ/দ্রুত Speed, Puzzle Level ধাপে ধাপে কঠিন (3×3 থেকে 4×4)","Tic Tac Toe Easy/Normal/Hard/Extreme, Car Racing Easy/Normal/Hard, Snake Slow/Normal/Fast, Puzzle levels get harder (3×3 to 4×4)")},
-   {"🆘",t("♾️ Unlimited Hint — Puzzle ও Tic Tac Toe","♾️ Unlimited hints — Puzzle & Tic Tac Toe"),
-    t("Puzzle ও Tic Tac Toe-তে সম্পূর্ণ Unlimited ∞ Hint — কোনো Limit নেই, সব Gold মেয়াদেই। প্রতিবার Hint চাপলে board-এর ভেতরে একটা visual clue (glow/arrow) দেখা যাবে, নিজে move করলে clue মুছে যাবে, পরের clue-র জন্য আবার Hint চাপতে হবে","Completely unlimited ∞ hints in Puzzle & Tic Tac Toe — no limit at all, every Gold duration. Each Hint tap shows one visual clue (glow/arrow) inside the board; it clears after your move — tap again for the next clue"),
-    t("সীমিত Hint ও Lifeline","Limited hints & lifeline"),
-    t("Free Limit: Puzzle/Tic Tac Toe Hint দিনে ৩টি করে (Snake/Car Racing-এ Hint নেই) — বাকি সংখ্যা গেমেই দেখা যায়, Restart করে বাড়ানো যায় না","Free limits: Puzzle/Tic Tac Toe hints 3/day each (no hints in Snake/Car Racing) — remaining count shown in game, restarting cannot farm more")},
-   {"👑",t("Unlimited Life — সব গেমে","Unlimited Life — every game"),
-    t("Game Over হলেই Life ব্যবহার করে ওইখান থেকেই আবার শুরু, একই Score, Coin, দূরত্ব ও Level থেকে, Restart নয়। Snake-এ ধাক্কার জায়গা থেকে সাপ আবার চলবে, Car Racing-এ Crash-এর পর একই Race চলতে থাকবে, Tic Tac Toe-তে হার/ড্র হলে শেষ চাল ফিরিয়ে আবার সুযোগ, Puzzle-এ শেষ Move Undo করা যাবে। Premium/Gold-এ Life সম্পূর্ণ Unlimited — সব Gold মেয়াদেই (১ মাস থেকে Lifetime)","Unlimited Life at game over — continue from exactly there with the same score, coins, distance and level, never a restart. The snake moves on from the crash spot, the same race continues after a crash, a Tic Tac Toe loss/draw takes back the last moves for another chance, and Puzzle can undo the last move. Premium/Gold Life is completely unlimited in every Gold duration, 1 month to Lifetime"),
-    t("❤️ Life — প্রতি খেলায় ১টি","❤️ Life — 1 per game"),
-    t("Normal/Free-তে প্রতি খেলা/Run-এ ১টি Life — Snake/Car Racing-এ একবার Game Over থেকে, Tic Tac Toe-তে প্রতি Round-এ একবার হার/ড্র থেকে, Puzzle-এ প্রতি Level/Run-এ একবার শেষ Move Undo করে ওইখান থেকেই আবার শুরু করা যাবে। সেই ১টি Life শেষ হলে নতুন করে শুরু করতে হবে","Normal/Free gets 1 Life in every game/run — once from game over in Snake/Car Racing, once from a loss/draw in each Tic Tac Toe round, and one last-move undo in each Puzzle level/run. After that 1 Life is used, start again")},
-   {"🐍",t("Snake ও Puzzle — সব সুবিধা","Snake & Puzzle — everything"),
-    t("Normal-এর সবকিছু + Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint ও Snake Extreme Speed (৩ মাস থেকে)","Everything in Normal + unlimited ∞ hints in Puzzle & Tic Tac Toe & Snake Extreme speed (from 3 months)"),
-    t("Snake ও Puzzle","Snake & Puzzle"),
-    t("Snake: বামে ◀ ▶ ও ডানে ▲ ▼ বোতাম + Board Swipe, Pause/Resume, High Score, Game Over। Puzzle: 3×3 ও 4×4, Move Count, Timer, সেরা সময়","Snake: ◀ ▶ left and ▲ ▼ right buttons + board swipe, pause/resume, high score, game over. Puzzle: 3×3 & 4×4, move count, timer, best time")},
-   {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
-    t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
-    "Car Racing",
-    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, ⛽ Fuel System: Full Tank-এ ৫০ সেকেন্ড চলবে, বাম পাশে Horn-এর সমান উচ্চতায় উপর-নিচ Fuel Bar (সবুজ→হলুদ→লাল), ২৫%-এ Warning, প্রতি ২০–২৫ সেকেন্ডে রাস্তায় লাল Fuel Bottle/Can (উপরে ছোট করে পরের Bottle কত মিটার সামনে দেখা যাবে) তুললে ৬০% Fuel ভরবে, Fuel শেষ হলেই Game Over, প্রতি ১ মিনিট পরপর আসা অন্য সব গাড়ির চেয়ে বড় ও আলাদা 🏦 Bangladesh Bank Truck (Truck-এর উপরে ছোট লাল Arrow ওঠানামা করবে, Minimap-এ বড় সোনালি Bank Icon, আসার ২০ সেকেন্ড আগে থেকে Screen-এ 🏦 দূরত্ব মিটারে দেখা যাবে) থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins, ⛽ fuel system: a full tank lasts 50 seconds, a vertical fuel bar on the left at horn height (green→yellow→red) with a warning at 25%, a red fuel bottle/can on the road every 20-25 seconds (its distance in metres shown small at the top) refills 60%, empty tank = game over, and the 500-coin bag from the oversized, unmistakable 🏦 Bangladesh Bank Truck (a small red arrow bouncing above the truck, a big gold bank icon on the minimap, and its distance in metres on screen from 20 seconds before it arrives) that drops its bag every 1 minute — Easy/Normal/Hard modes, distance and score")},
-   {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
-    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
-    t("আগের চেয়ে বেশি Points: প্রতিটি গেমে বোনাস, প্রতিদিনের প্রথম গেমে বোনাস, Badge-এ বোনাস, মাঝপথে ছাড়লেও পাওয়া Points জমা হয়; মোট ও গেম অনুযায়ী আলাদা Points, Level, Streak, Graph, সাম্প্রতিক খেলা","More points than before: game bonuses, first-game-of-day bonus, badge bonuses, partial points kept when you leave early; total + per-game points, levels, streak, graph, recent games")},
-   {"🏆",t("Exclusive Gold Badge","Exclusive Gold badges"),
-    t("Gold Member Badge (১ মাস থেকে) + Lifetime Badge (শুধু Lifetime-এ)","Gold Member badge (from 1 month) + Lifetime badge (Lifetime only)"),
-    t("সাধারণ Badges","Normal badges"),
-    t("৬৩টি Achievements/Badges — Tic Tac Toe, Snake, Puzzle, Car Racing, Points, Streak, Level, গেম খেলা ও Gold: ৯টি Category, প্রতিটি এক সারিতে; খেলে খেলে আনলক করুন, প্রতিটিতে একবার ২৫ Points বোনাস; Badge-এর লক্ষ্য এখন অনেক কঠিন; Points Badge-এর ধাপ ১৫,০০০ → ৬০,০০০ → ১,২০,০০০ → ২,৫০,০০০ → ৬,০০,০০০ → ১২,৫০,০০০ Points, প্রতি Level-এ ১,০০০ Points","63 achievements/badges in 9 categories (Tic Tac Toe, Snake, Puzzle, Car Racing, Points, Streak, Level, Games Played, Gold), each one sideways row; unlock by playing, one-time 25-point bonus each; badge goals are now much harder; points badge goals rise 15,000 → 60,000 → 120,000 → 250,000 → 600,000 → 1,250,000 points, 1,000 points per level")},
-   {"🎨",t("Gold Theme ও Accent","Gold themes & accents"),
-    t("৬ মাসে Neon Teal Accent; ১ বছরে Royal Purple Theme + Royal Gold Accent; Lifetime-এ Ocean Theme + Hot Pink Accent","6 months: Neon Teal accent; 1 year: Royal Purple theme + Royal Gold accent; Lifetime: Ocean theme + Hot Pink accent"),
-    t("সাধারণ Theme ও Accent","Normal themes & accents"),
-    t("Dark/Mid/Light Theme + ৬টি Accent Color, Text Size — পুরো App বদলায়","Dark/Mid/Light themes + 6 accent colours, text size — whole app changes")},
-   {"👑",t("Gold Membership","Gold membership"),
-    t("Premium — Code সম্পূর্ণ ফ্রি, কোনো টাকা নয়, Admin-এর লাভ নেই। মেয়াদ: ১/৩/৬ মাস, ১ বছর বা Lifetime — মেয়াদ যত বেশি, Feature তত বেশি (আগের সবসহ); Username দিয়ে Email-এ Code, বাকি দিন দেখা যায়","Premium — code completely free, no money, no admin profit. Durations: 1/3/6 months, 1 year or Lifetime — longer duration unlocks more features (cumulative); code by email with username, days left shown"),
-    t("Code ছাড়াই চলবে","Works without any code"),
-    t("Normal/Free Feature ব্যবহারে কোনো Code বা টাকা লাগবে না","No code or money needed for Normal/Free features")},
-   {"👤",t("Profile, ভাষা ও Sound","Profile, language & sound"),
-    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Profile, ভাষা ও Sound","Profile, language & sound"),
-    t("Member Card (চাপ দিলে Flip হয়ে গেম অনুযায়ী Points), নাম, Bio, Gallery ছবি — খালি থাকলে লুকানো থাকে; বাংলা/English; গেম অনুযায়ী আসল শব্দ (Engine, Overtake Whoosh, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুর/ফড়িংয়ের ডাক, খাওয়া/ঘোরা, Puzzle Tile, X/O) + ৫টি Built-in Style, Custom Sound, Background Song, আলাদা Volume — Sound শুধু গেমের ভেতরে, App-এর অন্য কোথাও Click-এ কোনো শব্দ নয়","Member Card (tap to flip for points by game), name, bio, gallery photo — empty fields stay hidden; Bangla/English; related in-game sounds (engine, overtaking whoosh, coin, crash, snake hiss, frog/mouse/grasshopper calls, eat/turn, puzzle tile, X/O) + 5 built-in styles, custom sound, background song, separate volumes — sound only inside games, taps elsewhere are silent")},
-   {"🔒",t("Lock, Backup ও Update","Lock, backup & updates"),
-    t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
-    t("Lock, Backup ও Update","Lock, backup & updates"),
-    t("Password/PIN App Lock, Auto-Lock, ভুল চেষ্টায় Lockout, PBKDF2 Hash; Backup Export/Import JSON + Auto Backup Folder; Notification; GitHub থেকে App-এর ভেতরে Update Download ও যাচাই করে Install, \"What Is New\" Popup","Password/PIN app lock, auto-lock, wrong-attempt lockout, PBKDF2 hash; backup export/import JSON + auto-backup folder; notifications; in-app GitHub update download, verified install, \"What Is New\" popup")},
-   {"🎉",t("Graphics, Offline ও Ad-free","Graphics, offline & ad-free"),
-    t("Normal-এর সবকিছুই Gold-এও আছে, কোনো Ads নেই","Everything in Normal is in Gold too, no ads"),
-    t("Graphics, Offline ও Ad-free","Graphics, offline & ad-free"),
-    t("Premium Gradient Game Card, Confetti, Animated Score, সোনালি Badge; সব গেম Offline খেলা যায়, Internet শুধু App Update-এর জন্য; কোনো Ads নেই","Premium gradient cards, confetti, animated scores, shiny gold badges; games play offline, internet only for app updates; no ads")}};
+ // page and the Welcome Intro. Grouped by category; each row is
+ // {feature, normal, premium} with short cells, so the differences are
+ // obvious at a glance. Text always wraps (never single-line/ellipsised)
+ // and colours come from the current palette, so Dark/Mid/Light (+Gold
+ // themes) all stay readable.
+ // Organised comparison: sections -> rows {feature, normal, premium}.
+ // "✅" alone in a cell means "included, same as the other side" — the
+ // feature name already says what it is, so cells stay short and the
+ // real differences (Life, Hint, Extreme, themes, badges) stand out.
+ String[][][] featureSections(){
+  String yes="✅";
+  return new String[][][]{
+   {{t("🎮  গেমসমূহ","🎮  The Games")},
+    {t("৪টি গেম — Tic Tac Toe, Snake, Puzzle, Car Racing","4 games — Tic Tac Toe, Snake, Puzzle, Car Racing"),yes,yes},
+    {t("Mode / Level","Modes / levels"),
+     t("সহজ • সাধারণ • কঠিন\n(Tic Tac Toe-তে Extreme-ও)","Easy • Normal • Hard\n(Extreme in Tic Tac Toe too)"),
+     t("👑 সব Mode +\nSnake Extreme ও Car Racing Extreme (৩ মাস থেকে)","👑 Every mode +\nSnake Extreme & Car Racing Extreme (from 3 months)")},
+    {t("Continue Game / New Game","Continue Game / New Game"),
+     t("মাঝপথে ছাড়লে আগের জায়গা থেকেই আবার","Leave midway, resume exactly there"),yes},
+    {t("Full-screen গেম","Full-screen games"),
+     t("গেমে ঢুকলেই শুধু গেমের Interface, বড় Screen","Only the game interface, bigger screen"),yes},
+    {t("Graphics, Animation ও শব্দ","Graphics, animation & sound"),
+     t("Premium Graphics, মসৃণ Animation, গেম অনুযায়ী আসল শব্দ — শব্দ শুধু গেমের ভেতরে","Premium graphics, smooth animation, real in-game sounds — sound only inside games"),yes}},
+   {{t("❤️  Life ও Hint — সবচেয়ে বড় পার্থক্য","❤️  Life & Hints — the biggest difference")},
+    {t("❤️ Life (Game Over থেকে আবার শুরু)","❤️ Life (continue from game over)"),
+     t("প্রতি খেলায় ১টি Life","1 Life in every game"),
+     t("👑 Unlimited Life ♾️\nবারবার ওইখান থেকেই আবার শুরু, একই Score/Coin/Level","👑 Unlimited Life ♾️\nContinue from there again and again, same score/coins/level")},
+    {t("🆘 Hint — Puzzle ও Tic Tac Toe","🆘 Hints — Puzzle & Tic Tac Toe"),
+     t("দিনে ৩টি করে","3 per day, each game"),
+     t("👑 Unlimited Hint ♾️\nকোনো Limit নেই","👑 Unlimited hints ♾️\nNo limit at all")},
+    {t("Hint দেখানোর ধরন","How hints work"),
+     t("Board-এর ভেতরে visual clue, নিজে move করতে হয় — auto-play নয়","Visual clue inside the board, you move yourself — never auto-play"),yes}},
+   {{t("🏎️  Car Racing-এর বিশেষ Feature","🏎️  Car Racing specials")},
+    {t("⛽ Fuel System","⛽ Fuel system"),
+     t("Full Tank-এ ৫০ সেকেন্ড, বামে Fuel Bar (সবুজ→হলুদ→লাল), ২৫%-এ Warning","Full tank lasts 50 seconds, fuel bar on the left (green→yellow→red), warning at 25%"),yes},
+    {t("⛽ Fuel Bottle","⛽ Fuel bottles"),
+     t("প্রতি ২০–২৫ সেকেন্ডে রাস্তায় লাল Bottle, তুললে ৬০% Fuel; উপরে দূরত্ব (মিটার)","Red bottle on the road every 20-25 seconds, +60% fuel; distance in metres at the top"),yes},
+    {t("🏦 Bangladesh Bank Truck","🏦 Bangladesh Bank Truck"),
+     t("প্রতি ১ মিনিটে বড় আলাদা Truck, দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলে পালায়; লাল Arrow, Minimap Icon ও দূরত্ব দেখা যায়","Every 1 minute the big unmistakable truck drops a 500-coin bag and speeds away; red arrow, minimap icon and distance shown"),yes},
+    {t("Control ও Horn","Controls & horn"),
+     t("Arrow / Steering Wheel / Tilt, 📯 Horn দিলে সামনের গাড়ি সরে, ৫ Lane","Arrow / Steering Wheel / Tilt, 📯 horn moves the car ahead, 5 lanes"),yes},
+    {t("Coin ও Overtake Points","Coin & overtake points"),
+     t("Coin +৫, Overtake +২ Points","Coin +5, overtake +2 points"),yes}},
+   {{t("🐍  Snake, Puzzle ও Tic Tac Toe","🐍  Snake, Puzzle & Tic Tac Toe")},
+    {t("Snake-এর খাবার ও শব্দ","Snake food & sounds"),
+     t("ব্যাঙ, ইঁদুর, ফড়িং, ডিম — যার যার নিজের ডাক, সাপের হিস্‌স; ৩–৪টি পর Special সোনালি ডিমে দ্বিগুণ বড়","Frog, mouse, grasshopper, egg — each with its own call, plus the snake's hiss; a special golden egg every 3-4 foods grows it double"),yes},
+    {t("Puzzle Level","Puzzle levels"),
+     t("Level ধাপে ধাপে কঠিন (3×3 → 4×4), Move Count ও Timer","Levels get harder step by step (3×3 → 4×4), move count & timer"),yes},
+    {t("Tic Tac Toe","Tic Tac Toe"),
+     t("Computer-এর বিপক্ষে বা এক ফোনে ২ জন, প্রথম চাল বেছে নেওয়া যায়","Vs computer or 2 players on one phone, choose who moves first"),yes}},
+   {{t("⭐  Points, Level ও Badge","⭐  Points, Levels & Badges")},
+    {t("Points, Level, Streak, Stats","Points, levels, streak, stats"),
+     t("প্রতি Level-এ ১,০০০ Points, প্রতিদিনের Streak, Graph ও গেম অনুযায়ী Points","1,000 points per level, daily streak, graph and points by game"),yes},
+    {t("🏆 Badge / Achievement","🏆 Badges / achievements"),
+     t("৬৩টি Badge, ৯টি Category — লক্ষ্য কঠিন, খেলে আনলক","63 badges in 9 categories — hard goals, unlock by playing"),
+     t("👑 সব Badge +\nGold Member Badge ও Lifetime Badge","👑 All badges +\nGold Member badge & Lifetime badge")}},
+   {{t("🎨  Theme, Profile ও ভাষা","🎨  Themes, Profile & Language")},
+    {t("Theme ও Accent Color","Themes & accent colours"),
+     t("Dark • Mid • Light + ৬টি Accent","Dark • Mid • Light + 6 accents"),
+     t("👑 বাড়তি: Neon Teal (৬ মাস), Royal Purple + Royal Gold (১ বছর), Ocean + Hot Pink (Lifetime)","👑 Extra: Neon Teal (6 months), Royal Purple + Royal Gold (1 year), Ocean + Hot Pink (Lifetime)")},
+    {t("Member Card ও Profile","Member Card & profile"),
+     t("নাম, Bio, Gallery ছবি; Card চাপ দিলে Flip হয়ে Points দেখায়","Name, bio, gallery photo; tap the card to flip for points"),
+     t("👑 Card-এ Gold Badge ও মেয়াদের বাকি দিন","👑 Gold badge and days left on the card")},
+    {t("ভাষা","Language"),t("বাংলা ও English","Bangla & English"),yes}},
+   {{t("🔒  App-এর সুবিধা","🔒  App Benefits")},
+    {t("Welcome Splash ও Intro","Welcome splash & intro"),
+     t("App খুললেই Logo, নাম ও Welcome — ৪–৫ সেকেন্ড, চাপ দিলে এড়ানো যায়","Logo, name and Welcome on open — 4-5 seconds, tap to skip"),yes},
+    {t("Lock, Backup, Update","Lock, backup, updates"),
+     t("Password/PIN Lock, Backup + Auto Backup, App-এর ভেতরেই Update Download ও Install","Password/PIN lock, backup + auto-backup, in-app update download & install"),yes},
+    {t("Offline ও Ads","Offline & ads"),
+     t("সব গেম Offline, কোনো Ads নেই","All games offline, no ads"),yes}},
+   {{t("👑  Membership","👑  Membership")},
+    {t("Code / টাকা লাগবে?","Code or money needed?"),
+     t("কিছুই লাগবে না — সরাসরি খেলুন","Nothing — just play"),
+     t("👑 Code সম্পূর্ণ ফ্রি\nকোনো টাকা নয়, Admin-এর লাভ নেই; Username দিয়ে Email-এ Code","👑 Code completely free\nNo money, no admin profit; code by email with your username")},
+    {t("মেয়াদ","Duration"),t("—","—"),
+     t("১ / ৩ / ৬ মাস, ১ বছর বা Lifetime — মেয়াদ যত বেশি, Feature তত বেশি (আগের সবসহ)","1 / 3 / 6 months, 1 year or Lifetime — longer unlocks more (cumulative)")}}};
  }
- LinearLayout compareCell(String icon,String title,String desc,boolean gold,boolean compact){
-  LinearLayout cell=col();cell.setPadding(dp(compact?8:9),dp(compact?7:8),dp(compact?8:9),dp(compact?7:8));
-  cell.setBackground(gold?modernGrad(blend(CARD,0xFFD4AF37,0.20f),blend(CARD,0xFFD4AF37,0.10f),14,1,blend(LINE,0xFFD4AF37,0.55f))
-                          :modernGrad(blend(CARD2,0xFFFFFFFF,0.04f),CARD2,14,1,LINE));
-  TextView head=tv(icon+" "+title,compact?12.5f:13.5f,TEXT,true);head.setSingleLine(false);cell.addView(head);
-  TextView body=tv(desc,compact?11.5f:12,MUTED);body.setSingleLine(false);cell.addView(body);
-  cell.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));return cell;}
+ TextView compareText(String s,float size,int color,boolean bold,int gravity){
+  TextView v=tv(s,size,color,bold);v.setGravity(gravity);v.setSingleLine(false);return v;}
  LinearLayout featureComparison(boolean compact){
-  LinearLayout box=col();box.setPadding(dp(compact?8:10),dp(compact?8:10),dp(compact?8:10),dp(compact?8:10));
-  box.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.045f),CARD,20,1,LINE));box.setElevation(dp(3));
-  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.setMargins(0,0,0,dp(10));box.setLayoutParams(bp);
-  // column headers: Premium/Gold | Normal/Free
-  LinearLayout head=row();head.setGravity(Gravity.TOP);head.setBaselineAligned(false);
-  LinearLayout goldHead=col();goldHead.setGravity(Gravity.CENTER_HORIZONTAL);
-  goldHead.setPadding(dp(7),dp(7),dp(7),dp(7));goldHead.setBackground(modernGrad(0xFF2A1E05,0xFF120B02,14,2,0xFFFFD700));
-  TextView gh=tv(t("👑 Premium / Gold","👑 Premium / Gold"),compact?14:15,0xFFFFF8E7,true);
-  gh.setGravity(Gravity.CENTER);gh.setSingleLine(false);goldHead.addView(gh);
-  TextView gs=tv(t("সব সুবিধা","All benefits"),11,0xFFFFD700,true);
-  gs.setGravity(Gravity.CENTER);gs.setSingleLine(false);goldHead.addView(gs);
-  goldHead.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));head.addView(goldHead);
-  View hg=new View(this);hg.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));head.addView(hg);
+  float headSize=compact?13:14, secSize=compact?13:14.5f, featSize=compact?11.5f:12.5f, cellSize=compact?11:12;
+  LinearLayout box=col();
+  // Legend header: who is who, and how to read the table.
+  LinearLayout legend=row();legend.setGravity(Gravity.TOP);legend.setBaselineAligned(false);
   LinearLayout freeHead=col();freeHead.setGravity(Gravity.CENTER_HORIZONTAL);
-  freeHead.setPadding(dp(7),dp(7),dp(7),dp(7));freeHead.setBackground(bg(CARD2,14,1,LINE));
-  TextView fh=tv(t("🆓 Normal / Free","🆓 Normal / Free"),compact?14:15,TEXT,true);
-  fh.setGravity(Gravity.CENTER);fh.setSingleLine(false);freeHead.addView(fh);
-  TextView fs=tv(t("সবার জন্য","For everyone"),11,MUTED,true);
-  fs.setGravity(Gravity.CENTER);fs.setSingleLine(false);freeHead.addView(fs);
-  freeHead.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));head.addView(freeHead);
-  box.addView(head);
-  String[][] rows=featureCompareRows(compact);
-  for(int i=0;i<rows.length;i++){String[] r=rows[i];
-   View line=new View(this);line.setBackgroundColor(LINE);
-   LinearLayout.LayoutParams lp2=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));
-   lp2.setMargins(0,dp(compact?6:8),0,dp(compact?6:8));line.setLayoutParams(lp2);box.addView(line);
-   LinearLayout rowL=row();rowL.setGravity(Gravity.TOP);rowL.setBaselineAligned(false);
-   rowL.addView(compareCell(r[0],r[1],r[2],true,compact));
-   View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));rowL.addView(g);
-   rowL.addView(compareCell(r[0],r[3],r[4],false,compact));
-   box.addView(rowL);}
+  freeHead.setPadding(dp(7),dp(8),dp(7),dp(8));freeHead.setBackground(bg(CARD2,14,1,LINE));
+  freeHead.addView(compareText(t("🆓 Normal / Free","🆓 Normal / Free"),headSize,TEXT,true,Gravity.CENTER));
+  freeHead.addView(compareText(t("সবার জন্য — Code ছাড়াই","For everyone — no code"),10.5f,MUTED,true,Gravity.CENTER));
+  freeHead.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));legend.addView(freeHead);
+  addHGap(legend,8);
+  LinearLayout goldHead=col();goldHead.setGravity(Gravity.CENTER_HORIZONTAL);
+  goldHead.setPadding(dp(7),dp(8),dp(7),dp(8));
+  goldHead.setBackground(modernGrad(0xFF2A1E05,0xFF120B02,14,2,0xFFFFD700));
+  goldHead.addView(compareText(t("👑 Premium / Gold","👑 Premium / Gold"),headSize,0xFFFFF8E7,true,Gravity.CENTER));
+  goldHead.addView(compareText(t("Normal-এর সব + বাড়তি সুবিধা","All of Normal + extra benefits"),10.5f,0xFFFFD700,true,Gravity.CENTER));
+  goldHead.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));legend.addView(goldHead);
+  box.addView(legend);addGap(box,8);
+  TextView how=compareText(t("✅ মানে Feature-টি আছে  •  👑 মানে শুধু Premium-এ বাড়তি সুবিধা","✅ means the feature is included  •  👑 means an extra Premium-only benefit"),
+   compact?11:11.5f,MUTED,true,Gravity.CENTER);
+  how.setBackground(bg(CARD2,12,1,LINE));how.setPadding(dp(8),dp(6),dp(8),dp(6));box.addView(how);
+  String[][][] sections=featureSections();
+  for(String[][] section:sections){
+   addGap(box,compact?10:12);
+   LinearLayout cardBox=col();
+   cardBox.setBackground(modernGrad(blend(CARD,0xFFFFFFFF,0.045f),CARD,18,1,LINE));
+   cardBox.setElevation(dp(3));cardBox.setClipToOutline(true);
+   // section title band
+   TextView sec=compareText(section[0][0],secSize,TEXT,true,Gravity.START);
+   sec.setBackground(modernGrad(blend(CARD,ACCENT,0.22f),blend(CARD,ACCENT,0.10f),0,0,0));
+   sec.setPadding(dp(12),dp(9),dp(12),dp(9));cardBox.addView(sec);
+   // column labels
+   LinearLayout labels=row();labels.setGravity(Gravity.TOP);labels.setBaselineAligned(false);
+   labels.setPadding(dp(10),dp(7),dp(10),dp(2));
+   TextView lf=compareText(t("Feature","Feature"),10.5f,MUTED,true,Gravity.START);
+   lf.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1.15f));labels.addView(lf);addHGap(labels,6);
+   TextView ln=compareText(t("🆓 Normal","🆓 Normal"),10.5f,MUTED,true,Gravity.CENTER);
+   ln.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));labels.addView(ln);addHGap(labels,6);
+   TextView lp=compareText(t("👑 Premium","👑 Premium"),10.5f,blend(MUTED,0xFFD4AF37,0.65f),true,Gravity.CENTER);
+   lp.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));labels.addView(lp);
+   cardBox.addView(labels);
+   for(int i=1;i<section.length;i++){
+    String[] r=section[i];
+    View line=new View(this);line.setBackgroundColor(LINE);
+    LinearLayout.LayoutParams lp2=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));
+    lp2.setMargins(dp(10),dp(5),dp(10),0);line.setLayoutParams(lp2);cardBox.addView(line);
+    boolean premiumExtra=r[2].contains("👑");
+    LinearLayout rowL=row();rowL.setGravity(Gravity.TOP);rowL.setBaselineAligned(false);
+    rowL.setPadding(dp(10),dp(7),dp(10),dp(7));
+    if(i%2==0)rowL.setBackgroundColor(blend(CARD,CARD2,0.45f));
+    TextView feat=compareText(r[0],featSize,TEXT,true,Gravity.START);
+    feat.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1.15f));rowL.addView(feat);addHGap(rowL,6);
+    boolean sameNormal=r[1].equals("✅");
+    TextView norm=compareText(r[1],sameNormal?cellSize+3:cellSize,sameNormal?ACCENT:MUTED,sameNormal,Gravity.CENTER);
+    norm.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));rowL.addView(norm);addHGap(rowL,6);
+    boolean samePremium=r[2].equals("✅");
+    TextView prem=compareText(r[2],samePremium?cellSize+3:cellSize,
+     samePremium?ACCENT:(premiumExtra?TEXT:MUTED),samePremium||premiumExtra,Gravity.CENTER);
+    prem.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
+    if(premiumExtra){prem.setBackground(modernGrad(blend(CARD,0xFFD4AF37,0.20f),blend(CARD,0xFFD4AF37,0.10f),10,1,blend(LINE,0xFFD4AF37,0.55f)));
+     prem.setPadding(dp(5),dp(5),dp(5),dp(5));}
+    rowL.addView(prem);
+    cardBox.addView(rowL);}
+   box.addView(cardBox);}
   return box;}
  void goldGate(String featureBn,String featureEn){goldGate(featureBn,featureEn,1);}
  void goldGate(String featureBn,String featureEn,int minTier){
@@ -3260,7 +3274,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    {"⭐",t("Points, Level ও Badges","Points, Levels & Badges"),t("প্রতিটি খেলায় Points পাবেন। Points বাড়লে Level বাড়বে, নতুন Badge আনলক হবে, Streak ধরে রাখুন প্রতিদিন খেলে।","Earn points in every game. Level up, unlock badges, keep your daily streak alive.")},
    {"❌⭕",t("Tic Tac Toe ও Puzzle Level","Tic Tac Toe & Puzzle Levels"),t("Computer-এর বিপক্ষে বা ২ জনে Tic Tac Toe, আর Puzzle-এ Level ধাপে ধাপে কঠিন — শেষ করলেই পরের Level খুলবে।","Tic Tac Toe vs computer or 2 players, and Puzzle levels that get harder — finish one to unlock the next.")},
    {"🔒",t("আপনার Data, আপনার কাছেই","Your Data Stays Yours"),t("Score ও Profile ফোনেই থাকে। চাইলে Password/PIN Lock বসান, Backup নিন, Theme ও ভাষা বদলান Settings থেকে।","Scores and profile stay on your phone. Optional lock, backup, themes and language in Settings.")},
-   {"👑",t("Premium/Gold বনাম Normal/Free","Premium/Gold vs Normal/Free"),t("এক পাশে Premium/Gold, অন্য পাশে Normal/Free Feature। Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই।","Premium/Gold features on one side, Normal/Free on the other. The Gold code is completely free — no money, admin makes no profit.")}};
+   {"👑",t("Premium/Gold বনাম Normal/Free","Premium/Gold vs Normal/Free"),t("Normal-এ সব গেমই আছে, Premium-এ তার ওপর Unlimited Life, Unlimited Hintসহ বাড়তি সুবিধা। Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই।","Normal includes every game; Premium adds Unlimited Life, unlimited hints and more on top. The Gold code is completely free — no money, admin makes no profit.")}};
   LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(20),dp(24),dp(20),dp(18));root.setGravity(Gravity.CENTER_HORIZONTAL);
   boolean comparePage=page==pages.length-1;
   Views.Logo logo=new Views.Logo(this,ACCENT);int logoDp=comparePage?44:56;
@@ -7351,8 +7365,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    "🔂 Each code is one-time use on this device — once activated here it is consumed and cannot activate again here."),13,ACCENT,true));
   l.addView(free);
   section(l,t("⭐ Premium/Gold বনাম Normal/Free","⭐ Premium/Gold vs Normal/Free"));
-  l.addView(tv(t("এক পাশে Premium/Gold Feature, অন্য পাশে Normal/Free Feature — পাশাপাশি মিলিয়ে দেখুন। Gold Code সম্পূর্ণ ফ্রি।",
-   "Premium/Gold features on one side, Normal/Free on the other — compare side by side. The Gold code is completely free."),13,MUTED));
+  l.addView(tv(t("Category অনুযায়ী সাজানো — কোন Feature Normal-এ কেমন আর Premium-এ কেমন, এক নজরেই বোঝা যাবে। Gold Code সম্পূর্ণ ফ্রি।",
+   "Organised by category — see at a glance what each feature is like in Normal and in Premium. The Gold code is completely free."),13,MUTED));
   addGap(l,10);l.addView(featureComparison(false));
   section(l,t("⏳ মেয়াদ অনুযায়ী Feature","⏳ Features by Duration"));
   l.addView(tv(t("মেয়াদ যত বেশি, Feature তত বেশি — প্রতিটি মেয়াদে আগের মেয়াদের সব Featureসহ নতুন Feature খোলে। Code-এই মেয়াদ লেখা থাকে, মেয়াদ শেষ হলে Gold নিজে থেকেই বন্ধ হয়ে যাবে। সব মেয়াদের Code-ই সম্পূর্ণ ফ্রি।",
@@ -8053,9 +8067,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  // ---------- info pages ----------
  void showFeatures(){stopTimers();screen="features";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("✨ সব Feature","✨ All Features"),()->showSettings());
-  l.addView(tv(t("এক পাশে Premium/Gold Feature, অন্য পাশে Normal/Free Feature — পাশাপাশি মিলিয়ে দেখুন। Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই।",
-   "Premium/Gold features on one side, Normal/Free on the other — compare side by side. The Gold code is completely free — no money, admin makes no profit."),14,MUTED));
-  addGap(l,12);l.addView(featureComparison(false));
+  LinearLayout sum=card();
+  sum.addView(tv(t("📌 সহজ কথায়","📌 In short"),15,TEXT,true));addGap(sum,6);
+  sum.addView(tv(t("🆓 Normal/Free-তে সব গেমই আছে — Fuel System, Bangladesh Bank Truck, Points, Badge সবই, সঙ্গে প্রতি খেলায় ১টি Life আর দিনে ৩টি করে Hint।",
+   "🆓 Normal/Free includes every game — fuel system, Bangladesh Bank Truck, points and badges, plus 1 Life per game and 3 hints a day."),13.5f,MUTED));addGap(sum,6);
+  sum.addView(tv(t("👑 Premium/Gold-এ Normal-এর সবকিছুর ওপর বাড়তি — Unlimited Life, Unlimited Hint, Extreme Mode, বিশেষ Theme আর Gold Badge।",
+   "👑 Premium/Gold adds on top of everything in Normal — Unlimited Life, unlimited hints, Extreme modes, special themes and Gold badges."),13.5f,MUTED));addGap(sum,6);
+  sum.addView(tv(t("Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। নিচে Category অনুযায়ী সব Feature সাজিয়ে দেওয়া হলো।",
+   "The Gold code is completely free — no money, admin makes no profit. Every feature is organised by category below."),13.5f,ACCENT,true));
+  l.addView(sum);
+  l.addView(featureComparison(false));addGap(l,12);
   menuRow(l,"👑",t("Gold Member পেজ দেখুন","See the Gold Member Page"),
    isGold()?goldStatusLine()
     :t("Code সম্পূর্ণ ফ্রি — মেয়াদ ১/৩/৬ মাস, ১ বছর বা Lifetime, মেয়াদ বাড়লে Feature বাড়ে","Code completely free — 1/3/6 months, 1 year or Lifetime; longer unlocks more"),()->showGold());
