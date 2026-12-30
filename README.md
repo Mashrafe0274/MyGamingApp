@@ -212,6 +212,20 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
    Puzzle-এ আসল Hint ও Pause, Car Racing Mode বদলালে খেলা থাকে,
    Toast Flood বন্ধ, Stats Graph-এর Label স্পষ্ট
 
+## v3.7 Changelog (বাংলা)
+
+১. 👑 Gold Card ঠিক — Texture অনেক হালকা (গাঢ় Base-এর উপরে মাত্র
+   সামান্য Overlay), লেখা স্পষ্ট পড়া যায়, ভেতরের Premium/Free অংশে
+   গাঢ় Panel, Card Compact — বড় ফাঁকা জায়গা নেই
+২. 📯 Horn এখন শুধু Icon — গেমের Board-এর উপর Overlay, Speed
+   বোতামের ঠিক উপরে; ◀ ▶ Steering ও Brake/Speed বোতাম বড়
+৩. 🏎️ আরও Realistic — গাড়ির Shadow/Headlight/Exhaust, Road
+   Reflector, Speed অনুযায়ী Motion Blur ও Lighting Vignette;
+   Snake-এ Scale Pattern, Puzzle Tile বড় ও উজ্জ্বল, Tic Tac Toe
+   চিহ্নে Glow
+৪. 🎮 Member Card Compact — গাঢ় Gold রঙে লেখা স্পষ্ট, Flip-এর লুকানো
+   পাশ আর জায়গা নেয় না (আগে বিশাল ফাঁকা জায়গা থাকত)
+
 ## v3.6 Changelog (বাংলা)
 
 ১. 🖥️ Full-screen গেম — যেকোনো গেমে (ও তার Setup-এ) ঢুকলেই উপরের

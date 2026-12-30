@@ -2259,24 +2259,36 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   l.addView(hero);
   section(l,t("🎮 গেমস","🎮 Games"));addGameCards(l);
   LinearLayout goldCard=card();
+  // v3.7: gold texture was too strong — text unreadable over the bright
+  // diagonal lines. Now a dark, near-solid base with the texture only as
+  // a faint (alpha 36) overlay, clipped to the rounded card; compact
+  // padding so there is no huge empty area.
+  goldCard.setPadding(dp(12),dp(10),dp(12),dp(10));
   Bitmap goldBg=assetBitmap("texture_gold.webp");
-  if(goldBg!=null)goldCard.setBackground(new BitmapDrawable(getResources(),goldBg));
-  else goldCard.setBackground(modernGrad(0xFF2A1E05,0xFF120B02,18,2,0xFFFFD700));
+  if(goldBg!=null){BitmapDrawable tex=new BitmapDrawable(getResources(),goldBg);
+   tex.setAlpha(36);
+   goldCard.setBackground(new LayerDrawable(new Drawable[]{
+    modernGrad(0xFF241A04,0xFF120B02,18,2,0xFFD4AF37),tex}));
+   goldCard.setClipToOutline(true);
+   goldCard.setOutlineProvider(new ViewOutlineProvider(){
+    public void getOutline(View v,Outline o){
+     o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(18));}});}
+  else goldCard.setBackground(modernGrad(0xFF241A04,0xFF120B02,18,2,0xFFD4AF37));
   goldCard.addView(tv(isGold()?t("👑 আপনি Gold Member ⭐","👑 You are a Gold Member ⭐"):t("👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি!","👑 Gold Member (Premium) — code is completely free!"),16,0xFFFFF8E7,true));
   goldCard.addView(tv(isGold()?(goldTier()>=5?t("⭐ Lifetime (আজীবন) চালু আছে — সব Feature খোলা","⭐ Lifetime active — all features unlocked")
     :tierDurationLabel(goldTier())+t(" • বাকি "," • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন • মেয়াদ শেষ: "," days left • Expires: ")+Gold.expiryIso(this))
    :t("কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। Puzzle ও Tic Tac Toe-তে Unlimited ∞ Hint, Hard Level, Royal Theme আনলক করুন।","No money, admin makes no profit. Unlock unlimited ∞ hints in Puzzle & Tic Tac Toe, hard levels, royal themes."),13,0xFFE8DCC0));
-  addGap(goldCard,10);
+  addGap(goldCard,7);
   LinearLayout gcRow=row();gcRow.setGravity(Gravity.TOP);gcRow.setBaselineAligned(false);
-  LinearLayout gcGold=col();gcGold.setPadding(dp(10),dp(8),dp(10),dp(8));
-  gcGold.setBackground(bg(0x22FFFFFF,12,1,0x88FFD700));
+  LinearLayout gcGold=col();gcGold.setPadding(dp(9),dp(7),dp(9),dp(7));
+  gcGold.setBackground(bg(0x66000000,12,1,0x88D4AF37));
   TextView gcGh=tv(t("👑 Premium / Gold","👑 Premium / Gold"),13,0xFFFFF8E7,true);gcGh.setSingleLine(false);gcGold.addView(gcGh);
   TextView gcGb=tv(t("♾️ Puzzle ও Tic Tac Toe-তে Unlimited Hint (কোনো Limit নেই) • Hard Level • Royal/Ocean Theme","♾️ Unlimited hints in Puzzle & Tic Tac Toe (no limit) • Hard levels • Royal/Ocean themes"),12,0xFFE8DCC0);
   gcGb.setSingleLine(false);gcGold.addView(gcGb);
   gcGold.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));gcRow.addView(gcGold);
   View gcGap=new View(this);gcGap.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));gcRow.addView(gcGap);
-  LinearLayout gcFree=col();gcFree.setPadding(dp(10),dp(8),dp(10),dp(8));
-  gcFree.setBackground(bg(0x22FFFFFF,12,1,0x66FFFFFF));
+  LinearLayout gcFree=col();gcFree.setPadding(dp(9),dp(7),dp(9),dp(7));
+  gcFree.setBackground(bg(0x66000000,12,1,0x55FFFFFF));
   TextView gcFh=tv(t("🆓 Normal / Free","🆓 Normal / Free"),13,0xFFFFF8E7,true);gcFh.setSingleLine(false);gcFree.addView(gcFh);
   TextView gcFb=tv(t("Welcome Splash • ৪টি গেম • Puzzle/Tic Tac Toe-তে সীমিত Hint (দিনে ৩টি করে) • Points, Level, Badge • Ad-free","Welcome splash • 4 games • Limited Puzzle/Tic Tac Toe hints (3/day each) • Points, levels, badges • Ad-free"),12,0xFFE8DCC0);
   gcFb.setSingleLine(false);gcFree.addView(gcFb);
@@ -2493,8 +2505,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // like the user's other apps. Empty profile fields stay hidden.
   String name=sp().getString("profile_name","").trim(),bio=sp().getString("profile_bio","").trim();
   String uname=Gold.username(this);boolean gold=isGold();
-  LinearLayout c=card();c.setPadding(dp(16),dp(13),dp(16),dp(13));c.setElevation(dp(10));
-  c.setBackground(modernGrad(gold?0xFF3A2A05:0xFF07301E,gold?0xFF8A6508:0xFF0B4229,22,2,0xFFD4AF37));
+  LinearLayout c=card();c.setPadding(dp(14),dp(10),dp(14),dp(10));c.setElevation(dp(10));
+  c.setBackground(modernGrad(gold?0xFF241A04:0xFF07301E,gold?0xFF453207:0xFF0B4229,22,2,0xFFD4AF37));
   int cardText=0xFFFFF8E7,cardMuted=0xFFE8DCC0;
   LinearLayout top=row();
   Views.Logo logo=new Views.Logo(this,0xFFD4AF37);logo.setLayoutParams(new LinearLayout.LayoutParams(dp(38),dp(38)));top.addView(logo);
@@ -2505,19 +2517,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   TextView seal=tv(gold?"👑":"🎮",22,0xFFFFD700,true);seal.setGravity(Gravity.CENTER);
   seal.setBackground(modernGrad(0xFFFFFFFF,0xFFFFFFFF,999,2,0xFF1B2430));seal.setShadowLayer(dp(1),0,dp(1),0x66000000);
   seal.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));top.addView(seal);
-  c.addView(top);addGap(c,10);
+  c.addView(top);addGap(c,7);
   FrameLayout flipBox=new FrameLayout(this);
   // ---- front ----
   LinearLayout front=col();
   LinearLayout mid=row();mid.setGravity(Gravity.CENTER_VERTICAL);
-  ImageView av=avatarView(64);av.setLayoutParams(new LinearLayout.LayoutParams(dp(64),dp(64)));mid.addView(av);
+  ImageView av=avatarView(56);av.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(56)));mid.addView(av);
   LinearLayout who=col();who.setLayoutParams(weight());who.setPadding(dp(12),0,0,0);
   TextView nm=tv(name.isEmpty()?t("My Gaming Member","My Gaming Member"):name,18,cardText,true);
   nm.setSingleLine(false);who.addView(nm);
   if(!uname.isEmpty())who.addView(tv("@"+uname,14,0xFFFFD700,true));
   if(!bio.isEmpty()){TextView bi=tv(bio,12.5f,cardMuted);bi.setSingleLine(false);who.addView(bi);}
   who.addView(tv(levelTitle()+"  •  Level "+num(level()),12.5f,cardMuted,true));
-  mid.addView(who);front.addView(mid);addGap(front,10);
+  mid.addView(who);front.addView(mid);addGap(front,7);
   LinearLayout stats=row();
   String[][] cells={{"⭐",num(totalPoints()),t("মোট Points","Total Points")},
    {"🏆",num(level()),t("Level","Level")},{"🔥",num(sp().getInt("streak",0)),t("Streak","Streak")}};
@@ -2527,7 +2539,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    TextView lb=tv(cells[i][2],10.5f,cardMuted,true);lb.setGravity(Gravity.CENTER);cell.addView(lb);
    cell.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));stats.addView(cell);
    if(i<cells.length-1){View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));stats.addView(g);}}
-  front.addView(stats);addGap(front,9);
+  front.addView(stats);addGap(front,7);
   LinearLayout foot=row();
   TextView idTv=tv(t("Member ID  ","Member ID  ")+num(memberId()),12.5f,cardMuted,true);
   idTv.setLayoutParams(weight());foot.addView(idTv);
@@ -2552,9 +2564,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(legacyPoints()>0)back.addView(tv(t("🕰 আগের Points: ","🕰 Earlier points: ")+num(legacyPoints()),12,cardMuted));
   back.addView(tv(t("⭐ মোট Points: ","⭐ Total Points: ")+num(totalPoints())
    +"  •  Member ID "+num(memberId()),13.5f,cardText,true));
-  front.setVisibility(memberCardFlipped?View.INVISIBLE:View.VISIBLE);
-  back.setVisibility(memberCardFlipped?View.VISIBLE:View.INVISIBLE);
-  flipBox.addView(front);flipBox.addView(back);c.addView(flipBox);addGap(c,8);
+  front.setVisibility(memberCardFlipped?View.GONE:View.VISIBLE);
+  back.setVisibility(memberCardFlipped?View.VISIBLE:View.GONE);
+  flipBox.addView(front);flipBox.addView(back);c.addView(flipBox);addGap(c,6);
   TextView flip=tv(memberCardFlipped?t("↩ কার্ডের সামনে দেখতে চাপ দিন","↩ Tap to see card front")
    :t("↪ গেম অনুযায়ী Points দেখতে কার্ডে চাপ দিন","↪ Tap card for points by game"),11.5f,cardMuted,true);
   flip.setGravity(Gravity.CENTER);c.addView(flip);
@@ -2564,8 +2576,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   c.setOnClickListener(v->{vibrate(15);
    c.animate().rotationY(90f).setDuration(160)
     .withEndAction(()->{memberCardFlipped=!memberCardFlipped;
-     front.setVisibility(memberCardFlipped?View.INVISIBLE:View.VISIBLE);
-     back.setVisibility(memberCardFlipped?View.VISIBLE:View.INVISIBLE);
+     front.setVisibility(memberCardFlipped?View.GONE:View.VISIBLE);
+     back.setVisibility(memberCardFlipped?View.VISIBLE:View.GONE);
      flip.setText(memberCardFlipped?t("↩ কার্ডের সামনে দেখতে চাপ দিন","↩ Tap to see card front")
       :t("↪ গেম অনুযায়ী Points দেখতে কার্ডে চাপ দিন","↪ Tap card for points by game"));
      c.setRotationY(-90f);
@@ -2803,6 +2815,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setStyle(Paint.Style.FILL);
     p.setColor(0x55FFFFFF);
     cv.drawCircle((gx+0.34f)*cell,(gy+0.30f)*cell,cell*0.10f,p);
+    if(idx>0){p.setColor(0x33064E2E); // scale pattern
+     cv.drawCircle((gx+0.30f)*cell,(gy+0.62f)*cell,cell*0.09f,p);
+     cv.drawCircle((gx+0.68f)*cell,(gy+0.40f)*cell,cell*0.09f,p);
+     cv.drawCircle((gx+0.52f)*cell,(gy+0.78f)*cell,cell*0.07f,p);}
     if(idx==0){float ex=(gx+0.5f)*cell,ey=(gy+0.5f)*cell,o=cell*0.16f;
      float fxx=sDir==1?o:sDir==3?-o:0,fyy=sDir==2?o:sDir==0?-o:0;
      p.setColor(0xFFFFFFFF);
@@ -2823,6 +2839,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.setColor(Color.argb((int)(230*(1-age)),0xFF,0xD7,0x00));
      cv.drawCircle(f.x*getWidth()+(float)Math.cos(a)*d,
       f.y*getHeight()+(float)Math.sin(a)*d,dp(3.5f)*(1-age*0.5f),p);}}
+   p.setShader(new RadialGradient(getWidth()/2f,getHeight()/2f,
+    getWidth()*0.72f,new int[]{0x00000000,0x00000000,0x4D000000},
+    new float[]{0f,0.65f,1f},Shader.TileMode.CLAMP));
+   cv.drawRect(0,0,getWidth(),getHeight(),p);p.setShader(null);
    if(sPaused&&!sOver){p.setColor(0xB302140C);cv.drawRect(0,0,getWidth(),getHeight(),p);
     p.setColor(0xFFFFFFFF);p.setTextSize(dp(26));p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
     cv.drawText(t("⏸ Paused","⏸ Paused"),getWidth()/2f,getHeight()/2f,p);}
@@ -3137,7 +3157,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void renderPuzzle(){if(puzzleGrid==null)return;puzzleGrid.removeAllViews();puzzleGrid.setColumnCount(pSize);puzzleGrid.setRowCount(pSize);
   float density=getResources().getDisplayMetrics().density;
   int availWDp=(int)(getResources().getDisplayMetrics().widthPixels/density)-36-6*pSize;
-  int availHDp=(int)(getResources().getDisplayMetrics().heightPixels/density)-252-6*pSize;
+  int availHDp=(int)(getResources().getDisplayMetrics().heightPixels/density)-150-6*pSize; // v3.6 fullscreen: board gets the freed bar/nav space
   int tileDp=Math.max(48,Math.min(124,Math.min(availWDp,availHDp)/pSize));
   pBtns=new Button[pTiles.length];
   for(int i=0;i<pTiles.length;i++){final int idx=i;int val=pTiles[i];
@@ -3179,8 +3199,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     b.setTextColor(hinted?0xFF1A1405:0xFFFFFFFF);
     b.setShadowLayer(dp(2),0,dp(1),0x88000000);
     Drawable tile=hinted?grad3(0xFFFFF3C4,0xFFFFD700,0xFFD97706,16,5,0xFFFFFFFF)
-     :correct?grad3(0xFF6EE7B7,0xFF10B981,0xFF047857,16,2,0xFFA7F3D0)
-     :grad3(0xFF8B5CF6,0xFF6D28D9,0xFF3B1470,16,2,0xFFC084FC);
+     :correct?grad3(0xFFA7F3D0,0xFF10B981,0xFF065F46,16,2,0xFFD1FAE5)
+     :grad3(0xFFC4B5FD,0xFF7C3AED,0xFF2E1065,16,2,0xFFDDD6FE);
     b.setBackground(ripple(tile,0x66FFFFFF));
     b.setContentDescription(pPaused?t("লুকানো টাইল","Hidden tile")
      :hinted?t("Hint: এই টাইলটি সরান ","Hint: move this tile ")+num(val)
@@ -3430,6 +3450,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      if(age<1){scale=0.3f+0.7f*age;postInvalidateDelayed(16);}}
     float r=cell*0.30f*scale;
     if(ttt[i]==1){p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+     p.setShadowLayer(dp(9),0,dp(2),0xAAFFD700);
      p.setStrokeWidth(dp(9));p.setColor(0xFFFFD700);
      cv.drawLine(cx-r,cy-r,cx+r,cy+r,p);cv.drawLine(cx+r,cy-r,cx-r,cy+r,p);
      p.setStrokeWidth(dp(4));p.setColor(0xFFFFF3C4);
@@ -4158,14 +4179,27 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     for(int ln=1;ln<5;ln++){float x=roadL+laneW*ln;
      for(int i=-1;i<9;i++){float y=i*dseg+doff;
       cv.drawRoundRect(x-dp(3),y,x+dp(3),y+dseg*0.52f,dp(3),dp(3),p);}}
-    // speed lines at higher modes
-    if(animOn()&&rRunning&&!rPaused&&rMode>=2){
-     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
-     p.setColor(0x55FFFFFF);
-     for(int i=0;i<7;i++){float x=W*(0.10f+0.13f*i);
-      float y=((now/3+i*173)%(int)Math.max(1,H));
-      cv.drawLine(x,y,x,y+dp(46),p);}
-     p.setStyle(Paint.Style.FILL);}
+    // cat's-eye road reflectors between lanes, scrolling with the road
+    for(int ln=1;ln<5;ln++){float x=roadL+laneW*ln;
+     for(int i=-1;i<9;i++){float y=i*dseg+doff+dseg*0.72f;
+      p.setColor(0xFFFFD700);cv.drawCircle(x,y,dp(2.6f),p);
+      p.setColor(0xAAFFFFFF);cv.drawCircle(x-dp(0.8f),y-dp(0.8f),dp(1f),p);}}
+    // motion blur / speed feel: streaks grow longer & stronger with
+    // actual speed (all modes), plus edge blur at high speed
+    if(animOn()&&rRunning&&!rPaused&&rSpeedFrac>0.32f){
+     float sf=Math.min(1f,(rSpeedFrac-0.32f)/0.68f);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+     for(int i=0;i<14;i++){float x=W*(0.04f+0.07f*i);
+      float y=((now/(2.2f-sf)+i*173)%(int)Math.max(1,H));
+      p.setStrokeWidth(dp(1.5f+2.5f*sf));
+      p.setColor(Color.argb((int)(40+120*sf),255,255,255));
+      cv.drawLine(x,y,x,y+dp(30+110*sf),p);}
+     p.setStyle(Paint.Style.FILL);
+     if(sf>0.35f){p.setShader(new LinearGradient(0,0,W,0,
+       new int[]{Color.argb((int)(90*sf),0,0,0),0x00000000,0x00000000,
+        Color.argb((int)(90*sf),0,0,0)},
+       new float[]{0f,0.16f,0.84f,1f},Shader.TileMode.CLAMP));
+      cv.drawRect(0,0,W,H,p);p.setShader(null);}}
     float carW=raceCarWpx(),carH=raceCarHpx();
     // coins + traffic
     for(TrafficCar it:traffic){
@@ -4194,7 +4228,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       cv.drawCircle(it.x*W+carW*0.62f,it.y*H,dp(6),p);}}
     // player car (slight tilt while steering)
     float tilt=Math.max(-dp(6),Math.min(dp(6),carVelX*dp(7))); // lean follows lateral velocity
+    // exhaust puffs while accelerating / at speed
+    if(rRunning&&!rPaused&&rSpeedFrac>0.25f){
+     for(int i=0;i<5;i++){float age=((now/90+i*37)%100)/100f;
+      float ex=carX*W+tilt+(i%2==0?-carW*0.22f:carW*0.22f);
+      p.setColor(Color.argb((int)(90*(1-age)),210,220,230));
+      cv.drawCircle(ex,H*0.84f+carH*0.52f+age*dp(46),
+       dp(3+9*age)*(0.6f+rSpeedFrac*0.6f),p);}}
     drawCar(cv,carX*W+tilt,H*0.84f,carW,carH,0xFFDC2626,true);
+    // lighting vignette: darker corners, light pool in the middle
+    p.setShader(new RadialGradient(W/2f,H*0.45f,Math.max(W,H)*0.72f,
+     new int[]{0x00000000,0x00000000,0x55000000},
+     new float[]{0f,0.62f,1f},Shader.TileMode.CLAMP));
+    cv.drawRect(0,0,W,H,p);p.setShader(null);
     // FX: coin bursts / crash flash / floating points
     Iterator<Fx> fit=racingFx.iterator();
     while(fit.hasNext()){Fx f=fit.next();float age=(now-f.start)/700f;
@@ -4254,8 +4300,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   controls.setMotionEventSplittingEnabled(true);
   Button left=btn("◀",false);Button right=btn("▶",false);
   for(Button b:new Button[]{left,right}){
-   b.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(52)));
-   compactBtn(b,52,20);b.setPadding(0,0,0,dp(2));}
+   b.setLayoutParams(new LinearLayout.LayoutParams(dp(68),dp(64)));
+   compactBtn(b,64,24);b.setPadding(0,0,0,dp(2));}
   left.setContentDescription(t("গাড়ি বামে — চেপে ধরলে সরতেই থাকবে",
    "Steer left — hold to keep steering"));
   right.setContentDescription(t("গাড়ি ডানে — চেপে ধরলে সরতেই থাকবে",
@@ -4266,8 +4312,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Button brake=btn(t("🛑 Brake","🛑 Brake"),false);
   Button speed=btn(t("⚡ Speed","⚡ Speed"),true);
   for(Button b:new Button[]{brake,speed}){
-   b.setLayoutParams(new LinearLayout.LayoutParams(dp(84),dp(52)));
-   compactBtn(b,52,15);b.setPadding(dp(2),0,dp(2),dp(2));}
+   b.setLayoutParams(new LinearLayout.LayoutParams(dp(96),dp(64)));
+   compactBtn(b,64,17);b.setPadding(dp(2),0,dp(2),dp(2));}
   brake.setContentDescription(t("Brake — চেপে ধরলে গাড়ি ধীরে হবে",
    "Brake — hold to slow down"));
   speed.setContentDescription(t("Speed — চেপে ধরলে গাড়ি জোরে চলবে",
@@ -4282,27 +4328,32 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   controls.addView(brake);
   View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));
   controls.addView(cg2);controls.addView(speed);
-  // 📯 Horn sits ABOVE the Brake/Speed (right-hand) side.
-  LinearLayout hornRow=row();hornRow.setGravity(Gravity.CENTER_VERTICAL);
-  View hornSpacer=new View(this);
-  hornSpacer.setLayoutParams(new LinearLayout.LayoutParams(0,1,1f));
-  hornRow.addView(hornSpacer);
-  Button horn=btn(t("📯 Horn","📯 Horn"),true);
-  horn.setLayoutParams(new LinearLayout.LayoutParams(dp(176),dp(44)));
-  compactBtn(horn,44,16);horn.setPadding(dp(2),0,dp(2),dp(2));
+  l.addView(controls);
+  // 📯 Horn: icon-only round overlay on the game board itself,
+  // bottom-right — directly above the Speed button. No text, no
+  // extra row, so the board keeps the full height.
+  Button horn=btn("📯",true);
+  FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(58),dp(58),
+   Gravity.BOTTOM|Gravity.END);
+  hlp.setMargins(0,0,dp(10),dp(10));horn.setLayoutParams(hlp);
+  compactBtn(horn,58,26);horn.setPadding(0,0,0,dp(2));
+  horn.setBackground(ripple(modernGrad(0xFFFFE9A8,0xFFF59E0B,999,2,0xFFFFFFFF),
+   0x66FFFFFF));
+  horn.setElevation(dp(22));
   horn.setContentDescription(t("Horn — সামনের গাড়ি ফাঁকা Lane-এর দিকে সরে যাবে",
    "Horn — the car ahead moves toward a free lane"));
   horn.setOnClickListener(v->pressHorn());
-  hornRow.addView(horn);l.addView(hornRow);addGap(l,4);
-  l.addView(controls);
+  boardWrap.addView(horn);
   scaffold(l,"games",true);}
  void pressHorn(){
   if(!rRunning||rPaused||rOver)return;
   playGameSound("horn");vibrate(45);
-  // nearest vehicle ahead of the player (front car)
+  // ONLY the immediate front car moves aside — the single nearest
+  // vehicle ahead in/near the player's lane. Every other car keeps
+  // driving exactly as before; far cars never react to the horn.
   TrafficCar front=null;
   for(TrafficCar car:traffic){
-   if(car.coin||car.y>=0.84f||car.y<0.02f)continue;
+   if(car.coin||car.y>=0.84f||car.y<0.30f)continue;
    if(Math.abs(car.x-carX)>0.20f)continue;
    if(front==null||car.y>front.y)front=car;}
   if(front==null)return;
