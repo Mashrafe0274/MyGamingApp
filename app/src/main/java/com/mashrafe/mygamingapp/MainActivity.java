@@ -27,7 +27,7 @@ public class MainActivity extends Activity{
  Map<String,Bitmap> assetBitmaps=new HashMap<>();
  SoundPool premiumPool=null;Map<String,Integer> premiumSoundIds=new HashMap<>();
  Set<Integer> premiumLoaded=new HashSet<>();
- AudioTrack engineTrack=null;volatile boolean engineOn=false;long lastTurnSoundMs=0,lastSteerSoundMs=0;
+ AudioTrack engineTrack=null;volatile boolean engineOn=false;long lastTurnSoundMs=0,lastSteerSoundMs=0,lastSnakeHissSoundMs=0,lastPreySoundMs=0;
  boolean suppressCelebrateSound=false;LinkedList<Point> prevSnake=new LinkedList<>();long sLastStepMs=0;
  // snake
  static final int GRID=20;LinkedList<Point> snake=new LinkedList<>();Point food=new Point(14,10);
@@ -36,6 +36,9 @@ public class MainActivity extends Activity{
  // TWO segments (normal food = one segment).
  int sFoodKind=0,sFoodEaten=0,sSinceSpecial=0,sNextSpecialIn=3,sGrowPending=0;
  boolean sFoodSpecial=false;
+ // v4.5 ambient life: the snake hisses now and then, and a living
+ // frog/mouse prey calls occasionally (eggs stay silent).
+ long sNextHissAtMs=0,sNextPreyCallAtMs=0;Random sSoundRandom=new Random();
  int sDir=1,sNextDir=1,sScore=0,sSpeed=1;Deque<Integer> sDirQueue=new ArrayDeque<>();Button snakeStartBtn;boolean sRunning=false,sPaused=false,sOver=false,sRecorded=false;int sPartialBase=0,qPartialBase=0,rPartialBase=0,pPartialBase=0;
  TextView snakeScoreTv;Button snakePauseBtn;View snakeBoard,snakePad;
  // Premium FX particles (eat bursts / catch sparkles / floating points).
@@ -390,6 +393,11 @@ public class MainActivity extends Activity{
   long nowMs=System.currentTimeMillis();
   if(event.equals("turn")){if(nowMs-lastTurnSoundMs<110)return;lastTurnSoundMs=nowMs;}
   if(event.equals("steer")){if(nowMs-lastSteerSoundMs<500)return;lastSteerSoundMs=nowMs;}
+  if(event.equals("snakeHiss")&&nowMs-lastSnakeHissSoundMs<2500)return;
+  if(event.equals("snakeHiss"))lastSnakeHissSoundMs=nowMs;
+  if((event.equals("frogCroak")||event.equals("mouseSqueak"))
+   &&nowMs-lastPreySoundMs<2500)return;
+  if(event.equals("frogCroak")||event.equals("mouseSqueak"))lastPreySoundMs=nowMs;
   String style=sp().getString("sound_style","classic");
   // Custom audio only replaces the generic start/win moments; every
   // game event keeps its own related sound (overtake whoosh, coin,
@@ -435,6 +443,9 @@ public class MainActivity extends Activity{
    case "crash":case "bomb":durMs=620;break;
    case "eat":durMs=240;break;
    case "turn":durMs=110;break;
+   case "snakeHiss":durMs=820;break;
+   case "frogCroak":durMs=760;break;
+   case "mouseSqueak":durMs=620;break;
    case "gameover":case "lose":durMs=780;break;
    case "slide":durMs=190;break;
    case "bump":durMs=170;break;
@@ -519,6 +530,38 @@ public class MainActivity extends Activity{
     case "turn":{ // soft body swish
      lp+=0.22*(white-lp);lp2+=0.05*(lp-lp2);
      v=(lp-lp2)*1.5*Math.sin(Math.PI*u);break;}
+    case "snakeHiss":{ // real hiss: breathy high-passed noise with a
+     // slow swell, slight flutter, then a fading tail (no tone/beep)
+     lp+=0.055*(white-lp);lp2+=0.012*(lp-lp2);
+     double air=(white-lp)*0.82+(lp-lp2)*0.55;
+     double swell=Math.pow(Math.sin(Math.PI*Math.min(1,u)),0.72);
+     double flutter=0.86+0.14*Math.sin(2*Math.PI*13*t+Math.sin(2*Math.PI*2.2*t));
+     v=air*0.78*swell*flutter;break;}
+    case "frogCroak":{ // two low throat pulses with a resonant body
+     double croak=0;
+     for(int k=0;k<2;k++){
+      double lt=t-k*0.34;
+      if(lt>=0&&lt<0.30){
+       double pulse=Math.pow(Math.sin(Math.PI*lt/0.30),1.35);
+       double f=(118-24*(lt/0.30)+7*Math.sin(2*Math.PI*31*lt))*pitch;
+       croak+=pulse*(Math.sin(2*Math.PI*f*lt)*0.62
+        +Math.sin(2*Math.PI*f*2.02*lt)*0.30
+        +Math.sin(2*Math.PI*f*3.08*lt)*0.13)
+        *(0.72+0.28*Math.sin(2*Math.PI*46*lt));}}
+     lp+=0.08*(white-lp);
+     v=croak+lp*0.10*Math.sin(Math.PI*u);break;}
+    case "mouseSqueak":{ // three short, soft high chirps
+     double squeak=0;
+     for(int k=0;k<3;k++){
+      double lt=t-k*0.19;
+      if(lt>=0&&lt<0.13){
+       double uu=lt/0.13;
+       double f=(2450+950*Math.sin(Math.PI*uu)-420*uu)*pitch;
+       squeak+=Math.sin(2*Math.PI*f*lt)
+        *Math.pow(Math.sin(Math.PI*uu),1.25)*0.34
+        +Math.sin(2*Math.PI*f*1.5*lt)
+        *Math.pow(Math.sin(Math.PI*uu),2)*0.07;}}
+     v=squeak;break;}
     case "gameover":case "lose":{ // descending sad tones
      double[] seq={392,330,262,196};int k=Math.min(3,(int)(u*4));
      double lt=u*4-k;
@@ -734,7 +777,7 @@ public class MainActivity extends Activity{
   pauseBackgroundSong();}
  void resumeGamesAfterDialog(){
   if(dialogPausedQuiz){dialogPausedQuiz=false;if("quiz".equals(screen)&&unlocked){qPaused=false;qDeadlineMs=System.currentTimeMillis()+qPauseLeftMs;handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);}}
-  if(dialogPausedSnake){dialogPausedSnake=false;if("snake".equals(screen)&&unlocked&&sRunning&&!sOver){sPaused=false;refreshSnakeToggle();handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);if(snakeBoard!=null)snakeBoard.invalidate();}}
+  if(dialogPausedSnake){dialogPausedSnake=false;if("snake".equals(screen)&&unlocked&&sRunning&&!sOver){sPaused=false;scheduleSnakeAmbientSounds(false);refreshSnakeToggle();handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);if(snakeBoard!=null)snakeBoard.invalidate();}}
   if(dialogPausedRacing){dialogPausedRacing=false;if("racing".equals(screen)&&unlocked&&rRunning&&!rOver){rPaused=false;refreshRacingToggle();handler.removeCallbacks(racingTick);handler.postDelayed(racingTick,16);startEngineSound();if(racingBoard!=null)racingBoard.invalidate();}}
   if(dialogPausedPuzzle){dialogPausedPuzzle=false;if("puzzle".equals(screen)&&unlocked&&!pWon){pPaused=false;pAwaitStart=false;refreshPuzzleToggle();renderPuzzle();handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}}
   if(unlocked&&isGameScreen()&&activeDialogs.isEmpty())startBackgroundSong();}
@@ -1320,7 +1363,7 @@ public class MainActivity extends Activity{
    {"👤",t("Profile, ভাষা ও Sound","Profile, language & sound"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Profile, ভাষা ও Sound","Profile, language & sound"),
-    t("Member Card (চাপ দিলে Flip হয়ে গেম অনুযায়ী Points), নাম, Bio, Gallery ছবি — খালি থাকলে লুকানো থাকে; বাংলা/English; গেম অনুযায়ী আসল শব্দ (Engine, Overtake Whoosh, Coin, Crash, Snake খাওয়া/ঘোরা, Puzzle Tile, X/O) + ৫টি Built-in Style, Custom Sound, Background Song, আলাদা Volume — Sound শুধু গেমের ভেতরে, App-এর অন্য কোথাও Click-এ কোনো শব্দ নয়","Member Card (tap to flip for points by game), name, bio, gallery photo — empty fields stay hidden; Bangla/English; related in-game sounds (engine, overtaking whoosh, coin, crash, snake eat/turn, puzzle tile, X/O) + 5 built-in styles, custom sound, background song, separate volumes — sound only inside games, taps elsewhere are silent")},
+    t("Member Card (চাপ দিলে Flip হয়ে গেম অনুযায়ী Points), নাম, Bio, Gallery ছবি — খালি থাকলে লুকানো থাকে; বাংলা/English; গেম অনুযায়ী আসল শব্দ (Engine, Overtake Whoosh, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুরের ডাক, খাওয়া/ঘোরা, Puzzle Tile, X/O) + ৫টি Built-in Style, Custom Sound, Background Song, আলাদা Volume — Sound শুধু গেমের ভেতরে, App-এর অন্য কোথাও Click-এ কোনো শব্দ নয়","Member Card (tap to flip for points by game), name, bio, gallery photo — empty fields stay hidden; Bangla/English; related in-game sounds (engine, overtaking whoosh, coin, crash, snake hiss, frog/mouse calls, eat/turn, puzzle tile, X/O) + 5 built-in styles, custom sound, background song, separate volumes — sound only inside games, taps elsewhere are silent")},
    {"🔒",t("Lock, Backup ও Update","Lock, backup & updates"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Lock, Backup ও Update","Lock, backup & updates"),
@@ -2209,8 +2252,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "/day, Premium/Gold unlimited ∞ (no limit). One tap shows one clue; after your move it clears — tap Hint again for the next clue. You make the move.");
   switch(game){
    case "snake":title=t("🐍 Snake — কীভাবে খেলবেন","🐍 Snake — How to play");
-    msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।",
-      "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.");break;
+    msg=t("🎯 সাপ আসলে যা খায় তাই খাওয়ান — 🐸 ব্যাঙ, 🐭 ইঁদুর আর 🥚 ডিম। খেয়ে সাপ লম্বা করুন, দেয়াল বা নিজের গায়ে ধাক্কা খাবেন না।\n\n🕹️ বাম হাতের দিকে ◀ ▶ বোতাম, ডান হাতের দিকে ▲ ▼ বোতাম — দুই বুড়ো আঙুলে সহজে চালান। Board-এ Swipe করেও চালানো যায়। মাঝখানের বোতামে চাপ দিলে শুরু/থামবে।\n\n⭐ সাধারণ খাবারে Score +১০ আর সাপ ১ ভাগ বড় হবে। প্রতি ৩–৪টা খাবারের পর আসবে ⭐ Special সোনালি ডিম — খেলে Score +২০ আর সাপ একবারে ২ ভাগ বড় হবে! Speed যত বেশি, ঝুঁকি তত বেশি।\n\n🔊 খেলার মাঝে মাঝে সাপের হিস্‌স শব্দ শোনা যাবে; ব্যাঙ বা ইঁদুর থাকলে মাঝে মাঝে তাদের ডাকও শোনা যাবে।",
+      "🎯 Feed the snake what snakes really eat — 🐸 frogs, 🐭 mice and 🥚 eggs. Grow longer; don't hit the walls or yourself.\n\n🕹️ ◀ ▶ buttons on the left, ▲ ▼ buttons on the right — steer easily with both thumbs. Board swipe works too. Centre button starts/pauses.\n\n⭐ Normal food = +10 score and +1 segment. Every 3–4 foods a ⭐ special golden egg appears — eat it for +20 score and +2 segments at once! Higher speed, higher risk.\n\n🔊 The snake hisses occasionally while playing, and a frog or mouse prey may call now and then.");break;
    case "puzzle":title=t("🧩 Puzzle — কীভাবে খেলবেন","🧩 Puzzle — How to play");
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
@@ -3416,12 +3459,37 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    cv.drawCircle(cx,cy,rad,p);p.setStyle(Paint.Style.FILL);
    p.setColor(0xFF1A1405);p.setTextSize(dp(17));
    cv.drawText(sRunning&&!sPaused&&!sOver?"⏸":"▶",cx,cy+dp(6),p);}}
+ void scheduleSnakeAmbientSounds(boolean freshStart){
+  long now=System.currentTimeMillis();
+  // First calls come soon enough to notice, then only occasionally.
+  sNextHissAtMs=now+(freshStart?2600+sSoundRandom.nextInt(2400)
+   :7000+sSoundRandom.nextInt(6000));
+  sNextPreyCallAtMs=now+(freshStart?4600+sSoundRandom.nextInt(3400)
+   :9000+sSoundRandom.nextInt(8000));}
+ void maybePlaySnakeAmbientSounds(){
+  if(!"snake".equals(screen)||!sRunning||sPaused||sOver||!activityResumed||!unlocked)return;
+  long now=System.currentTimeMillis();
+  if(sNextHissAtMs==0||sNextPreyCallAtMs==0){scheduleSnakeAmbientSounds(true);return;}
+  if(now>=sNextHissAtMs){
+   playGameSound("snakeHiss");
+   sNextHissAtMs=now+8000+sSoundRandom.nextInt(7000);
+   // Keep animal calls separate so each one is recognisable.
+   if(sNextPreyCallAtMs<now+2600)sNextPreyCallAtMs=now+2600+sSoundRandom.nextInt(1800);
+   return;}
+  if(now>=sNextPreyCallAtMs){
+   if(sFoodKind==0)playGameSound("frogCroak");
+   else if(sFoodKind==1)playGameSound("mouseSqueak");
+   // Egg/special egg: no call; check again later for living prey.
+   sNextPreyCallAtMs=now+9500+sSoundRandom.nextInt(8500);}}
  void toggleSnakeStartPause(){
   if(sOver){showSnake();return;}
   if(!sRunning){playGameSound("start");sRunning=true;sPaused=false;
+   scheduleSnakeAmbientSounds(true);
    handler.removeCallbacks(snakeTick);handler.post(snakeTick);}
   else{sPaused=!sPaused;
-   handler.removeCallbacks(snakeTick);if(!sPaused)handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}
+   handler.removeCallbacks(snakeTick);
+   if(!sPaused){scheduleSnakeAmbientSounds(false);
+    handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}}
   refreshSnakeToggle();
   if(snakeBoard!=null)snakeBoard.invalidate();
   if(snakePad!=null)snakePad.invalidate();}
@@ -3434,6 +3502,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();snakeFx.clear();
   sDir=1;sNextDir=1;sDirQueue.clear();sScore=0;sPartialBase=0;sOver=false;sPaused=false;sRecorded=false;
   sFoodEaten=0;sSinceSpecial=0;sGrowPending=0;
+  sNextHissAtMs=0;sNextPreyCallAtMs=0;
   sNextSpecialIn=3+new Random().nextInt(2); // special after 3 or 4 normal foods
   placeFood();}
  void placeFood(){if(snake.size()>=GRID*GRID)return;Random r=new Random();
@@ -3441,7 +3510,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   sFoodSpecial=sSinceSpecial>=sNextSpecialIn;
   sFoodKind=sFoodSpecial?2:r.nextInt(3); // frog / mouse / egg
   do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));}
- void stepSnake(){prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
+ void stepSnake(){maybePlaySnakeAmbientSounds();
+  prevSnake=new LinkedList<>(snake);sLastStepMs=System.currentTimeMillis();
   if(!sDirQueue.isEmpty())sDir=sDirQueue.pollFirst();sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
   if(sDir==0)ny--;else if(sDir==1)nx++;else if(sDir==2)ny++;else nx--;
   Point nh=new Point(nx,ny);
@@ -3527,7 +3597,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
   if(snakeBoard!=null)snakeBoard.invalidate();
   refreshSnakeToggle();
-  if(wasRunning&&!sOver){sRunning=true;sPaused=false;handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}}
+  if(wasRunning&&!sOver){sRunning=true;sPaused=false;scheduleSnakeAmbientSounds(false);handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,SNAKE_MS[sSpeed]);}}
  // ---------- Puzzle ----------
  Button puzzlePauseBtn;
  void showPuzzle(){stopTimers();screen="puzzle";backTo=()->showGames();palette();LinearLayout l=col();
@@ -6197,7 +6267,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void showSound(){stopTimers();screen="sound";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🔊 Sound ও Vibration","🔊 Sound & Vibration"),()->showSettings());
   LinearLayout c=card();
-  switchRow(c,"🔊 Sound",t("শুধু গেমের ভেতরে ঘটনা অনুযায়ী শব্দ — গাড়ি Cross করলে Whoosh, Engine-এর শব্দ, Coin, Crash, Snake খাওয়া/ঘোরা, Puzzle Tile সরা, Tic Tac Toe X/O, জয়/হার/ড্র। App-এর অন্য কোথাও Click-এ কোনো শব্দ হবে না","Related event sounds only inside games — overtaking whoosh, engine, coin, crash, snake eat/turn, puzzle tile slide, Tic Tac Toe X/O, win/lose/draw. Taps elsewhere stay silent"),sp().getBoolean("sound",true),
+  switchRow(c,"🔊 Sound",t("শুধু গেমের ভেতরে ঘটনা অনুযায়ী শব্দ — গাড়ি Cross করলে Whoosh, Engine-এর শব্দ, Coin, Crash, Snake-এর হিস্‌স, ব্যাঙ/ইঁদুরের ডাক, খাওয়া/ঘোরা, Puzzle Tile সরা, Tic Tac Toe X/O, জয়/হার/ড্র। App-এর অন্য কোথাও Click-এ কোনো শব্দ হবে না","Related event sounds only inside games — overtaking whoosh, engine, coin, crash, snake hiss, frog/mouse calls, eat/turn, puzzle tile slide, Tic Tac Toe X/O, win/lose/draw. Taps elsewhere stay silent"),sp().getBoolean("sound",true),
    v->sp().edit().putBoolean("sound",v).apply());
   switchRow(c,"📳 Vibration",t("গেমে হালকা কাঁপন","Light vibration in games"),sp().getBoolean("vibration",true),
    v->{sp().edit().putBoolean("vibration",v).apply();if(v)vibrate(60);});
