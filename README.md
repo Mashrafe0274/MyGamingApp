@@ -2,7 +2,7 @@
 
 ৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Car Racing, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 5.9 (versionCode 50)
+- **Version:** 6.2 (versionCode 53)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -17,7 +17,7 @@
   বা এক ফোনে ২ জন; প্রথম চাল Default পালা করে (এই Round Computer,
   পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
 - **🏎️ Car Racing:** Realistic গাড়ি/Truck/Motorcycle, Traffic এড়ানো,
-  🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই +৫ Points, Overtake-এ +২ Points),
+  🪙 Coin (শুধু নিজের গাড়ি ছুঁলেই +১ Point, Overtake-এ +১ Point — Balanced),
   ⛽ Fuel System (v5.8): Full Tank-এ ৫০ সেকেন্ড, বাম পাশের মাঝখানে
   (Camera/Restart বোতামের নিচে) উপর-নিচ Vertical Fuel Bar
   (সবুজ→হলুদ→লাল, ২৫%-এ
@@ -278,3 +278,20 @@ Locally `../step-counter-app/tools` থেকে Toolchain ব্যবহার
 `debug.keystore` **Local Only** (gitignored) — একই Key দিয়ে Sign না করলে
 Update Install হবে না, তাই Keystore যত্নে রাখুন। `build.sh`-এ Signer
 Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail করবে।
+
+## v6.2 — Exciting Features
+
+- **সব গেমে:** 🎯 Daily Mission, 🎡 Daily Spin Wheel, 📆 7-Day Login Reward,
+  📅 Weekly Challenge, 🏆 Leaderboard, 📸 Score Share Image, 🎉 Level Up,
+  🎖️ VIP/Champion Medal, Seasonal Graphics (শীত/গ্রীষ্ম/বর্ষা/রমজান/ঈদ/শুক্রবার Auto),
+  🛒 Coin Shop — Skin/Design/Theme-এর দাম কম, **Premium/Gold-এ সবকিছুতে ৫০% ছাড়**
+- **🏎️ Car Racing:** Lucky/Mystery Box, Turbo, Coin Magnet, Shield, Freeze,
+  Diamond, Double, Slow, Target, Jump Ramp, Combo, Near Miss, Police Chase,
+  Race Mode, Weather (বৃষ্টি পিচ্ছিল/রাত), City/Village/Bridge/Hill Map,
+  Garage (রং/Design/Sticker/নামের Plate), Story Mode, Horn Rainbow, নিজের Music
+- **🐍 Snake:** Golden Fruit, Speed Zone, Portal, Poison, Magnet, Freeze,
+  Double, Shield, Mystery, Skin, Night/Rain, Tournament (নিজের Music Snake-এ নয়)
+- **❌⭕ Tic Tac Toe:** Tournament, 5×5 Board, ১৫ সেকেন্ডের Move Timer,
+  Streak Fire, Champion Badge, Freeze/Shield/Double/Mystery Power, X/O Theme,
+  Night/Rain। Online Multiplayer Offline App-এ সম্ভব নয় (Server লাগবে)
+- Puzzle-এ নতুন Feature যোগ হয়নি (আগের মতোই)
