@@ -107,10 +107,38 @@ public class MainActivity extends Activity{
  long rElapsedMs=0;View racingWheelView=null;
  SensorEventListener tiltListener=null;
  TextView racingInfoTv;Button racingStartBtn;View racingBoard;
+ // v4.2 frame pacing: racing steps on Choreographer vsync with the
+ // real elapsed dt, not a fixed 16ms Handler timer. The old timer
+ // drifted against the display refresh (16ms + work, coalesced
+ // invalidates), so lane dashes advanced unevenly — two steps in one
+ // displayed frame, then one — and looked doubled/flickering at
+ // speed. racingTick stays the entry point every existing
+ // start/resume/pause call site already uses; it only (re)arms the
+ // single vsync chain (racingFramePosted guards against duplicates
+ // when a pause/resume happens while a frame callback is pending).
+ boolean racingFramePosted=false;long lastRaceFrameNs=0;float raceDtRemainder=0;
+ void postRaceFrame(){if(!racingFramePosted){racingFramePosted=true;
+  Choreographer.getInstance().postFrameCallback(racingFrame);}}
+ Choreographer.FrameCallback racingFrame=new Choreographer.FrameCallback(){
+  public void doFrame(long frameTimeNanos){racingFramePosted=false;
+   if(!rRunning||rPaused||rOver||!"racing".equals(screen)){
+    lastRaceFrameNs=0;raceDtRemainder=0;return;}
+   startEngineSound();
+   int dtMs;
+   if(lastRaceFrameNs==0){dtMs=16;raceDtRemainder=0;}
+   else{float exact=(frameTimeNanos-lastRaceFrameNs)/1000000f
+     +raceDtRemainder;
+    dtMs=(int)exact;raceDtRemainder=exact-dtMs;
+    // clamp: a dropped frame/hitch must not teleport the road
+    if(dtMs<1){dtMs=1;raceDtRemainder=0;}
+    if(dtMs>34){dtMs=34;raceDtRemainder=0;}}
+   lastRaceFrameNs=frameTimeNanos;
+   stepRacing(dtMs);
+   if(rRunning&&!rPaused&&!rOver&&"racing".equals(screen))postRaceFrame();
+   else{lastRaceFrameNs=0;raceDtRemainder=0;}}};
  Runnable racingTick=new Runnable(){public void run(){
   if(!rRunning||rPaused||rOver||!"racing".equals(screen))return;
-  startEngineSound();stepRacing(16);
-  if(rRunning&&!rPaused&&!rOver)handler.postDelayed(this,16);}};
+  lastRaceFrameNs=0;raceDtRemainder=0;postRaceFrame();}};
  // ---------- basic helpers ----------
  SharedPreferences sp(){return Prefs.sp(this);}
  boolean bn(){return Prefs.bn(this);}
@@ -4621,23 +4649,47 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      new int[]{0xFF4B5563,0xFF2B3442,0xFF111827},null,Shader.TileMode.CLAMP));
     cv.drawPath(road,p);p.setShader(null);
     cv.save();cv.clipPath(road);
-    // scrolling asphalt bands (perspective segments)
-    for(int i=0;i<16;i++){
-     float d0=((i/16f)+roadOffset*0.55f)%1f;
-     float y0=-0.20f+d0*1.34f,y1=y0+1.34f/16f;
-     if(i%2==0){p.setColor(0x14000000);
+    // Scrolling asphalt bands (perspective segments). v4.2: 22 bands
+    // = exactly 2 per lane-dash cycle below, so a dash always sits in
+    // the same place relative to the bands. The old 16 bands vs 14
+    // dashes beat against each other — dash contrast pulsed as the
+    // two patterns drifted in/out of alignment, reading as flicker.
+    for(int i=0;i<22;i++){
+     float d0=((i/22f)+roadOffset*0.55f)%1f;
+     float y0=-0.20f+d0*1.34f,y1=y0+1.34f/22f;
+     if(i%2==0){p.setColor(0x0E000000);
       float sy0=perspY(y0,H),sy1=perspY(y1,H);
       cv.drawRect(0,Math.min(sy0,sy1),W,Math.max(sy0,sy1)+dp(2),p);}}
-    // lane dashes in perspective
-    p.setColor(0xFFF8FAFC);
+    // Lane dashes in perspective. v4.2 anti-flicker: 11 longer dashes
+    // instead of 14 short ones (lower pass frequency + higher duty
+    // cycle, so at speed a dash is present in consecutive frames
+    // instead of strobing on/off), far dashes fade in instead of
+    // shimmering as sub-pixel slivers near the horizon, and a soft
+    // translucent smear behind each dash (temporal anti-aliasing,
+    // longer with speed) bridges its position between frames so the
+    // eye no longer sees a doubled dash.
+    float dashTrail=(rRunning&&!rPaused&&rSpeedFrac>0.25f)
+     ?0.012f+rSpeedFrac*0.030f:0f;
     for(int ln=1;ln<5;ln++){
      float lx=RACE_ROAD_L+(RACE_ROAD_R-RACE_ROAD_L)*ln/5f;
-     for(int i=0;i<14;i++){
-      float d=((i/14f)+roadOffset*0.55f)%1f;
-      float y0=-0.20f+d*1.34f,y1=y0+0.045f;
+     for(int i=0;i<11;i++){
+      float d=((i/11f)+roadOffset*0.55f)%1f;
+      float y0=-0.20f+d*1.34f,y1=y0+0.070f;
+      float fade=Math.max(0f,Math.min(1f,(perspScale(y0)-0.16f)/0.30f));
+      int alpha=(int)(255f*fade);
+      if(alpha<12)continue;
       float x0=perspX(lx,y0,W),x1=perspX(lx,y1,W);
       float w0=Math.max(1f,dp(4)*perspScale(y0));
       float w1=Math.max(1f,dp(4)*perspScale(y1));
+      if(dashTrail>0f){
+       float yt=y0-dashTrail,xt=perspX(lx,yt,W);
+       float wt=Math.max(1f,dp(4)*perspScale(yt));
+       p.setColor(Color.argb((int)(alpha*0.26f),248,250,252));
+       Path smear=new Path();
+       smear.moveTo(xt-wt,perspY(yt,H));smear.lineTo(xt+wt,perspY(yt,H));
+       smear.lineTo(x0+w0,perspY(y0,H));smear.lineTo(x0-w0,perspY(y0,H));
+       smear.close();cv.drawPath(smear,p);}
+      p.setColor(Color.argb(alpha,248,250,252));
       Path dash=new Path();
       dash.moveTo(x0-w0,perspY(y0,H));dash.lineTo(x0+w0,perspY(y0,H));
       dash.lineTo(x1+w1,perspY(y1,H));dash.lineTo(x1-w1,perspY(y1,H));
@@ -4704,11 +4756,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(animOn()&&rRunning&&!rPaused&&rSpeedFrac>0.30f){
      float sf=Math.min(1f,(rSpeedFrac-0.30f)/0.70f);
      p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-     for(int i=0;i<12;i++){
-      float x=W*(0.05f+0.08f*i);
+     // v4.2: streaks only at the screen edges — white streaks over
+     // the lanes read as extra flickering lane dashes at speed.
+     for(int i=0;i<8;i++){
+      float x=W*(i<4?0.025f+0.045f*i:0.975f-0.045f*(i-4));
       float y=((now/(2.2f-sf)+i*173)%(int)Math.max(1,H*0.7f))+H*0.3f;
       p.setStrokeWidth(dp(1.5f+2.5f*sf));
-      p.setColor(Color.argb((int)(36+110*sf),255,255,255));
+      p.setColor(Color.argb((int)(24+72*sf),255,255,255));
       cv.drawLine(x,y,x+(x-W/2)*0.06f,y+dp(26+96*sf),p);}
      p.setStyle(Paint.Style.FILL);}
     // ---- traffic + coins, far to near ----
