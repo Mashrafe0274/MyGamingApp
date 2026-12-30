@@ -113,6 +113,7 @@ public class MainActivity extends Activity{
   // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast),
   // 3 = BANK truck: rear door opens, drops a 500-coin bag
   int coinValue=1;boolean bag=false,droppedBag=false,announced=false,fuel=false,lucky=false,police=false,rival=false,ramp=false,turbo=false,magnet=false,shield=false,freeze=false,diamond=false,doublePts=false,slow=false,mystery=false,target=false;
+  int rivalIdx=-1;long rivalLaneCoolMs=0; // v6.6 named race rivals
   long doorStartMs=0,bankDueMs=0,bagDropMs=0,bornMs=0; // bank: scheduled bag-drop time (driving elapsed ms)
   float bagSpeed=0f; // falling bag: forward speed ratio inherited from the truck
   TrafficCar(float x,float y,float rel,int color,boolean coin){
@@ -843,7 +844,7 @@ public class MainActivity extends Activity{
   for(int ln=0;ln<5;ln++){boolean ok=true;
    if(bank!=null&&!bank.droppedBag&&raceLaneOf(bank.x)==ln)ok=false;
    if(ok)for(TrafficCar it:traffic)
-    if(!it.coin&&Math.abs(it.x-RACE_LANES[ln])<0.10f&&it.y<0.78f){ok=false;break;}
+    if(!it.coin&&Math.abs(it.x-RACE_LANES[ln])<0.10f&&it.y>-0.55f&&it.y<0.78f){ok=false;break;}
    if(ok)clear.add(ln);}
   if(clear.isEmpty())return false;
   int lane=clear.get(racingRandom.nextInt(clear.size()));
@@ -882,8 +883,51 @@ public class MainActivity extends Activity{
   toast(fx);}
  TrafficCar currentPolice(){
   for(TrafficCar c:traffic)if(c.police)return c;return null;}
+ // v6.6 named rivals: each competitor has his own name, shown on
+ // his car, on the minimap and in the standings panel, with how
+ // many metres he is ahead of / behind the player. Exact metres
+ // are shown up to RIVAL_GAP_SHOW_M; farther than that the panel
+ // shows "100+ m" with the direction, so the name never vanishes.
+ static final int RIVAL_GAP_SHOW_M=100;
+ static final String[] RIVAL_NAMES_BN={"আরিফ","রাফি","তানভীর","নাবিল"};
+ static final String[] RIVAL_NAMES_EN={"Arif","Rafi","Tanvir","Nabil"};
+ static final float[] RIVAL_SPEED_FACTOR={0.92f,0.98f,1.04f,1.10f};
+ final List<TrafficCar> rivalSorted=new ArrayList<>();
+ String rivalName(TrafficCar c){
+  int i=Math.max(0,Math.min(3,c.rivalIdx));
+  return t(RIVAL_NAMES_BN[i],RIVAL_NAMES_EN[i]);}
+ // Signed gap in metres: positive = rival ahead of the player,
+ // negative = behind. Centre-to-centre along the road, using the
+ // same metres-per-board-unit scale as the bank/fuel distance HUD.
+ float rivalGapM(TrafficCar c){
+  return (0.84f-c.y)*RACE_METRES_PER_BOARD_UNIT;}
+ String rivalGapText(TrafficCar c){
+  float gap=rivalGapM(c);float abs=Math.abs(gap);
+  if(abs<1f)return t("পাশে","alongside");
+  String dist=abs>RIVAL_GAP_SHOW_M
+   ?num(RIVAL_GAP_SHOW_M)+"+ m":num(Math.round(abs))+" m";
+  return gap>0?"↑ "+dist+" "+t("সামনে","ahead")
+   :"↓ "+dist+" "+t("পেছনে","behind");}
+ // Each rival drives at his own speed (a factor of the mode's
+ // cruising speed), independent of the player's speed, so he can
+ // pull ahead when the player brakes and fall behind under GAS.
+ float rivalSpeedKmh(TrafficCar c){
+  int i=Math.max(0,Math.min(3,c.rivalIdx));
+  return RACE_KMH[raceMode()]*RIVAL_SPEED_FACTOR[i];}
+ float rivalWantRatio(TrafficCar c){
+  return Math.max(0.25f,Math.min(8f,
+   rivalSpeedKmh(c)/Math.max(25f,(float)raceKmh())));}
+ boolean rivalOffscreen(TrafficCar c){
+  return c.rival&&(c.y<-0.45f||c.y>1.30f);}
+ void assignMissingRivalIdx(){
+  boolean[] used=new boolean[4];
+  for(TrafficCar c:traffic)
+   if(c.rival&&c.rivalIdx>=0&&c.rivalIdx<4)used[c.rivalIdx]=true;
+  for(TrafficCar c:traffic)if(c.rival&&(c.rivalIdx<0||c.rivalIdx>3)){
+   int i=0;while(i<4&&used[i])i++;
+   c.rivalIdx=Math.min(3,i);if(i<4)used[i]=true;}}
  int racePosition(){int pos=1;
-  for(TrafficCar c:traffic)if(c.rival&&!c.counted)pos++;return pos;}
+  for(TrafficCar c:traffic)if(c.rival&&rivalGapM(c)>0)pos++;return pos;}
  String levelUpLine(){
   int lv=level(),last=sp().getInt("last_level_seen",0);
   if(last>0&&lv>last){sp().edit().putInt("last_level_seen",lv).apply();
@@ -2268,7 +2312,7 @@ public class MainActivity extends Activity{
     {t("🍀 Lucky Box ও রাস্তার Pickup","🍀 Lucky Box & road pickups"),
      t("Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, Jump Ramp","Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, Jump Ramp"),yes},
     {t("🚓 Police Chase ও 🏁 Race Mode","🚓 Police Chase & 🏁 Race Mode"),
-     t("বেশি Speed-এ Police তাড়া করে — ধরা পড়লে জরিমানা; Race Mode-এ Rival-দের হারিয়ে ১,৫০০ মিটারে Finish","Speeding brings a police chase — caught means a fine; Race Mode: beat rivals to the 1,500 m finish"),yes},
+     t("বেশি Speed-এ Police তাড়া করে — ধরা পড়লে জরিমানা; Race Mode-এ নামওয়ালা প্রতিযোগী আরিফ, রাফি, তানভীর ও নাবিলকে হারিয়ে ১,৫০০ মিটারে Finish — ডান পাশের Panel-এ ও গাড়ির উপরে প্রত্যেকে কত মিটার সামনে/পেছনে আছে দেখা যায় (১০০ মিটার পর্যন্ত exact, তার বেশি হলে ১০০+ মিটার)","Speeding brings a police chase — caught means a fine; Race Mode: beat the named rivals Arif, Rafi, Tanvir and Nabil to the 1,500 m finish — the right-side panel and the label over each car show how many metres ahead/behind each rival is (exact up to 100 m, then 100+ m)"),yes},
     {t("🌦️ Weather, Map ও Seasonal Graphics","🌦️ Weather, maps & seasonal graphics"),
      t("দিন/বৃষ্টি (পিচ্ছিল)/রাত; Coast, City, Village, Bridge, Hill Map; শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে তারিখ অনুযায়ী Auto সাজ","Day/rain (slippery)/night; Coast, City, Village, Bridge, Hill maps; winter-summer-monsoon-Ramadan-Eid-Friday decorations auto by date"),yes},
     {t("🔄 Coin Shop — Points ⇄ Coin Swap","🔄 Coin Shop — Points ⇄ Coins swap"),
@@ -2774,8 +2818,11 @@ public class MainActivity extends Activity{
       |(it.turbo?8:0)|(it.magnet?16:0)|(it.shield?32:0)|(it.freeze?64:0)
       |(it.diamond?128:0)|(it.doublePts?256:0)|(it.slow?512:0)
       |(it.mystery?1024:0)|(it.target?2048:0)|(it.ramp?4096:0))
-     .append(",").append(it.variant).append(";");
-  out.putString("racing_traffic",fb.toString());}
+     .append(",").append(it.variant).append(",").append(it.rivalIdx).append(";");
+  out.putString("racing_traffic",fb.toString());
+  out.putBoolean("racing_race_mode",rRaceMode);
+  out.putBoolean("racing_race_finished",rRaceFinished);
+  out.putInt("racing_weather",rWeather);out.putInt("racing_map",rMap);}
  boolean restoreInstanceState(Bundle b){
   memberCardFlipped=b.getBoolean("member_flipped",false);
   sPartialBase=b.getInt("s_partial",0);qPartialBase=b.getInt("q_partial",0);
@@ -2848,8 +2895,24 @@ public class MainActivity extends Activity{
       it.droppedBag="1".equals(f[9]);it.announced="1".equals(f[10]);
       if(it.droppedBag)it.doorStartMs=1;
       if(f.length>11)it.bankDueMs=Math.max(0,Long.parseLong(f[11]));
-      if(f.length>12)it.fuel="1".equals(f[12]);}
+      if(f.length>12)it.fuel="1".equals(f[12]);
+      if(f.length>13){int fl=Integer.parseInt(f[13]);
+       it.police=(fl&1)!=0;it.rival=(fl&2)!=0;it.lucky=(fl&4)!=0;
+       it.turbo=(fl&8)!=0;it.magnet=(fl&16)!=0;it.shield=(fl&32)!=0;
+       it.freeze=(fl&64)!=0;it.diamond=(fl&128)!=0;it.doublePts=(fl&256)!=0;
+       it.slow=(fl&512)!=0;it.mystery=(fl&1024)!=0;it.target=(fl&2048)!=0;
+       it.ramp=(fl&4096)!=0;}
+      if(f.length>14)it.variant=Math.max(0,Integer.parseInt(f[14]));
+      if(f.length>15)it.rivalIdx=Integer.parseInt(f[15]);}
      traffic.add(it);}
+    assignMissingRivalIdx();
+    rRaceMode=b.getBoolean("racing_race_mode",
+     sp().getBoolean("racing_race_mode",false));
+    rRaceFinished=b.getBoolean("racing_race_finished",false);
+    rWeather=Math.max(0,Math.min(3,b.getInt("racing_weather",
+     sp().getInt("racing_weather",0))));
+    rMap=Math.max(0,Math.min(4,b.getInt("racing_map",
+     sp().getInt("racing_map",0))));
     normalizeBankTruckSchedule(legacyBankDelay,savedNextBankDue);
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
     int keepRMode=rMode;showRacing();rMode=keepRMode;rRunMode=keepRMode;
@@ -3024,7 +3087,12 @@ public class MainActivity extends Activity{
      .append(it.coin?1:0).append(",").append(it.counted?1:0).append(",").append(it.type)
      .append(",").append(it.bag?1:0).append(",").append(it.coinValue)
      .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0)
-     .append(",").append(it.bankDueMs).append(",").append(it.fuel?1:0).append(";");
+     .append(",").append(it.bankDueMs).append(",").append(it.fuel?1:0)
+     .append(",").append((it.police?1:0)|(it.rival?2:0)|(it.lucky?4:0)
+      |(it.turbo?8:0)|(it.magnet?16:0)|(it.shield?32:0)|(it.freeze?64:0)
+      |(it.diamond?128:0)|(it.doublePts?256:0)|(it.slow?512:0)
+      |(it.mystery?1024:0)|(it.target?2048:0)|(it.ramp?4096:0))
+     .append(",").append(it.variant).append(",").append(it.rivalIdx).append(";");
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
      +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb+"|"+rElapsedMs+"|"
      +roadOffset+"|"+rSpeedFrac+"|"+rBankTruckMs
@@ -3142,7 +3210,10 @@ public class MainActivity extends Activity{
       tc.slow=(fl&512)!=0;tc.mystery=(fl&1024)!=0;tc.target=(fl&2048)!=0;
       tc.ramp=(fl&4096)!=0;}}
     tc.variant=it.length>14?Math.max(0,Integer.parseInt(it[14]))
-     :tc.type==0?Math.abs(tc.color)%4:0;traffic.add(tc);}
+     :tc.type==0?Math.abs(tc.color)%4:0;
+    if(it.length>15)tc.rivalIdx=Integer.parseInt(it[15]);
+    traffic.add(tc);}
+   assignMissingRivalIdx();
    // v4.6: restore clock/road/speed too (old saves: cruising speed,
    // fresh road) so Continue never starts frozen at 0 km/h.
    rElapsedMs=f.length>8?Math.max(0,Long.parseLong(f[8])):0;
@@ -3369,8 +3440,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n❤️ Life: হার/ড্র হলে শেষ চাল ফিরিয়ে ওই Round-ই আবার খেলা যাবে। Normal/Free-তে প্রতি Round-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n❤️ Life: after a loss or draw, take back the last moves and keep playing the same round. Normal/Free gets 1 Life per round; Premium/Gold Life is unlimited.\n\n")+hintFree;}
   String extra="";
-  if(game.equals("racing"))extra=t("\n\n🎯 নতুন: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ বৃষ্টি (পিচ্ছিল)/রাত, City/Village/Bridge/Hill Map, শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে Auto Seasonal সাজ, 🛠️ Garage (রং/Design/Sticker/নাম), 📖 Story Mode। 🛠️ Garage-এ দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap (১০ Points = ১ Coin, ১ Coin = ৫ Points; Premium/Gold-এ ৮/৬)।",
-   "\n\n🎯 New: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ rain (slippery)/night, City/Village/Bridge/Hill maps, auto seasonal decorations (winter/summer/monsoon/Ramadan/Eid/Friday), 🛠️ Garage (colour/design/sticker/name), 📖 Story Mode. 🛠️ Garage prices are low; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins (10 points = 1 coin, 1 coin = 5 points; Premium/Gold 8/6).");
+  if(game.equals("racing"))extra=t("\n\n🎯 নতুন: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ বৃষ্টি (পিচ্ছিল)/রাত, City/Village/Bridge/Hill Map, শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে Auto Seasonal সাজ, 🛠️ Garage (রং/Design/Sticker/নাম), 📖 Story Mode। 🏁 Race Mode-এ প্রতিযোগীদের আলাদা নাম (আরিফ, রাফি, তানভীর, নাবিল) — ডান পাশের Panel-এ ও গাড়ির উপরে কে কত মিটার সামনে/পেছনে আছে দেখা যায়, ১০০ মিটার পর্যন্ত exact দূরত্ব, তার বেশি হলে ১০০+ মিটার। 🛠️ Garage-এ দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap (১০ Points = ১ Coin, ১ Coin = ৫ Points; Premium/Gold-এ ৮/৬)।",
+   "\n\n🎯 New: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ rain (slippery)/night, City/Village/Bridge/Hill maps, auto seasonal decorations (winter/summer/monsoon/Ramadan/Eid/Friday), 🛠️ Garage (colour/design/sticker/name), 📖 Story Mode. 🏁 In Race Mode the rivals have their own names (Arif, Rafi, Tanvir, Nabil) — the right-side panel and the label over each car show how many metres ahead/behind each one is, exact up to 100 m and 100+ m beyond that. 🛠️ Garage prices are low; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins (10 points = 1 coin, 1 coin = 5 points; Premium/Gold 8/6).");
   else if(game.equals("snake"))extra=t("\n\n🎯 নতুন: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (খাবেন না), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 Skin, 🌙 রাত/🌧️ বৃষ্টি, 🏆 Tournament, 🎯 Daily Mission। 🛠️ Garage-এ Skin-এর দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap।",
    "\n\n🎯 New: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (don't eat), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 skins, 🌙 night/🌧️ rain, 🏆 Tournament, 🎯 Daily Mission. 🛠️ Skin prices are low in the Garage; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins.");
   else if(game.equals("tictactoe"))extra=t("\n\n🎯 নতুন: 🏆 Tournament (Best of 5), 5×5 Board (৪টি মেলান), ⏱️ প্রতি চাল ১৫ সেকেন্ড, 🔥 Streak Fire, 🎖️ Champion Badge, ❄️ Freeze / 🛡️ Shield / ✖️2 Double / ❓ Mystery Power, 🎨 X/O Theme, 🌙 রাত/🌧️ বৃষ্টি, 🎯 Daily Mission। Online Multiplayer এই Offline App-এ সম্ভব নয় (Server লাগবে)। 🛠️ Garage-এ Theme-এর দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap।",
@@ -6913,9 +6984,22 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   for(TrafficCar it:traffic){
    if(it.type==3||it.bag)continue;
    float relY=(it.y-0.84f)/1.15f; // ahead negative, behind positive
-   if(relY<-1f||relY>0.32f)continue;
+   if(!it.rival&&(relY<-1f||relY>0.32f))continue;
    float tx=mapX+mapW*Math.max(0.04f,Math.min(0.96f,it.x));
    float ty=playerMapY+relY*mapH*0.72f;
+   if(it.rival){ // named rival: pinned at map edge when far away
+    ty=Math.max(mapY+dp(7),Math.min(mapY+mapH-dp(7),ty));
+    p.setColor(0x55FFD700);cv.drawCircle(tx,ty,dp(8),p);
+    p.setColor(it.color);
+    cv.drawRoundRect(tx-dp(4.5f),ty-dp(6),tx+dp(4.5f),ty+dp(6),dp(2),dp(2),p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.6f));
+    p.setColor(0xFFFFD700);
+    cv.drawRoundRect(tx-dp(4.5f),ty-dp(6),tx+dp(4.5f),ty+dp(6),dp(2),dp(2),p);
+    p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(7.5f));
+    p.setColor(0xFFFFFFFF);
+    cv.drawText(rivalName(it).substring(0,1),tx,ty+dp(2.5f),p);
+    p.setTypeface(Typeface.DEFAULT);continue;}
    if(it.fuel){ // red fuel can marker, never confused with a coin
     p.setColor(0x55EF4444);cv.drawCircle(tx,ty,dp(7),p);
     p.setColor(0xFFDC2626);
@@ -7071,6 +7155,64 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   cv.drawRoundRect(barX,ny+dp(7),
    barX+barW*Math.max(0.04f,Math.min(1f,rSpeedFrac)),ny+dp(19),dp(5),dp(5),p);
   p.setShader(null);p.setTextAlign(Paint.Align.CENTER);
+  // ---- Race Mode standings: named rivals + metres ahead/behind ----
+  // Right side below the NITRO bar. Sorted by real gap: rivals
+  // ahead of the player above his row, rivals behind below it.
+  // Exact metres up to 100 m, then "100+ m" with the direction.
+  if(rRaceMode){
+   rivalSorted.clear();
+   for(TrafficCar c:traffic)if(c.rival)rivalSorted.add(c);
+   if(!rivalSorted.isEmpty()){
+    Collections.sort(rivalSorted,
+     (a,b)->Float.compare(rivalGapM(b),rivalGapM(a)));
+    boolean compact=H<dp(600);
+    float rowH=compact?dp(15.5f):dp(19);
+    float pw2=dp(164),px2=W-pw2-dp(8),py2=ny+dp(34);
+    float ph2=dp(24)+rowH*(rivalSorted.size()+1)+dp(6);
+    hudPanelPath(cv,p,px2,py2,pw2,ph2,dp(12));
+    p.setTypeface(Typeface.DEFAULT_BOLD);
+    p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(12));
+    p.setColor(0xFFFFD700);
+    cv.drawText(t("🏁 প্রতিযোগী","🏁 RIVALS"),px2+dp(9),py2+dp(16),p);
+    p.setTextAlign(Paint.Align.RIGHT);p.setTextSize(dp(10.5f));
+    p.setColor(0xFFD1FAE5);
+    cv.drawText(num(racePosition())+"/"+num(rivalSorted.size()+1)
+     +"  •  ≤"+num(RIVAL_GAP_SHOW_M)+" m",px2+pw2-dp(9),py2+dp(16),p);
+    int idx=0;boolean youDrawn=false;
+    for(int rank=1;rank<=rivalSorted.size()+1;rank++){
+     TrafficCar rv=idx<rivalSorted.size()?rivalSorted.get(idx):null;
+     boolean you=!youDrawn&&(rv==null||rivalGapM(rv)<=0);
+     if(!you)idx++;
+     float ry=py2+dp(24)+rowH*(rank-1);
+     if(you){
+      youDrawn=true;
+      p.setColor(0x33FFD700);
+      cv.drawRoundRect(px2+dp(4),ry+dp(1),px2+pw2-dp(4),ry+rowH-dp(1),
+       dp(6),dp(6),p);
+      p.setTextAlign(Paint.Align.LEFT);
+      p.setTextSize(compact?dp(11):dp(12.5f));
+      p.setColor(0xFFFFFFFF);
+      cv.drawText(num(rank)+". "+t("আপনি","You"),
+       px2+dp(10),ry+rowH-dp(5),p);
+      p.setTextAlign(Paint.Align.RIGHT);p.setColor(0xFFFFD700);
+      cv.drawText("🏁 "+num(Math.max(0,RACE_FINISH_M-(int)rDistance))+" m",
+       px2+pw2-dp(9),ry+rowH-dp(5),p);
+     }else{
+      p.setColor(rv.color);
+      cv.drawCircle(px2+dp(14),ry+rowH/2,dp(4.5f),p);
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));
+      p.setColor(0xFFFFFFFF);
+      cv.drawCircle(px2+dp(14),ry+rowH/2,dp(4.5f),p);
+      p.setStyle(Paint.Style.FILL);
+      p.setTextAlign(Paint.Align.LEFT);
+      p.setTextSize(compact?dp(11):dp(12.5f));
+      p.setColor(0xFFFFFFFF);
+      cv.drawText(num(rank)+". "+rivalName(rv),
+       px2+dp(23),ry+rowH-dp(5),p);
+      p.setTextAlign(Paint.Align.RIGHT);
+      p.setColor(rivalGapM(rv)>0?0xFFFCA5A5:0xFF6EE7B7);
+      cv.drawText(rivalGapText(rv),px2+pw2-dp(9),ry+rowH-dp(5),p);}}
+    p.setTextAlign(Paint.Align.CENTER);}}
   // ---- vertical FUEL bar, left hand side ----
   // v6.1 (user screenshot): panel centre at the marked spot,
   // ~55.3% of the board height, middle-left where the restart
@@ -7315,7 +7457,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     Collections.sort(raceSorted,(a,b)->Float.compare(a.y,b.y));
     List<TrafficCar> sorted=raceSorted;
     for(TrafficCar it:sorted){try{
-     if(it.y<-0.20f)continue; // beyond horizon: not drawn, no pop-in cluster
+     if(it.y<-0.20f||it.y>1.22f)continue; // beyond horizon / far behind: not drawn, no pop-in cluster
      float sx=perspX(it.x,it.y,W),sy=perspY(it.y,H);
      float sc=perspScale(it.y);
      if(it.coin&&it.bag){
@@ -7463,7 +7605,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
         p.setColor(red?0xFF3B82F6:0xFFEF4444);
         cv.drawCircle(sx+vw*0.22f,sy-vw*0.52f,Math.max(dp(4),vw*0.10f),p);
         p.setColor(0xFFFFFFFF);cv.drawText("POLICE",sx,sy+vw*0.10f,p);}
-       else{p.setColor(0xFFFFD700);cv.drawText("🏁 RIVAL",sx,sy-vw*0.55f,p);}
+       else{String label="🏁 "+rivalName(it)+" • "+rivalGapText(it);
+        p.setTextSize(Math.max(dp(10.5f),Math.min(dp(13),vw*0.20f)));
+        float lw=p.measureText(label)+dp(16),lh=dp(20);
+        float lx=Math.max(lw/2+dp(4),Math.min(W-lw/2-dp(4),sx));
+        float ly=Math.max(lh/2+dp(4),sy-vw*0.62f);
+        p.setColor(0xE6021F16);
+        cv.drawRoundRect(lx-lw/2,ly-lh/2,lx+lw/2,ly+lh/2,dp(10),dp(10),p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.6f));
+        p.setColor(0xFFFFD700);
+        cv.drawRoundRect(lx-lw/2,ly-lh/2,lx+lw/2,ly+lh/2,dp(10),dp(10),p);
+        p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);
+        cv.drawText(label,lx,ly+dp(4.5f),p);}
        p.setTypeface(Typeface.DEFAULT);}
       if(it.type==3&&it.y>-0.17f){
        // No big floating label over the truck. A small red arrow
@@ -8001,8 +8154,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(rRaceMode){int[] rl={0,1,3,4};
    int[] rc={0xFF2563EB,0xFFB91C1C,0xFF7C3AED,0xFFEA580C};
    for(int i=0;i<4;i++){TrafficCar rv=new TrafficCar(RACE_LANES[rl[i]],
-     0.30f-i*0.16f,0.60f+i*0.05f,rc[i],false);
-    rv.rival=true;rv.variant=i%4;traffic.add(rv);}}
+     0.30f-i*0.16f,RIVAL_SPEED_FACTOR[i],rc[i],false);
+    rv.rival=true;rv.rivalIdx=i;rv.variant=i%4;traffic.add(rv);}}
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
   rLivesUsed=0;rLifeGraceUntilMs=0;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
@@ -8022,7 +8175,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  boolean raceWallAt(float y,float band,TrafficCar self){
   // would every other lane already be filled near y (wall)?
   boolean[] occ=new boolean[RACE_LANES.length];
-  for(TrafficCar o:traffic){if(o==self||o.coin)continue;
+  for(TrafficCar o:traffic){if(o==self||o.coin||rivalOffscreen(o))continue;
    if(Math.abs(o.y-y)<band)occ[raceLaneOf(o.x)]=true;}
   int n=0;for(boolean b:occ)if(b)n++;
   return n>=RACE_LANES.length-1&&!occ[raceLaneOf(self.x)];}
@@ -8030,8 +8183,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // previous wave must be clear of the spawn zone (stagger in time)
   for(TrafficCar it:traffic)
    // The approaching bank truck sits far beyond the horizon for
-   // 20 s; it must never block ordinary traffic waves.
-   if(!it.coin&&it.type!=3&&it.y<0.34f)return; // retry next tick (trucks fully in before next wave)
+   // 20 s; it must never block ordinary traffic waves. Named
+   // rivals drive at near-player speed and stay ahead for a long
+   // time, so they must not block waves either (their lane near
+   // the spawn zone is reserved below instead).
+   if(!it.coin&&it.type!=3&&!it.rival&&it.y<0.34f)return; // retry next tick (trucks fully in before next wave)
   // v3.3 five lanes: an adjacent pair of lanes is always kept free
   // in every wave, so there is always a wide passable gap.
   int gap=racingRandom.nextInt(4); // free lanes gap and gap+1
@@ -8046,6 +8202,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   TrafficCar bankTruck=currentBankTruck();
   if(bankTruck!=null&&!bankTruck.droppedBag)
    lanes.remove(Integer.valueOf(raceLaneOf(bankTruck.x)));
+  for(TrafficCar it:traffic)
+   if(it.rival&&it.y>-0.75f&&it.y<0.15f)
+    lanes.remove(Integer.valueOf(raceLaneOf(it.x)));
   if(lanes.isEmpty())return;
   count=Math.min(count,lanes.size());
   while(lanes.size()>count)lanes.remove(racingRandom.nextInt(lanes.size()));
@@ -8172,7 +8331,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   for(int ln=0;ln<5;ln++){boolean ok=true;
    for(TrafficCar it:traffic)
     if(!it.coin&&Math.abs(it.x-RACE_LANES[ln])<0.10f
-     &&it.y<0.78f){ok=false;break;} // whole visible lane must be clear
+     &&it.y>-0.55f&&it.y<0.78f){ok=false;break;} // whole visible lane must be clear
    if(ok)clear.add(ln);}
   if(clear.isEmpty())return;
   int lane=clear.get(racingRandom.nextInt(clear.size()));
@@ -8188,7 +8347,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(bank!=null&&!bank.droppedBag&&raceLaneOf(bank.x)==ln)ok=false;
    if(ok)for(TrafficCar it:traffic)
     if(!it.coin&&Math.abs(it.x-RACE_LANES[ln])<0.10f
-     &&it.y<0.78f){ok=false;break;}
+     &&it.y>-0.55f&&it.y<0.78f){ok=false;break;}
    if(ok)clear.add(ln);}
   if(clear.isEmpty())return false;
   int lane=clear.get(racingRandom.nextInt(clear.size()));
@@ -8214,7 +8373,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(Float.isNaN(carVelX)||Float.isInfinite(carVelX))carVelX=0;
   if(Float.isNaN(rSpeedFrac)||Float.isInfinite(rSpeedFrac))rSpeedFrac=0;
   if(Float.isNaN(roadOffset)||Float.isInfinite(roadOffset))roadOffset=0;
-  if(traffic.size()>40)traffic.removeIf(c->c.y>1.45f); // never delete a visible car
+  if(traffic.size()>40)traffic.removeIf(c->c.y>1.45f&&!c.rival); // never delete a visible car or a rival
   float dt=dtMs/1000f;
   rRamp=Math.min(1f,rRamp+dt/6f);
   // Longitudinal physics: speed accelerates gradually (inertia),
@@ -8323,7 +8482,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    // and reappeared, causing unfair crashes — v4.8)
    // horned front car slides toward its free lane
    for(TrafficCar car:traffic){
-    if(car.coin||car.targetX<0)continue;
+    if(car.coin||car.targetX<0||rivalOffscreen(car))continue;
     if(System.currentTimeMillis()>car.hornUntil){car.targetX=-1;continue;} // horn move expires
     float dx=car.targetX-car.x;
     float hornStep=Math.signum(dx)*Math.min(Math.abs(dx),0.38f*sdt);
@@ -8334,6 +8493,31 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       &&Math.abs(o.y-car.y)<vehHalfH(o)+vehHalfH(car)){blocked=true;break;}}
     if(!blocked)car.x+=hornStep;
     if(Math.abs(car.targetX-car.x)<0.004f)car.targetX=-1;}
+   // Rival AI: a rival stuck behind slower traffic changes to a
+   // free adjacent lane (indicator blinks), instead of crawling
+   // behind it for the whole race.
+   for(TrafficCar rv:traffic){
+    if(!rv.rival||rivalOffscreen(rv)||rv.targetX>=0
+     ||rElapsedMs<rv.rivalLaneCoolMs)continue;
+    boolean blocked=false;
+    for(TrafficCar o:traffic){
+     if(o==rv||o.coin||rivalOffscreen(o)||o.y>=rv.y)continue;
+     if(Math.abs(o.x-rv.x)<0.07f&&rv.y-o.y<vehGap(rv,o)+0.16f
+      &&o.curRel<rivalWantRatio(rv)-0.05f){blocked=true;break;}}
+    if(!blocked)continue;
+    int curLane=raceLaneOf(rv.x);
+    for(int dir=-1;dir<=1&&rv.targetX<0;dir+=2){
+     int lane=curLane+dir;
+     if(lane<0||lane>=RACE_LANES.length)continue;
+     float lx=RACE_LANES[lane];boolean free=true;
+     for(TrafficCar o:traffic){
+      if(o==rv||o.coin||rivalOffscreen(o))continue;
+      if(Math.abs(o.x-lx)<vehHalfW(o)+vehHalfW(rv)+0.015f
+       &&Math.abs(o.y-rv.y)<vehHalfH(o)+vehHalfH(rv)+0.05f)
+       {free=false;break;}}
+     if(free){rv.targetX=lx;rv.hornDir=dir;
+      rv.hornUntil=System.currentTimeMillis()+1600;
+      rv.rivalLaneCoolMs=rElapsedMs+3500;}}}
    Iterator<TrafficCar> it=traffic.iterator();
    while(it.hasNext()){TrafficCar car=it.next();
     float prevY=car.y;
@@ -8351,7 +8535,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      // free lane (anti-wall), keeping a passable gap always.
      // Front vehicle = smaller y (further up the road). A faster
      // vehicle behind brakes down to the front vehicle's speed.
-     float want=car.rel;float floorY=-9f;
+     float want=car.rival?rivalWantRatio(car):car.rel;float floorY=-9f;
      if(!car.rival&&car.type!=3){
       if(rElapsedMs<rFreezeUntilMs)want*=0.20f;
       else if(rElapsedMs<rSlowUntilMs)want*=0.50f;}
@@ -8380,8 +8564,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      for(TrafficCar front:traffic){
       // The approaching bank truck keeps its schedule and its lane
       // is reserved; ordinary front-braking must not stall it.
+      // An offscreen rival is virtual: he neither brakes for
+      // traffic nor makes traffic brake for him.
       if(car.type==3&&!car.droppedBag)break;
-      if(front==car||front.coin||front.y>=car.y)continue;
+      if(rivalOffscreen(car))break;
+      if(front==car||front.coin||front.y>=car.y||rivalOffscreen(front))continue;
       float gap=vehGap(car,front);
       boolean sameLane=Math.abs(front.x-car.x)<0.07f;
       boolean wallRow=!sameLane&&raceWallAt(front.y,
@@ -8390,8 +8577,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        if(!(car.type==3&&car.droppedBag&&!sameLane))
         want=Math.min(want,front.curRel); // brake to front speed
        floorY=Math.max(floorY,front.y+gap);}}
-     float tAccel=car.type==3?(car.droppedBag?3.0f:1.6f)
-      :want>car.curRel?0.35f:1.6f; // braking stronger than accelerating
+     float tAccel=car.rival?3.0f
+      :car.type==3?(car.droppedBag?3.0f:1.6f)
+      :want>car.curRel?0.35f:1.6f; // braking stronger than accelerating; rivals track their own speed
      if(car.curRel<want)car.curRel=Math.min(want,car.curRel+tAccel*sdt);
      else car.curRel=Math.max(want,car.curRel-tAccel*sdt);
      float newY=car.y+rel*(1f-car.curRel)*sdt;
@@ -8411,7 +8599,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      // The bank bag drops right behind the truck on purpose: it must
      // never be moved away or deleted by this separation rule.
      if(!car.bag)for(TrafficCar o:traffic){
-      if(o.coin)continue;
+      if(o.coin||rivalOffscreen(o))continue;
       if(Math.abs(o.x-car.x)<0.145f&&Math.abs(o.y-car.y)<0.175f)
        {touchesTraffic=true;break;}}
      if(touchesTraffic){
@@ -8420,7 +8608,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        for(int ln=0;ln<5&&!moved;ln++){
         boolean clear=true;
         for(TrafficCar o:traffic){
-         if(o.coin)continue;
+         if(o.coin||rivalOffscreen(o))continue;
          if(Math.abs(o.x-RACE_LANES[ln])<0.145f
           &&Math.abs(o.y-car.y)<0.30f){clear=false;break;}}
         if(clear){car.x=RACE_LANES[ln];moved=true;}}}
@@ -8464,7 +8652,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
         car.x-carX,car.y-playerY,hx,hy)){
       if(rAirborne){/* jump ramp: fly over traffic */}
       else if(rElapsedMs<rShieldUntilMs&&car.type!=3){
-       rShieldUntilMs=0;it.remove();vibrate(120);
+       rShieldUntilMs=0;vibrate(120);
+       if(car.rival)car.y=Math.min(car.y,0.52f); // rival races on ahead
+       else it.remove();
        rLifeGraceUntilMs=System.currentTimeMillis()+2000;
        toast(t("🛡️ Shield বাঁচিয়ে দিল!","🛡️ Shield saved you!"));
        if(animOn())racingFx.add(new Fx(carX,0.74f,"🛡️ SHIELD!",0xFF60A5FA,0));
@@ -8473,20 +8663,25 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       else if(System.currentTimeMillis()>=rLifeGraceUntilMs){
        // stop exactly at contact, then crash
        finishRacing();return;}}
-     if(!car.counted&&prevY<playerY&&car.y>=playerY){
-      // crossing moment: whoosh as the car sweeps past
-      car.counted=true;rOvertaken++;
+     if(prevY<playerY&&car.y>=playerY&&(!car.counted||car.rival)){
+      // crossing moment: whoosh as the car sweeps past. Points
+      // count once per car; a rival passed again still shows the
+      // new position, but never pays twice.
+      boolean firstPass=!car.counted;
+      car.counted=true;if(firstPass)rOvertaken++;
       rOvertakePan=car.x<carX?-1f:car.x>carX?1f:0f;
       feedbackEvent("overtake",true);
-      if(rElapsedMs<rComboUntilMs)rCombo++;else rCombo=1;
-      rComboUntilMs=rElapsedMs+4000;
+      if(firstPass){if(rElapsedMs<rComboUntilMs)rCombo++;else rCombo=1;
+       rComboUntilMs=rElapsedMs+4000;}
       int bonus=0;String fx="+"+num(1)+" Overtake";
       if(rCombo>=2){bonus+=rCombo*2;fx="🔥 COMBO x"+num(rCombo)+" +"+num(bonus);}
       if(Math.abs(car.x-carX)<0.155f&&!car.police){
        bonus+=10;fx="😱 NEAR MISS +"+num(10);}
       if(rElapsedMs<rDoubleUntilMs)bonus*=2;
+      if(!firstPass)bonus=0;
       rBonusScore+=bonus;
-      if(car.rival)fx="🏁 "+t("Position ","Position ")+num(racePosition())+"/"+num(5);
+      if(car.rival)fx="🏁 "+rivalName(car)+" "+t("পেছনে","behind")
+       +" • "+t("Position ","Position ")+num(racePosition())+"/"+num(5);
       if(animOn())racingFx.add(new Fx(car.x,playerY,fx,0xFF6EE7B7,0));}
      if(car.type==3&&car.droppedBag&&car.y<-0.65f){
       it.remove();continue;} // escaped beyond horizon: free the next cycle
@@ -8494,7 +8689,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       if(car.bankDueMs>0)
        rNextBankTruckAtMs=car.bankDueMs+BANK_TRUCK_INTERVAL_MS;
       it.remove();continue;} // somehow passed without dropping
-     if(car.y>1.45f){it.remove();continue;}}}} // fully below board, never mid-screen
+     if(car.rival&&prevY>=playerY&&car.y<playerY
+      &&animOn())racingFx.add(new Fx(car.x,playerY,
+       "🏁 "+rivalName(car)+" "+t("এগিয়ে গেল!","pulled ahead!")
+       +" • "+t("Position ","Position ")+num(racePosition())+"/"+num(5),
+       0xFFFCA5A5,0));
+     if(car.y>1.45f&&!car.rival){it.remove();continue;}}}} // fully below board, never mid-screen; rivals stay in the race
   // Fuel drains only while actually driving (stepRacing never
   // runs paused): full tank = exactly 50 s. Collecting a bottle
   // above happens first, so a last-frame pickup still saves you.
@@ -8584,8 +8784,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(rFuel>FUEL_LOW)rFuelWarned=false;
   // Clear traffic around the player so the same race can continue;
   // coins/bank bag stay. Brief grace stops an instant second crash.
-  traffic.removeIf(c->!c.coin&&c.type!=3&&c.y>0.35f);
-  for(TrafficCar c:traffic)if(c.type==3&&c.y>0.35f)c.y=0.30f; // bank truck: move ahead, keep its cycle
+  traffic.removeIf(c->!c.coin&&c.type!=3&&!c.rival&&c.y>0.35f);
+  for(TrafficCar c:traffic){
+   if(c.type==3&&c.y>0.35f)c.y=0.30f; // bank truck: move ahead, keep its cycle
+   if(c.rival&&c.y>0.35f&&c.y<1.35f)
+    c.y=c.y<0.84f?0.30f:1.40f;} // rivals stay in the race, clear of the player
   clearRaceControls();carVelX=0;carTargetX=carX;
   rSpeedFrac=Math.min(rSpeedFrac,
    RACE_KMH[rRunMode]/(float)RACE_MAX_KMH[rRunMode]*0.6f);

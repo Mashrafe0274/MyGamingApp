@@ -2,7 +2,7 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 6.5 (versionCode 56)
+- **Version:** 6.6 (versionCode 57)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -331,3 +331,15 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
 - সব গেমের (Car Racing, Snake, Tic Tac Toe) setup screen-এ Coin Shop বোতাম নেই — Skin/Design-এর পাশে 🛠️ Garage বোতাম।
 - Garage খুললে যে গেম থেকে এসেছেন সেই গেমের Skin/Theme/গাড়ি সবার উপরে Preview + দামসহ দেখায়; বাকি গেমের Skin-ও নিচে থাকে।
 - 🔄 Coin Shop (Points ⇄ Coin Swap) Home থেকে আগের মতোই আছে।
+
+## v6.6 — নামওয়ালা প্রতিযোগী ও দূরত্ব
+
+- 🏁 Race Mode-এর ৪ প্রতিযোগীর আলাদা নাম: **আরিফ, রাফি, তানভীর, নাবিল**
+  — প্রত্যেকের নিজের রং ও নিজের Speed।
+- ডান পাশে Standings Panel: কে কত মিটার **সামনে (↑)** / **পেছনে (↓)**
+  আছে, নিজের Positionসহ সাজানো। **১০০ মিটার পর্যন্ত exact দূরত্ব**,
+  তার বেশি দূরে হলে **১০০+ মিটার** ও দিক দেখায় — নাম কখনো হারায় না।
+- গাড়ির উপরেও নাম + দূরত্বের Label, Minimap-এ সোনালি Ringসহ
+  নামের প্রথম অক্ষর; পেছনে ফেলে গেলেও প্রতিযোগী Race-এ থাকে,
+  Brake করলে আবার এগিয়ে আসতে পারে।
+- Save/Continue ও Rotation-এ নাম, Position ও দূরত্ব ঠিক থাকে।
