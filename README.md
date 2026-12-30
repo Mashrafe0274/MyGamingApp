@@ -1,8 +1,8 @@
 # My Gaming App
 
-৪টি Offline গেম এক অ্যাপে — Snake, Sliding Puzzle, বাংলা Quiz আর Fruit Catch, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
+৪টি Offline গেম এক অ্যাপে — Tic Tac Toe, Snake, Sliding Puzzle আর Fruit Catch, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 2.1 (versionCode 12)
+- **Version:** 2.5 (versionCode 16)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -13,11 +13,9 @@
   Score/High Score, Pause/Resume, Game Over / নতুন সেরা Score-এ Confetti
 - **🧩 Puzzle:** Sliding Tile 3×3 ও 4×4, Move Count, Timer, সবসময় সমাধানযোগ্য Shuffle,
   Hint (Free দিনে ৩টি, Gold-এ Unlimited ⭐), সেরা সময়/Move
-- **🧠 Quiz:** ২৬৭টি ফ্রি প্রশ্ন (সাম্প্রতিক বাংলাদেশ ৫২ + সাম্প্রতিক বিশ্ব ৫২সহ,
-  ২০২৫–২০২৬-এর সাম্প্রতিক তথ্য), Category, প্রতি প্রশ্নে Timer,
-  50/50 Lifeline, Result Screen, High Score; Gold-এ আরও ৫৪টি প্রশ্নের
-  (মোট ৩২১টি)
-  Extra Category + Hard Mode (দ্বিগুণ Points, Unlimited Lifeline) ⭐
+- **❌⭕ Tic Tac Toe:** Computer-এর বিপক্ষে Easy/Normal/Hard/Extreme
+  বা এক ফোনে ২ জন; প্রথম চাল Default পালা করে (এই Round Computer,
+  পরের Round আপনি), Options-এ আপনি/Computer/Random-ও বেছে নেওয়া যায়
 - **🍎 Fruit Catch:** ঝুড়ি সরিয়ে পড়ন্ত ফল ধরা, ⭐ বোনাস, 💣 এড়ানো,
   Combo বোনাস, ৪৫ সেকেন্ড, ৩ জীবন, সাধারণ/দ্রুত/Turbo⭐ Speed
   (খেলার মাঝে Speed বদলালেও খেলা থাকে)

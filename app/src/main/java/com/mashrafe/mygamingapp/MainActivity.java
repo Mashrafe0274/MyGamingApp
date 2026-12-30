@@ -42,6 +42,8 @@ public class MainActivity extends Activity{
  // tic tac toe (replaced Quiz in v2.4; Quiz bank preserved in repo)
  int[] ttt=new int[9];int tttTurn=1,tttMode=0,tttDiff=1,tttWinner=0,tttWinLine=-1,tttHint=-1;
  boolean tttOver=false,tttRecorded=false,tttBusy=false,tttAwaitStart=true;long tttHintUntil=0;
+ // Who holds X (X always moves first): 1 = You/Player 1, 2 = Computer/Player 2.
+ int tttXSide=1,tttMoveGen=0;Random tttRandom=new Random();
  long[] tttAnim=new long[9];TextView tttInfoTv;View tttBoard;Button tttHintBtn;
  // quiz
  List<QuizData.Q> qRound=new ArrayList<>();int qIdx=0,qScore=0,qCorrect=0,qTime=20;boolean qLife=false,qAnswered=false,qRecorded=false,qLifeUsedThis=false,qPaused=false;long qDeadlineMs=0,qPauseLeftMs=0;
@@ -478,8 +480,15 @@ public class MainActivity extends Activity{
  /** One compact selector button instead of a row of mode buttons:
      tapping it opens a professional option sheet; current choice is
      checked and highlighted. Dialog pauses the game (registerDialog)
-     and stays silent. */
- void optionSheet(String title,String[] options,int selected,java.util.function.IntConsumer cb){
+     and stays silent. Navigation (user rule): selecting a choice OR
+     tapping Back returns to the FULL Options popup with every option
+     again (Mode/Level/Players/First move, Restart, Sound, How to
+     play, Close/Cancel) so another option can be changed right away;
+     the game does not resume in between. The callback returns false
+     only when it opens its own dialog instead (Gold gate / confirm),
+     which then handles returning to Options itself. */
+ void optionSheet(String game,String title,String[] options,int selected,
+   java.util.function.IntPredicate cb){
   LinearLayout box=col();
   final Dialog[] holder=new Dialog[1];
   for(int i=0;i<options.length;i++){final int idx=i;
@@ -488,10 +497,12 @@ public class MainActivity extends Activity{
    ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(0,0,0,dp(7));
    compactBtn(b,48,14.5f);
    b.setContentDescription(options[i]+(idx==selected?t(" (বর্তমান)"," (current)"):""));
-   b.setOnClickListener(v->{if(holder[0]!=null)holder[0].dismiss();cb.accept(idx);});
+   b.setOnClickListener(v->{if(holder[0]!=null)holder[0].dismiss();
+    if(cb.test(idx))showGameOptions(game);});
    box.addView(b);}
   holder[0]=premiumDialog(title,null,box,
-   new String[]{t("✕ বাতিল (Cancel)","✕ Cancel")},new int[]{2},null,true);}
+   new String[]{t("⬅ Back — সব Options-এ ফিরুন","⬅ Back — all Options")},
+   new int[]{2},new Runnable[]{()->showGameOptions(game)},true);}
  Button selectorBtn(String label){Button b=btn(label+"  ▾",false);return b;}
  // ---- User game-screen design (all games) ----
  // Entering a game: big "গেম শুরু করুন" button in the middle of the board.
@@ -551,9 +562,9 @@ public class MainActivity extends Activity{
   if("snake".equals(game)){
    String[] names={t("🐢 ধীর (Easy)","🐢 Slow (Easy)"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 দ্রুত (Hard)","🔥 Fast (Hard)"),t("💀 Extreme","💀 Extreme")};
    addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+names[sSpeed]+"  ▾",
-    ()->optionSheet(t("🎮 Mode বাছুন","🎮 Choose Mode"),names,sSpeed,idx->{
-     if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return;}
-     sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);}));
+    ()->optionSheet(game,t("🎮 Mode বাছুন","🎮 Choose Mode"),names,sSpeed,idx->{
+     if(idx==3&&!hasTier(Gold.TIER_SNAKE_EXTREME)){goldGate("Snake Extreme Speed","Snake Extreme speed",Gold.TIER_SNAKE_EXTREME);return false;}
+     sSpeed=idx;showSnakeKeep(sRunning&&!sPaused);return true;}));
    addOptionRow(box,holderDialog(holder),t("↻ Restart","↻ Restart"),()->{
     if((sRunning||sScore>0)&&!sOver)confirm(t("আবার শুরু করবেন?","Restart?"),
      t("চলমান খেলা শেষ হবে, পাওয়া Points জমা থাকবে।","Current game ends; earned points stay collected."),
@@ -564,13 +575,19 @@ public class MainActivity extends Activity{
    addOptionRow(box,holderDialog(holder),t("🏆 Level: ","🏆 Level: ")+num(pLevel)+" • "+num(puzzleLevelSize(pLevel))+"×"+num(puzzleLevelSize(pLevel))+"  ▾",
     ()->{String[] opts=new String[maxLevel];
      for(int i=1;i<=maxLevel;i++)opts[i-1]=t("🏆 Level ","🏆 Level ")+num(i)+"  •  "+num(puzzleLevelSize(i))+"×"+num(puzzleLevelSize(i));
-     optionSheet(t("🏆 Level বাছুন","🏆 Choose Level"),opts,pLevel-1,idx->{
-      int nl=idx+1;if(nl==pLevel)return;
+     optionSheet(game,t("🏆 Level বাছুন","🏆 Choose Level"),opts,pLevel-1,idx->{
+      int nl=idx+1;if(nl==pLevel)return true;
       Runnable go=()->{collectPartialPoints();pLevel=nl;
        sp().edit().putInt("puzzle_level",pLevel).apply();clearSavedGame("puzzle");
        startPuzzle();showPuzzle();};
-      if(pStarted&&!pWon&&pMoves>0)confirm(t("Level বদলাবেন?","Change level?"),
-       t("চলমান Puzzle শেষ হবে।","Current puzzle will end."),go);else go.run();});});
+      if(pStarted&&!pWon&&pMoves>0){
+       premiumDialog(t("Level বদলাবেন?","Change level?"),
+        t("চলমান Puzzle শেষ হবে।","Current puzzle will end."),
+        new String[]{t("✅ হ্যাঁ","✅ Yes"),t("না","No")},new int[]{0,1},
+        new Runnable[]{()->{go.run();showGameOptions(game);},
+         ()->showGameOptions(game)},true);
+       return false;}
+      go.run();return true;});});
    addOptionRow(box,holderDialog(holder),t("↻ Restart / Shuffle","↻ Restart / Shuffle"),()->{
     Runnable go=()->{collectPartialPoints();playGameSound("slide");startPuzzle();showPuzzle();};
     if(pStarted&&!pWon&&pMoves>0)confirm(t("Shuffle করবেন?","Shuffle?"),
@@ -578,37 +595,39 @@ public class MainActivity extends Activity{
   }else if("fruit".equals(game)){
    String[] names={t("😊 সাধারণ (Easy)","😊 Normal (Easy)"),t("⚡ দ্রুত (Hard)","⚡ Fast (Hard)"),t("🚀 Turbo ⭐ (Extreme)","🚀 Turbo ⭐ (Extreme)")};
    addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+names[fSpeedLevel]+"  ▾",
-    ()->optionSheet(t("🎮 Mode বাছুন","🎮 Choose Mode"),names,fSpeedLevel,idx->{
-     if(idx==2&&!hasTier(Gold.TIER_FRUIT_TURBO)){goldGate("Fruit Catch Turbo Speed","Fruit Catch Turbo speed",Gold.TIER_FRUIT_TURBO);return;}
-     fSpeedLevel=idx;feedback(true);}));
+    ()->optionSheet(game,t("🎮 Mode বাছুন","🎮 Choose Mode"),names,fSpeedLevel,idx->{
+     if(idx==2&&!hasTier(Gold.TIER_FRUIT_TURBO)){goldGate("Fruit Catch Turbo Speed","Fruit Catch Turbo speed",Gold.TIER_FRUIT_TURBO);return false;}
+     fSpeedLevel=idx;feedback(true);return true;}));
    addOptionRow(box,holderDialog(holder),t("↻ Restart","↻ Restart"),()->{collectPartialPoints();feedbackEvent("start",true);startFruit();});
   }else{ // Tic Tac Toe
    String[] diffNames={t("😊 সহজ (Easy)","😊 Easy"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 কঠিন (Hard)","🔥 Hard"),t("💀 Extreme","💀 Extreme")};
    if(tttMode==0)addOptionRow(box,holderDialog(holder),t("🎮 Mode: ","🎮 Mode: ")+diffNames[tttDiff]+"  ▾",
-    ()->optionSheet(t("🎮 Mode বাছুন","🎮 Choose Mode"),diffNames,tttDiff,idx->{
-     if(tttDiff==idx)return;tttDiff=idx;
+    ()->optionSheet(game,t("🎮 Mode বাছুন","🎮 Choose Mode"),diffNames,tttDiff,idx->{
+     if(tttDiff==idx)return true;tttDiff=idx;
      sp().edit().putInt("ttt_diff",idx).apply();clearSavedGame("tictactoe");
-     startTttRound(true);showTicTacToeKeep();}));
+     startTttRound(true);showTicTacToeKeep();return true;}));
    String[] modeNames={t("🤖 Computer-এর বিপক্ষে","🤖 Vs Computer"),t("👥 ২ জন খেলোয়াড় (Friend)","👥 2 Players (Friend)")};
    addOptionRow(box,holderDialog(holder),t("👥 খেলোয়াড়: ","👥 Players: ")+modeNames[tttMode]+"  ▾",
-    ()->optionSheet(t("🎮 কার বিপক্ষে?","🎮 Opponent"),modeNames,tttMode,idx->{
-     if(tttMode==idx)return;tttMode=idx;
+    ()->optionSheet(game,t("🎮 কার বিপক্ষে?","🎮 Opponent"),modeNames,tttMode,idx->{
+     if(tttMode==idx)return true;tttMode=idx;
      sp().edit().putInt("ttt_mode",idx).apply();clearSavedGame("tictactoe");
-     startTttRound(true);showTicTacToeKeep();}));
+     startTttRound(true);showTicTacToeKeep();return true;}));
    String[] firstNames=tttMode==1
     ?new String[]{t("খেলোয়াড় ১","Player 1"),t("খেলোয়াড় ২","Player 2"),t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")}
     :new String[]{t("আপনি","You"),"Computer",t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")};
    addOptionRow(box,holderDialog(holder),t("প্রথম চাল: ","First move: ")+firstNames[tttFirst]+"  ▾",
-    ()->optionSheet(t("প্রথম চাল কে দেবে?","Who moves first?"),firstNames,tttFirst,idx->{
-     if(tttFirst==idx)return;tttFirst=idx;
+    ()->optionSheet(game,t("প্রথম চাল কে দেবে?","Who moves first?"),firstNames,tttFirst,idx->{
+     if(tttFirst==idx)return true;tttFirst=idx;
      sp().edit().putInt("ttt_first",idx).apply();clearSavedGame("tictactoe");
-     startTttRound(true);showTicTacToeKeep();}));
+     startTttRound(true);showTicTacToeKeep();return true;}));
    addOptionRow(box,holderDialog(holder),t("↻ Restart / নতুন Round","↻ Restart / New Round"),
     ()->{clearSavedGame("tictactoe");startTttRound(false);showTicTacToeKeep();});
   }
   boolean soundOn=sp().getBoolean("sound",true);
   addOptionRow(box,holderDialog(holder),t("🔊 Sound: ","🔊 Sound: ")+(soundOn?t("চালু","On"):t("বন্ধ","Off")),
-   ()->{sp().edit().putBoolean("sound",!soundOn).apply();feedback(true);});
+   // Toggle, then back to the full Options list with the new state.
+   ()->{sp().edit().putBoolean("sound",!soundOn).apply();feedback(true);
+    showGameOptions(game);});
   addOptionRow(box,holderDialog(holder),t("ℹ️ কীভাবে খেলবেন","ℹ️ How to play"),()->showGameHelp(game));
   // Close/Cancel below all popup options: resume game unchanged.
   addOptionRow(box,holderDialog(holder),t("✕ Close / Cancel — খেলায় ফিরুন","✕ Close / Cancel — back to game"),()->{});
@@ -926,6 +945,9 @@ public class MainActivity extends Activity{
   StringBuilder tb=new StringBuilder();for(int v:ttt)tb.append(v);
   out.putString("ttt_board",tb.toString());out.putInt("ttt_turn",tttTurn);
   out.putInt("ttt_mode",tttMode);out.putInt("ttt_diff",tttDiff);
+  out.putInt("ttt_human",tttHuman);out.putInt("ttt_first",tttFirst);
+  out.putInt("ttt_round",tttRound);out.putInt("ttt_xside",tttXSide);
+  out.putBoolean("ttt_await",tttAwaitStart);
   out.putBoolean("ttt_over",tttOver);
   // Fruit
   out.putInt("fruit_speed",fSpeedLevel);out.putInt("fruit_score",fScore);out.putInt("fruit_lives",fLives);
@@ -971,7 +993,11 @@ public class MainActivity extends Activity{
    if("tictactoe".equals(scr)){String bd=b.getString("ttt_board","000000000");
     for(int i=0;i<9&&i<bd.length();i++)ttt[i]=Character.getNumericValue(bd.charAt(i));
     tttTurn=b.getInt("ttt_turn",1);tttMode=b.getInt("ttt_mode",0);tttDiff=b.getInt("ttt_diff",1);
-    tttOver=b.getBoolean("ttt_over",false);tttRecorded=tttOver;tttWinner=0;tttWinLine=-1;tttAwaitStart=tttMoves()==0&&!tttOver;
+    tttHuman=b.getInt("ttt_human",1);tttFirst=b.getInt("ttt_first",3);
+    tttRound=Math.max(1,b.getInt("ttt_round",1));tttXSide=b.getInt("ttt_xside",tttHuman);
+    tttOver=b.getBoolean("ttt_over",false);tttRecorded=tttOver;tttWinner=0;tttWinLine=-1;
+    tttBusy=false;tttMoveGen++;
+    tttAwaitStart=b.getBoolean("ttt_await",tttMoves()==0)&&!tttOver;
     showTicTacToeKeep();return true;}
    if("fruit".equals(scr)){fSpeedLevel=Math.max(0,Math.min(2,b.getInt("fruit_speed",0)));
     fScore=b.getInt("fruit_score",0);fLives=b.getInt("fruit_lives",3);fCombo=b.getInt("fruit_combo",0);
@@ -1028,6 +1054,9 @@ public class MainActivity extends Activity{
   if(unlocked)startBackgroundSong();
   if("puzzle".equals(screen)&&!pWon&&!pPaused){handler.removeCallbacks(puzzleTick);handler.postDelayed(puzzleTick,1000);}
   if("fruit".equals(screen)&&fRunning&&!fPaused&&!fOver){handler.removeCallbacks(fruitTick);handler.postDelayed(fruitTick,50);}
+  // If it is the Computer's turn when returning, it moves on its own.
+  if("tictactoe".equals(screen)&&!tttAwaitStart&&tttMode==0&&!tttOver&&tttTurn!=tttHuman)
+   scheduleComputerMove();
   maybeUpdatePopup();}
  public void onConfigurationChanged(android.content.res.Configuration cfg){super.onConfigurationChanged(cfg);palette();
   if(!unlocked||"lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
@@ -1101,6 +1130,10 @@ public class MainActivity extends Activity{
     for(int v:pTiles)sb.append(v).append(",");
     e.putString("save_puzzle",pSize+"|"+sb+"|"+pMoves+"|"+pSecs+"|"
      +pPartialBase+"|"+pInitialCorrect+"|"+pLevel);}
+   else if("tictactoe".equals(screen)&&!tttOver&&tttMoves()>0){
+    StringBuilder sb=new StringBuilder();for(int v:ttt)sb.append(v);
+    e.putString("save_tictactoe",sb+"|"+tttTurn+"|"+tttMode+"|"+tttDiff
+     +"|"+tttHuman+"|"+tttFirst+"|"+tttRound+"|"+tttXSide);}
    else if("fruit".equals(screen)&&!fOver&&(fScore>0||fCaught>0||fTimeMs<45000)){
     StringBuilder sb=new StringBuilder();
     for(FruitItem it:fruitItems)sb.append(it.x).append(",").append(it.y).append(",")
@@ -1184,7 +1217,9 @@ public class MainActivity extends Activity{
     for(int i=0;i<9;i++)ttt[i]=Character.getNumericValue(f[0].charAt(i));
     tttTurn=Integer.parseInt(f[1]);tttMode=Integer.parseInt(f[2]);tttDiff=Integer.parseInt(f[3]);
     if(f.length>6){tttHuman=Integer.parseInt(f[4]);tttFirst=Integer.parseInt(f[5]);tttRound=Integer.parseInt(f[6]);}
+    tttXSide=f.length>7?Integer.parseInt(f[7]):tttHuman;
     tttOver=false;tttRecorded=false;tttWinner=0;tttWinLine=-1;tttHint=-1;
+    tttAwaitStart=false;tttBusy=false;tttMoveGen++;
     showTicTacToeKeep();return;}
    fSpeedLevel=Integer.parseInt(f[0]);fScore=Integer.parseInt(f[1]);
    fLives=Integer.parseInt(f[2]);fCombo=Integer.parseInt(f[3]);
@@ -1371,8 +1406,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 ৪৫ সেকেন্ডে ঝুড়ি সরিয়ে পড়ন্ত ফল ধরুন। ৩টি জীবন আছে।\n\n🕹️ Board-এ আঙুল সরিয়ে ঝুড়ি নাড়ান, অথবা নিচের ◀ ▶ বোতাম চেপে ধরুন।\n\n⭐ ⭐ ধরলে বোনাস, 💣 ধরলে জীবন যাবে। পরপর ধরলে Combo বোনাস বাড়বে।\n\n",
       "🎯 Catch falling fruit in 45 seconds. You have 3 lives.\n\n🕹️ Drag on the board to move the basket, or hold the ◀ ▶ buttons.\n\n⭐ Grab ⭐ for bonus, dodge 💣. Consecutive catches build combo bonus.\n\n")+hintFree;break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
-    msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল কে দেবে — আপনি/Computer/Random/পালা করে — বেছে নেওয়া যায়; যে প্রথমে খেলবে সে X। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ Mode যত কঠিন, জিতলে Points তত বেশি। ড্র হলেও Points পাবেন।\n\n",
-      "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. Choose who moves first — You/Computer/Random/Alternate; the starter is X. Tap an empty cell to move.\n\n⭐ Harder mode, more points for a win. Draws earn points too.\n\n")+hintFree;}
+    msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ Mode যত কঠিন, জিতলে Points তত বেশি। ড্র হলেও Points পাবেন।\n\n",
+      "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Harder mode, more points for a win. Draws earn points too.\n\n")+hintFree;}
   alert(title,msg);}
  // ---------- home / games ----------
  String gameName(String g){switch(g){case "snake":return "Snake";case "puzzle":return t("Puzzle (ধাঁধা)","Puzzle");case "tictactoe":return "Tic Tac Toe";case "fruit":return t("Fruit Catch (ফল ধরুন)","Fruit Catch");default:return g;}}
@@ -2547,29 +2582,58 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +" • "+t("ড্র ","Draws ")+num(sp().getInt("ttt_draws",0));
   if(tttOver){
    if(tttWinner==0)return t("🤝 ড্র!  ","🤝 Draw!  ")+series;
-   String who=tttMode==1?(tttWinner==1?t("খেলোয়াড় ১ (X) জিতেছে! 🎉","Player 1 (X) wins! 🎉")
-     :t("খেলোয়াড় ২ (O) জিতেছে! 🎉","Player 2 (O) wins! 🎉"))
+   // Winner label follows who actually held that mark this round:
+   // X belongs to tttXSide (starter), O to the other side.
+   int winSide=tttWinner==1?tttXSide:3-tttXSide;
+   String who=tttMode==1?(winSide==1
+     ?t("খেলোয়াড় ১","Player 1"):t("খেলোয়াড় ২","Player 2"))
+     +(tttWinner==1?" (X) ":" (O) ")+t("জিতেছে! 🎉","wins! 🎉")
     :tttWinner==tttHuman?t("🎉 আপনি জিতেছেন!  ","🎉 You win!  ")
      :t("Computer জিতেছে  ","Computer wins  ");
    return who+"  "+series;}
-  String turnTxt=tttMode==1?(tttTurn==1?t("খেলোয়াড় ১-এর চাল (X)","Player 1's turn (X)")
-     :t("খেলোয়াড় ২-এর চাল (O)","Player 2's turn (O)"))
-   :tttTurn==tttHuman?t("আপনার চাল (","Your turn (")+(tttHuman==1?"X":"O")+")"
-    :t("Computer ভাবছে…","Computer is thinking…");
+  String turnTxt;
+  if(tttAwaitStart){ // say plainly who opens, before Start is pressed
+   turnTxt=tttMode==1?(tttXSide==1
+     ?t("খেলোয়াড় ১ প্রথম চাল দেবে (X)","Player 1 moves first (X)")
+     :t("খেলোয়াড় ২ প্রথম চাল দেবে (X)","Player 2 moves first (X)"))
+    :tttXSide==1?t("আপনি প্রথম চাল দেবেন (X)","You move first (X)")
+     :t("Computer প্রথম চাল দেবে (X)","Computer moves first (X)");}
+  else if(tttMode==1){int side=tttTurn==1?tttXSide:3-tttXSide;
+   turnTxt=(side==1?t("খেলোয়াড় ১-এর চাল","Player 1's turn")
+     :t("খেলোয়াড় ২-এর চাল","Player 2's turn"))
+    +(tttTurn==1?" (X)":" (O)");}
+  else turnTxt=tttTurn==tttHuman?t("আপনার চাল (","Your turn (")+(tttHuman==1?"X":"O")+")"
+    :t("Computer ভাবছে… (","Computer is thinking… (")+(tttHuman==1?"O":"X")+")";
   return turnTxt+"  •  "+series;}
  void showTicTacToe(){tttMode=sp().getInt("ttt_mode",0);tttDiff=sp().getInt("ttt_diff",1);
-  tttFirst=sp().getInt("ttt_first",0);startTttRound(true);showTicTacToeKeep();}
+  // Alternate starter is the DEFAULT (user rule): this round Computer
+  // (or Player 2) opens, next round You (or Player 1), swapping every
+  // round. One-time migration so existing installs get the new default
+  // on update; You/Computer/Random stay selectable in Options after.
+  if(!sp().getBoolean("ttt_alt_default_v25",false))
+   sp().edit().putBoolean("ttt_alt_default_v25",true).putInt("ttt_first",3).apply();
+  tttFirst=sp().getInt("ttt_first",3);startTttRound(true);showTicTacToeKeep();}
  void startTttRound(boolean resetRound){
   Arrays.fill(ttt,0);Arrays.fill(tttAnim,0);tttOver=false;tttRecorded=false;
-  tttWinner=0;tttWinLine=-1;tttHint=-1;tttBusy=false;
+  tttWinner=0;tttWinLine=-1;tttHint=-1;tttBusy=false;tttMoveGen++; // stale computer moves die
   if(resetRound)tttRound=1;
-  int starter; // 1 = You/Player1 starts (X), 2 = Computer/Player2 starts (X)
+  int starter; // side holding X: 1 = You/Player 1, 2 = Computer/Player 2
   if(tttFirst==0)starter=1;else if(tttFirst==1)starter=2;
-  else if(tttFirst==2)starter=new Random().nextBoolean()?1:2;
-  else starter=(tttRound%2==1)?1:2; // alternate each round
-  tttHuman=starter==1?1:2;tttTurn=1; // X always moves first
+  else if(tttFirst==2)starter=tttRandom.nextBoolean()?1:2; // truly random
+  else starter=(tttRound%2==1)?2:1; // Alternate: Computer/P2 opens round 1,
+                                    // You/P1 round 2, swapping each round
+  tttXSide=starter;
+  tttHuman=starter==1?1:2; // vs Computer: human mark (X if human opens, else O)
+  tttTurn=1; // X always moves first, whoever holds it
   tttAwaitStart=true; // big Start button in the middle first
  }
+ /** Pressing Start (or Next Round) actually begins the round: if the
+     Computer holds X it makes the opening move itself after a short
+     natural delay — the user never has to move first for it. */
+ void beginTttRound(){
+  tttAwaitStart=false;setBigStart("",false);
+  if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());
+  if(tttMode==0&&!tttOver&&tttTurn!=tttHuman)scheduleComputerMove();}
  void showTicTacToeKeep(){stopTimers();screen="tictactoe";backTo=()->showGames();palette();
   LinearLayout l=col();
   compactTitle(l,"❌⭕ Tic Tac Toe",()->showGames()).addView(optionsBtn("tictactoe"));
@@ -2587,9 +2651,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   tttBoard.setLayoutParams(bp);boardFrame.addView(tttBoard);
   FrameLayout boardWrap=wrapBigStart(boardFrame,
    tttOver?t("▶ পরের Round","▶ Next Round"):t("▶ গেম শুরু করুন","▶ Start Game"),()->{
-    if(tttOver){clearSavedGame("tictactoe");tttRound++;startTttRound(false);showTicTacToeKeep();return;}
-    tttAwaitStart=false;playGameSound("start");setBigStart("",false);
-    if(tttMode==0&&tttTurn!=tttHuman)scheduleComputerMove();});
+    playGameSound("start");
+    if(tttOver){ // Next Round begins at once (starter may be Computer)
+     clearSavedGame("tictactoe");tttRound++;startTttRound(false);
+     showTicTacToeKeep();beginTttRound();return;}
+    beginTttRound();});
   tttHintBtn=addHintOverlay(boardWrap,"tictactoe",()->useTttHint());
   boardWrap.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));l.addView(boardWrap);
   setBigStart(tttOver?t("▶ পরের Round","▶ Next Round"):t("▶ গেম শুরু করুন","▶ Start Game"),
@@ -2675,10 +2741,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());
   saveCurrentGame();
   if(tttMode==0&&tttTurn!=tttHuman)scheduleComputerMove();}
- void scheduleComputerMove(){if(tttBusy||tttOver)return;tttBusy=true;
-  handler.postDelayed(()->{tttBusy=false;
-   if(!"tictactoe".equals(screen)||tttOver||tttMode!=0||tttTurn==tttHuman)return;
-   int mv=tttComputerMove();if(mv>=0)placeTtt(mv,tttTurn);},520);}
+ void scheduleComputerMove(){if(tttBusy||tttOver||tttAwaitStart)return;tttBusy=true;
+  final int gen=tttMoveGen;
+  handler.postDelayed(new Runnable(){public void run(){
+   if(gen!=tttMoveGen)return; // round restarted/changed: stale move dies
+   if(!"tictactoe".equals(screen)||tttOver||tttMode!=0||tttTurn==tttHuman){
+    tttBusy=false;return;}
+   if(dialogShowing||tttAwaitStart){ // Options popup open: wait, don't move behind it
+    handler.postDelayed(this,300);return;}
+   tttBusy=false;
+   int mv=tttComputerMove();if(mv>=0)placeTtt(mv,tttTurn);}},520);}
  boolean checkTttEnd(){int w=tttWinnerOf(ttt);
   if(w==0&&!tttFull(ttt))return false;
   tttOver=true;tttWinner=w;tttWinLine=tttWinLineOf(ttt);clearSavedGame("tictactoe");
@@ -2701,13 +2773,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     +"\n"+t("মোট Points: ","Total: ")+num(totalPoints());
    if(w!=0&&(tttMode==1||w==tttHuman))
     celebrate(t("🎉 জিতেছেন!","🎉 Winner!"),msg,
-     ()->{tttRound++;startTttRound(false);showTicTacToeKeep();},
+     ()->{tttRound++;startTttRound(false);showTicTacToeKeep();beginTttRound();},
      t("▶ পরের Round","▶ Next Round"));
    else{feedbackEvent(w==0?"hint":"wrong",w==0);
     premiumDialog(w==0?t("🤝 ড্র!","🤝 Draw!"):t("🤖 Computer জিতেছে","🤖 Computer wins"),msg,
      new String[]{t("▶ পরের Round","▶ Next Round"),t("🏠 হোম","🏠 Home")},
      new int[]{0,1},
-     new Runnable[]{()->{tttRound++;startTttRound(false);showTicTacToeKeep();},
+     new Runnable[]{()->{tttRound++;startTttRound(false);showTicTacToeKeep();beginTttRound();},
       ()->showHome()},false);}}
   return true;}
  /** Visual hint: best move glows in the board; player taps it themselves.
