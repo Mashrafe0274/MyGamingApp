@@ -7986,16 +7986,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3.5f));
      p.setColor(0xAA60A5FA);
      cv.drawCircle(px,py-jumpLift,pw*0.78f,p);p.setStyle(Paint.Style.FILL);}
-    if(rain||season==1||season==3){ // rain / snow overlay (light, capped)
+    if(rain||season==1||season==3){ // rain / snow: faint dots only.
+     // v6.9: the old short white streak lines clustered into ugly
+     // "///" groups on the road (user report) — removed entirely.
+     // Rain/snow now shows as very faint tiny droplets, no lines.
      p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-     if(season==1&&!rain){p.setColor(0xCCFFFFFF);p.setStrokeWidth(dp(2.4f));
-      for(int i=0;i<42;i++){float fx2=W*((i*61%100)/100f);
-       float fy2=(H*((i*37%100)/100f)+now*0.05f*(1+i%3))%H;
+     if(season==1&&!rain){p.setColor(0x55FFFFFF);p.setStrokeWidth(dp(1.8f));
+      for(int i=0;i<36;i++){float fx2=W*(float)((i*0.6180339)%1.0);
+       float fy2=(H*(float)((i*0.7548777)%1.0)+now*0.05f*(1+i%3))%H;
        cv.drawPoint(fx2,fy2,p);}}
-     else{p.setColor(0x8893C5FD);p.setStrokeWidth(dp(1.6f));
-      for(int i=0;i<46;i++){float fx2=W*((i*61%100)/100f);
-       float fy2=(H*((i*37%100)/100f)+now*0.55f*(1+i%3))%H;
-       cv.drawLine(fx2,fy2,fx2-dp(4),fy2+dp(13),p);}}
+     else{p.setColor(0x3393C5FD);p.setStrokeWidth(dp(1.4f));
+      for(int i=0;i<40;i++){float fx2=W*(float)((i*0.6180339)%1.0);
+       float fy2=(H*(float)((i*0.7548777)%1.0)+now*0.55f*(1+i%3))%H;
+       cv.drawPoint(fx2,fy2,p);}}
      p.setStyle(Paint.Style.FILL);}
     if(night){p.setColor(0x330B1026);cv.drawRect(0,0,W,H,p);}
     // vignette
