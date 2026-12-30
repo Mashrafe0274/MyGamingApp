@@ -23,7 +23,7 @@ echo "== aapt2 compile/link =="
 find app/src/main/res -type f > "$OUT/res-files.txt"
 "$BT/aapt2" compile --dir app/src/main/res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$PLATFORM" \
-  --manifest app/src/main/AndroidManifest.xml --java "$OUT/gen" \
+  --manifest app/src/main/AndroidManifest.xml --java "$OUT/gen" -A app/src/main/assets \
   --min-sdk-version 26 --target-sdk-version 34 "$OUT/res.zip"
 echo "== javac =="
 find app/src/main/java "$OUT/gen" -name '*.java' > "$OUT/sources.txt"

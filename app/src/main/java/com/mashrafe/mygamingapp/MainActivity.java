@@ -22,6 +22,10 @@ public class MainActivity extends Activity{
  Toast activeToast=null;long lastToastMs=0;
  MediaPlayer effectPlayer=null,bgPlayer=null;String bgLoadedKey="";
  Set<AudioTrack> activeTracks=Collections.synchronizedSet(new HashSet<>());
+ // v3.5 premium bundled assets: original artwork/textures + stereo sounds
+ Map<String,Bitmap> assetBitmaps=new HashMap<>();
+ SoundPool premiumPool=null;Map<String,Integer> premiumSoundIds=new HashMap<>();
+ Set<Integer> premiumLoaded=new HashSet<>();
  AudioTrack engineTrack=null;volatile boolean engineOn=false;long lastTurnSoundMs=0,lastSteerSoundMs=0;
  boolean suppressCelebrateSound=false;LinkedList<Point> prevSnake=new LinkedList<>();long sLastStepMs=0;
  // snake
@@ -55,7 +59,7 @@ public class MainActivity extends Activity{
   qTime=(int)Math.ceil((qDeadlineMs-System.currentTimeMillis())/1000.0);updateQuizTimer();
   if(qTime<=0){answerQuiz(-1,null);return;}handler.postDelayed(this,250);}};
  // car racing (replaced Fruit Catch in v2.8)
- static class TrafficCar{float x,y,rel,curRel;int color,type;boolean coin,counted;
+ static class TrafficCar{float x,y,rel,curRel,targetX=-1;long hornUntil=0;int color,type;boolean coin,counted;
   // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast)
   TrafficCar(float x,float y,float rel,int color,boolean coin){
    this.x=x;this.y=y;this.rel=rel;this.curRel=rel;this.color=color;this.coin=coin;}}
@@ -279,6 +283,70 @@ public class MainActivity extends Activity{
  // (menus, cards, profile, settings, dialogs) must stay silent; the two
  // exceptions are the Quiz start/result moments, which are part of a game.
  boolean soundAllowedHere(String event){return isGameScreen();}
+ Bitmap assetBitmap(String name){
+  if(assetBitmaps.containsKey(name))return assetBitmaps.get(name);
+  Bitmap bm=null;
+  try(InputStream in=getAssets().open("premium/"+name)){
+   BitmapFactory.Options o=new BitmapFactory.Options();o.inPreferredConfig=Bitmap.Config.RGB_565;
+   bm=BitmapFactory.decodeStream(in,null,o);}catch(Exception ignored){}
+  assetBitmaps.put(name,bm);return bm;}
+ void drawAssetCover(Canvas cv,String name,float x,float y,float w,float h,int alpha){
+  Bitmap bm=assetBitmap(name);if(bm==null)return;
+  float scale=Math.max(w/bm.getWidth(),h/bm.getHeight());
+  float dw=bm.getWidth()*scale,dh=bm.getHeight()*scale;
+  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+  p.setAlpha(alpha);
+  cv.save();cv.clipRect(x,y,x+w,y+h);
+  cv.drawBitmap(bm,null,new RectF(x+(w-dw)/2,y+(h-dh)/2,x+(w+dw)/2,y+(h+dh)/2),p);
+  cv.restore();}
+ void drawAssetScroll(Canvas cv,String name,float x,float y,float w,float h,float offset,int alpha){
+  Bitmap bm=assetBitmap(name);if(bm==null)return;
+  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);p.setAlpha(alpha);
+  float tileH=h*1.15f;float off=((offset*h)%tileH+tileH)%tileH;
+  cv.save();cv.clipRect(x,y,x+w,y+h);
+  for(float ty=y-tileH+off;ty<y+h;ty+=tileH)
+   cv.drawBitmap(bm,null,new RectF(x,ty,x+w,ty+tileH),p);
+  cv.restore();}
+ ImageView premiumArt(String name,int wDp,int hDp){
+  ImageView iv=new ImageView(this);
+  Bitmap bm=assetBitmap(name);
+  if(bm!=null)iv.setImageBitmap(bm);
+  iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+  iv.setLayoutParams(new LinearLayout.LayoutParams(dp(wDp),dp(hDp)));
+  iv.setBackground(bg(CARD2,18,2,ACCENT));iv.setClipToOutline(true);
+  return iv;}
+ boolean playBundledSound(String event){
+  String file;
+  switch(event){
+   case "win":case "puzzleWin":case "tttWin":file="win.wav";break;
+   case "coin":file="coin.wav";break;
+   case "crash":case "bomb":file="crash.wav";break;
+   case "overtake":file="overtake.wav";break;
+   case "engineRev":file="engine_rev.wav";break;
+   case "horn":file="horn.wav";break;
+   case "eat":file="eat.wav";break;
+   case "slide":file="slide.wav";break;
+   case "tttX":file="ttt_x.wav";break;
+   case "tttO":file="ttt_o.wav";break;
+   case "gameover":case "lose":file="gameover.wav";break;
+   default:return false;}
+  try{
+   if(premiumPool==null){
+    premiumPool=new SoundPool.Builder().setMaxStreams(8)
+     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+    premiumPool.setOnLoadCompleteListener((pool,id,status)->{
+     if(status==0)premiumLoaded.add(id);});}
+   Integer id=premiumSoundIds.get(file);
+   if(id==null){
+    try(android.content.res.AssetFileDescriptor afd=getAssets().openFd("sounds/"+file)){
+     id=premiumPool.load(afd,1);}
+    premiumSoundIds.put(file,id);return false; // synth fallback while loading
+   }
+   if(!premiumLoaded.contains(id))return false;
+   float v=effectVolume()/100f;
+   return premiumPool.play(id,v,v,1,0,1f)!=0;
+  }catch(Exception e){return false;}}
  void playGameSound(String event){
   if(!soundAllowedHere(event)||!sp().getBoolean("sound",true)||effectVolume()==0)return;
   long nowMs=System.currentTimeMillis();
@@ -291,6 +359,7 @@ public class MainActivity extends Activity{
   if("custom".equals(style)&&customSoundFile().exists()
    &&(event.equals("start")||event.equals("win")||event.equals("unlock")
     ||event.equals("correct"))){playEffectFile(customSoundFile());return;}
+  if("classic".equals(style)&&playBundledSound(event))return;
   final int volume=effectVolume();final String atScreen=screen;
   new Thread(()->{
    try{
@@ -322,6 +391,7 @@ public class MainActivity extends Activity{
   switch(event){
    case "overtake":durMs=(int)(560-220*Math.min(1f,Math.max(0f,rSpeedFrac)));break; // faster pass = shorter sweep
    case "engineRev":durMs=750;break;
+   case "horn":durMs=900;break;
    case "steer":durMs=260;break;
    case "coin":durMs=340;break;
    case "crash":case "bomb":durMs=620;break;
@@ -384,6 +454,10 @@ public class MainActivity extends Activity{
      double env=Math.min(1,u*9)*(1-u*0.45);
      v=(Math.sin(phase)*0.62+Math.sin(phase*2)*0.34+Math.sin(phase*3)*0.18
        +lp*0.35)*env;break;}
+    case "horn":{ // dual-tone car horn
+     double env=Math.min(1,u*12)*Math.min(1,(1-u)*8);
+     v=(Math.sin(2*Math.PI*400*pitch*t)*0.42+Math.sin(2*Math.PI*500*pitch*t)*0.38
+      +Math.sin(2*Math.PI*800*pitch*t)*0.16)*env;break;}
     case "steer":{ // tyre squeak on hard steering
      double f=(1250+350*Math.sin(u*40))*pitch;
      phase+=2*Math.PI*f/rate;
@@ -529,7 +603,14 @@ public class MainActivity extends Activity{
    effectPlayer.prepare();effectPlayer.start();}catch(Exception e){toast(t("Custom Sound বাজানো যায়নি","Could not play custom sound"));}}
  // Built-in background loops are synthesised on-device (no bundled audio files).
  File builtInSongFile(String style){return new File(getFilesDir(),"builtin_"+style+".wav");}
- boolean ensureBuiltInSong(String style){File f=builtInSongFile(style);if(f.exists()&&f.length()>1000)return true;
+ boolean ensureBuiltInSong(String style){File f=builtInSongFile(style);
+  // v3.5: richer bundled 24s stereo loops replace on-device synth
+  try(InputStream in=getAssets().open("sounds/music_"+style+".wav");
+      OutputStream out=new FileOutputStream(f)){
+   byte[] buf=new byte[16384];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
+   return f.length()>1000;
+  }catch(Exception ignored){}
+  if(f.exists()&&f.length()>1000)return true;
   try{int rate=22050,secs=8,n=rate*secs;byte[] pcm=new byte[n*2];
    double[][] notes="arcade".equals(style)?new double[][]{{523,659,784,1047},{587,740,880,1175}}
     :"focus".equals(style)?new double[][]{{220,262,330,392},{196,247,294,370}}
@@ -566,7 +647,7 @@ public class MainActivity extends Activity{
  void pauseBackgroundSong(){try{if(bgPlayer!=null&&bgPlayer.isPlaying())bgPlayer.pause();}catch(Exception ignored){}}
  // Leaving a game (or the app) cuts any effect still playing, so no game
  // sound spills onto Home/Settings/etc.
- void stopGameSounds(){stopEngineSound();try{if(effectPlayer!=null){effectPlayer.stop();effectPlayer.release();}}catch(Exception ignored){}
+ void stopGameSounds(){stopEngineSound();try{if(premiumPool!=null)premiumPool.autoPause();}catch(Exception ignored){}try{if(effectPlayer!=null){effectPlayer.stop();effectPlayer.release();}}catch(Exception ignored){}
   effectPlayer=null;
   synchronized(activeTracks){for(AudioTrack tr:new ArrayList<>(activeTracks)){
    try{tr.stop();tr.release();}catch(Exception ignored){}}activeTracks.clear();}}
@@ -1035,7 +1116,7 @@ public class MainActivity extends Activity{
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
     "Car Racing",
-    t("৫ Lane-এর চওড়া Road-এ আরো ছোট গাড়ি, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash শব্দ, 🪙 Coin নিন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Even smaller cars on a 5-lane road, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins — Easy/Normal/Hard modes, distance and score")},
+    t("৫ Lane-এর চওড়া Road-এ আরো ছোট গাড়ি, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Even smaller cars on a 5-lane road, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
@@ -1885,8 +1966,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ বাম হাতে ◀ ▶ Steering, ডান হাতে 🛑 Brake ও ⚡ Speed — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ steering under your left thumb, 🛑 Brake and ⚡ Speed under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ বাম হাতে ◀ ▶ Steering, ডান হাতে 🛑 Brake ও ⚡ Speed — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি ফাঁকা Lane-এর দিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ ◀ ▶ steering under your left thumb, 🛑 Brake and ⚡ Speed under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead moves toward a free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ Mode যত কঠিন, জিতলে Points তত বেশি। ড্র হলেও Points পাবেন।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Harder mode, more points for a win. Draws earn points too.\n\n")+hintFree;}
@@ -2085,7 +2166,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   c.setElevation(dp(pinned?14:10));
   c.setPadding(dp(10),dp(8),dp(10),dp(8));
   LinearLayout.LayoutParams cmp=new LinearLayout.LayoutParams(-1,-2);cmp.setMargins(0,0,0,dp(7));c.setLayoutParams(cmp);
-  TextView tile=iconTile(icon,pinned?52:46,pinned?27:24,gc[0]);r.addView(tile);
+  String artName=icon.contains("🐍")?"card_snake.webp":icon.contains("🧩")?"card_puzzle.webp"
+   :icon.contains("❌")?"card_tictactoe.webp":"card_racing.webp";
+  ImageView tile=premiumArt(artName,pinned?86:76,pinned?66:58);
+  tile.setContentDescription(title);r.addView(tile);
+  if(animOn()){tile.setAlpha(0f);tile.setTranslationY(dp(10));
+   tile.animate().alpha(1f).translationY(0f).setDuration(420).start();}
   if(pinned&&animOn()){android.animation.ObjectAnimator pulse=
     android.animation.ObjectAnimator.ofFloat(tile,"scaleX",1f,1.1f,1f);
    pulse.setDuration(650);pulse.setRepeatCount(2);pulse.start();
@@ -2123,6 +2209,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   String name=sp().getString("profile_name","");
   l.addView(tv(name.isEmpty()?t("স্বাগতম! 👋","Welcome! 👋"):t("স্বাগতম, ","Welcome, ")+name+" 👋",18,TEXT,true));
   l.addView(tv(t("আজ কোন গেমটা খেলবেন? সব গেম Offline — Internet লাগবে না। প্রতিদিনের প্রথম গেমে বোনাস Points!","Which game today? All offline. First game each day earns bonus points!"),13,MUTED));addGap(l,9);
+  ImageView heroBanner=premiumArt("hero_banner.webp",360,132);
+  heroBanner.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(132)));
+  heroBanner.setContentDescription(t("Premium গেম Artwork","Premium game artwork"));
+  l.addView(heroBanner);addGap(l,9);
+  if(animOn()){heroBanner.setAlpha(0f);heroBanner.setScaleX(0.97f);heroBanner.setScaleY(0.97f);
+   heroBanner.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(550)
+    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();}
   // hero level card
   LinearLayout hero=card();hero.setBackground(bg(CARD2,20,2,ACCENT));
   LinearLayout hr=row();LinearLayout ht=col();ht.setLayoutParams(weight());
@@ -2155,7 +2248,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(legacyPoints()>0)hero.addView(tv(t("🕰 আগের জমানো Points (কোন গেমের তা পুরোনো হিসাব থেকে জানা যায়নি): ","🕰 Earlier points (game not recorded in old data): ")+num(legacyPoints()),12,MUTED));
   l.addView(hero);
   section(l,t("🎮 গেমস","🎮 Games"));addGameCards(l);
-  LinearLayout goldCard=card();goldCard.setBackground(modernGrad(0xFF2A1E05,0xFF120B02,18,2,0xFFFFD700));
+  LinearLayout goldCard=card();
+  Bitmap goldBg=assetBitmap("texture_gold.webp");
+  if(goldBg!=null)goldCard.setBackground(new BitmapDrawable(getResources(),goldBg));
+  else goldCard.setBackground(modernGrad(0xFF2A1E05,0xFF120B02,18,2,0xFFFFD700));
   goldCard.addView(tv(isGold()?t("👑 আপনি Gold Member ⭐","👑 You are a Gold Member ⭐"):t("👑 Gold Member (Premium) — Code সম্পূর্ণ ফ্রি!","👑 Gold Member (Premium) — code is completely free!"),16,0xFFFFF8E7,true));
   goldCard.addView(tv(isGold()?(goldTier()>=5?t("⭐ Lifetime (আজীবন) চালু আছে — সব Feature খোলা","⭐ Lifetime active — all features unlocked")
     :tierDurationLabel(goldTier())+t(" • বাকি "," • ")+num(Math.max(0,Gold.remainingDays(this)))+t(" দিন • মেয়াদ শেষ: "," days left • Expires: ")+Gold.expiryIso(this))
@@ -2655,6 +2751,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),
     new int[]{0xFF06301F,0xFF04231A,0xFF02140C},null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,getWidth(),getHeight(),dp(20),dp(20),p);p.setShader(null);
+   drawAssetCover(cv,"bg_snake.webp",0,0,getWidth(),getHeight(),165);
    for(int y=0;y<GRID;y++)for(int x=0;x<GRID;x++)if((x+y)%2==0){
     p.setColor(0x14FFFFFF);cv.drawRect(x*cell,y*cell,(x+1)*cell,(y+1)*cell,p);}
    p.setColor(0x2E34D399);p.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
@@ -2893,7 +2990,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   puzzlePauseBtn=null;
   puzzleGrid=new GridLayout(this);puzzleGrid.setColumnCount(pSize);puzzleGrid.setRowCount(pSize);
   LinearLayout gridWrap=col();gridWrap.setGravity(Gravity.CENTER);
-  gridWrap.setBackground(grad3(0xFF2A1450,0xFF170B33,0xFF0B0521,24,2,0xFFC084FC));
+  Bitmap puzzleBg=assetBitmap("bg_puzzle.webp");
+  if(puzzleBg!=null)gridWrap.setBackground(new BitmapDrawable(getResources(),puzzleBg));
+  else gridWrap.setBackground(grad3(0xFF2A1450,0xFF170B33,0xFF0B0521,24,2,0xFFC084FC));
   gridWrap.setElevation(dp(12));gridWrap.setPadding(dp(6),dp(6),dp(6),dp(6));
   gridWrap.addView(puzzleGrid);
   FrameLayout boardWrap=wrapBigStart(gridWrap,t("▶ গেম শুরু করুন","▶ Start Game"),()->{
@@ -3287,6 +3386,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setShader(new LinearGradient(0,0,W,W,
     new int[]{0xFF0B2A4A,0xFF071A30,0xFF030D1A},null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,W,W,dp(22),dp(22),p);p.setShader(null);
+   drawAssetCover(cv,"bg_tictactoe.webp",0,0,W,W,150);
    for(int i=0;i<9;i++){float x=(i%3)*cell,y=(i/3)*cell,in=dp(5);
     boolean hinted=i==tttHint&&now<tttHintUntil;
     boolean winCell=tttWinLine>=0&&(TTT_LINES[tttWinLine][0]==i
@@ -3989,6 +4089,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      new int[]{0xFF14532D,0xFF166534,0xFF052E16},null,Shader.TileMode.CLAMP));
     cv.drawRoundRect(0,0,W,H,dp(26),dp(26),p);p.setShader(null);
     cv.save();cv.clipRect(0,0,W,H);
+    drawAssetScroll(cv,"texture_grass.webp",0,0,W,H,roadOffset,205);
     // scrolling roadside: grass stripes, trees, lamp posts, houses
     float seg=H/9f,off=(roadOffset*H)%seg;
     long segIdx=(long)Math.floor(roadOffset*9f);
@@ -4017,6 +4118,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      new int[]{0xFF111827,0xFF2B3442,0xFF3A4453,0xFF232B36,0xFF0B1220},
      new float[]{0f,0.25f,0.5f,0.75f,1f},Shader.TileMode.CLAMP));
     cv.drawRect(roadL,0,roadR,H,p);p.setShader(null);
+    drawAssetScroll(cv,"texture_asphalt.webp",roadL,0,roadR-roadL,H,roadOffset,190);
     // dark tyre tracks in each lane
     p.setColor(0x2A000000);
     for(int ln=0;ln<5;ln++){float lx=roadL+laneW*(ln+0.5f);
@@ -4073,6 +4175,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      }else if(it.type==1)drawTruck(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color);
      else if(it.type==2)drawMotorcycle(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color);
      else drawCar(cv,x,y,carW*vehScaleW(it),carH*vehScaleH(it),it.color,false);}
+    // horn indicator: amber blinkers on the car that heard the horn
+    for(TrafficCar it:traffic){
+     if(it.coin||it.hornUntil<=now)continue;
+     if((now/180)%2==0){
+      p.setColor(0xFFFFB020);
+      cv.drawCircle(it.x*W-carW*0.62f,it.y*H,dp(6),p);
+      cv.drawCircle(it.x*W+carW*0.62f,it.y*H,dp(6),p);}}
     // player car (slight tilt while steering)
     float tilt=Math.max(-dp(6),Math.min(dp(6),carVelX*dp(7))); // lean follows lateral velocity
     drawCar(cv,carX*W+tilt,H*0.84f,carW,carH,0xFFDC2626,true);
@@ -4163,8 +4272,54 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   controls.addView(brake);
   View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(8),1));
   controls.addView(cg2);controls.addView(speed);
+  // 📯 Horn sits ABOVE the Brake/Speed (right-hand) side.
+  LinearLayout hornRow=row();hornRow.setGravity(Gravity.CENTER_VERTICAL);
+  View hornSpacer=new View(this);
+  hornSpacer.setLayoutParams(new LinearLayout.LayoutParams(0,1,1f));
+  hornRow.addView(hornSpacer);
+  Button horn=btn(t("📯 Horn","📯 Horn"),true);
+  horn.setLayoutParams(new LinearLayout.LayoutParams(dp(176),dp(44)));
+  compactBtn(horn,44,16);horn.setPadding(dp(2),0,dp(2),dp(2));
+  horn.setContentDescription(t("Horn — সামনের গাড়ি ফাঁকা Lane-এর দিকে সরে যাবে",
+   "Horn — the car ahead moves toward a free lane"));
+  horn.setOnClickListener(v->pressHorn());
+  hornRow.addView(horn);l.addView(hornRow);addGap(l,4);
   l.addView(controls);
   scaffold(l,"games",true);}
+ void pressHorn(){
+  if(!rRunning||rPaused||rOver)return;
+  playGameSound("horn");vibrate(45);
+  // nearest vehicle ahead of the player (front car)
+  TrafficCar front=null;
+  for(TrafficCar car:traffic){
+   if(car.coin||car.y>=0.84f||car.y<0.02f)continue;
+   if(Math.abs(car.x-carX)>0.20f)continue;
+   if(front==null||car.y>front.y)front=car;}
+  if(front==null)return;
+  front.hornUntil=System.currentTimeMillis()+1600;
+  // choose a free adjacent lane (prefer side farther from player)
+  int curLane=0;float bestD=9f;
+  for(int i=0;i<RACE_LANES.length;i++){
+   float d=Math.abs(RACE_LANES[i]-front.x);
+   if(d<bestD){bestD=d;curLane=i;}}
+  int[] order=carX<=front.x?new int[]{1,-1}:new int[]{-1,1};
+  for(int dir:order){
+   int lane=curLane+dir;
+   if(lane<0||lane>=RACE_LANES.length)continue;
+   float lx=RACE_LANES[lane];boolean free=true;
+   for(TrafficCar o:traffic){
+    if(o==front||o.coin)continue;
+    if(Math.abs(o.x-lx)<0.11f&&Math.abs(o.y-front.y)<vehGap(front,o)+0.10f)
+     {free=false;break;}}
+   if(free){front.targetX=lx;
+    if(animOn())racingFx.add(new Fx(front.x,front.y-0.07f,"📯",0xFFFFD700,0));
+    if(racingBoard!=null)racingBoard.invalidate();
+    return;}}
+  // no fully free lane: nudge toward the roomier side
+  float roomL=front.x-RACE_ROAD_L,roomR=RACE_ROAD_R-front.x;
+  front.targetX=Math.max(RACE_LANES[0],Math.min(RACE_LANES[4],
+   front.x+(roomR>roomL?0.10f:-0.10f)));
+  if(animOn())racingFx.add(new Fx(front.x,front.y-0.07f,"📯",0xFFFFD700,0));}
  void steerCarTo(float x){
   // Sets the target only; stepRacing moves the car toward it at a
   // capped speed with swept collision, so a fast drag can never
@@ -4355,6 +4510,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      if(ahead==car||ahead.coin)continue;
      if(Math.abs(ahead.x-car.x)<0.07f&&ahead.y>car.y
       &&ahead.y-car.y<vehGap(car,ahead)*0.85f)car.y=ahead.y-vehGap(car,ahead)*0.85f;}} // overlap safety only; braking does the rest
+   // horned front car slides toward its free lane
+   for(TrafficCar car:traffic){
+    if(car.coin||car.targetX<0)continue;
+    float dx=car.targetX-car.x;
+    float hornStep=Math.signum(dx)*Math.min(Math.abs(dx),0.38f*sdt);
+    boolean blocked=false;
+    for(TrafficCar o:traffic){
+     if(o==car||o.coin)continue;
+     if(Math.abs(o.x-(car.x+hornStep))<vehHalfW(o)+vehHalfW(car)
+      &&Math.abs(o.y-car.y)<vehHalfH(o)+vehHalfH(car)){blocked=true;break;}}
+    if(!blocked)car.x+=hornStep;
+    if(Math.abs(car.targetX-car.x)<0.004f)car.targetX=-1;}
    Iterator<TrafficCar> it=traffic.iterator();
    while(it.hasNext()){TrafficCar car=it.next();
     float prevY=car.y;
