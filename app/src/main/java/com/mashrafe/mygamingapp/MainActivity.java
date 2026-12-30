@@ -93,7 +93,7 @@ public class MainActivity extends Activity{
  // car racing (replaced Fruit Catch in v2.8)
  static class TrafficCar{float x,y,rel,curRel,targetX=-1;long hornUntil=0;int hornDir=0;int color,type,variant;boolean coin,counted;
   // type: 0 car, 1 truck (big, slow), 2 motorcycle (narrow, fast),
-  // 3 = rare BANK truck: rear door opens, drops a 500-coin bag
+  // 3 = BANK truck: rear door opens, drops a 500-coin bag
   int coinValue=1;boolean bag=false,droppedBag=false,announced=false;
   long doorStartMs=0;
   TrafficCar(float x,float y,float rel,int color,boolean coin){
@@ -128,7 +128,14 @@ public class MainActivity extends Activity{
  static final int[] RACE_MAX_KMH={180,200,220,240};
  static final int[] RACE_KMH={65,95,130,160}; // cruising km/h per mode
  static final float RACE_MAX_REL=0.98f; // v3.9 board speed at 180 km/h (240 -> 1.31 heights/s, speed feel matches km/h)
- int rMode=0,rRunMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rBankTruckMs=0,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
+ static final int BANK_TRUCK_INTERVAL_MS=60000; // fixed: first after 1 minute of driving, then every 1 minute
+ int rMode=0,rRunMode=0,rScore=0,rCoins=0,rOvertaken=0,rSpawnMs=0,rCoinMs=0,rBankTruckMs=BANK_TRUCK_INTERVAL_MS,rSteerDir=0,rThrottle=0; // -1 brake, +1 accelerate (hold buttons)
+ int bankTruckDelayFromElapsed(long elapsedMs){
+  long rem=Math.max(0,elapsedMs)%BANK_TRUCK_INTERVAL_MS;
+  return rem==0?BANK_TRUCK_INTERVAL_MS:(int)(BANK_TRUCK_INTERVAL_MS-rem);}
+ int clampBankTruckDelay(int delayMs){
+  return Math.max(-BANK_TRUCK_INTERVAL_MS,
+   Math.min(BANK_TRUCK_INTERVAL_MS,delayMs));}
  boolean rLeftHeld=false,rRightHeld=false,rBrakeHeld=false,rSpeedHeld=false; // multi-touch state
  void syncRaceControls(){rSteerDir=rLeftHeld&&!rRightHeld?-1:rRightHeld&&!rLeftHeld?1:0;
   rThrottle=rBrakeHeld?-1:rSpeedHeld?1:0;} // brake wins if both pedals held
@@ -1406,7 +1413,7 @@ public class MainActivity extends Activity{
    {"🏎️",t("Car Racing — সব Mode","Car Racing — all modes"),
     t("Normal-এর সবকিছু + Extreme Mode (৩ মাস থেকে), বেশি Speed ও বেশি Points-এর সুযোগ","Everything in Normal + Extreme mode (from 3 months), more speed and more points to earn"),
     "Car Racing",
-    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, বিরল 🏦 Bangladesh Bank Truck-এর পেছনের দরজা থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the rare 🏦 Bangladesh Bank Truck 500-coin bag — Easy/Normal/Hard modes, distance and score")},
+    t("Visualization-এর মতো Perspective Highway, Speedometer, Minimap, Time HUD; Control: Arrow/Steering Wheel/Tilt; ৫ Lane, আসল Physics (Steering Inertia, Braking feel), Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসে, Engine/Overtake Whoosh/Coin/Crash/Horn শব্দ, 📯 Horn দিলে সামনের গাড়ি ফাঁকা Lane-এ সরে, 🪙 Coin নিন, প্রতি ১ মিনিট পরপর আসা 🏦 Bangladesh Bank Truck-এর পেছনের দরজা থেকে পড়া ৫০০ Coin-এর ব্যাগ তুলুন — সহজ/সাধারণ/কঠিন Mode, দূরত্ব ও Score","Perspective highway like the visualization with speedometer, minimap and time HUD; Arrow / Steering Wheel / Tilt controls; 5 lanes, real physics (steering inertia, braking feel), traffic always leaves two adjacent lanes free, engine/overtaking whoosh/coin/crash sounds, grab 🪙 coins and the 🏦 Bangladesh Bank Truck 500-coin bag that comes every 1 minute — Easy/Normal/Hard modes, distance and score")},
    {"⭐",t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
     t("Normal-এর সবকিছুই Gold-এও আছে","Everything in Normal is in Gold too"),
     t("Points, Level, Streak ও Stats","Points, levels, streak & stats"),
@@ -1815,6 +1822,8 @@ public class MainActivity extends Activity{
   out.putInt("racing_mode",rMode);out.putInt("racing_score",rScore);
   out.putInt("racing_coins",rCoins);out.putInt("racing_overtaken",rOvertaken);
   out.putFloat("racing_distance",rDistance);out.putFloat("racing_carx",carX);
+  out.putLong("racing_elapsed_ms",rElapsedMs);
+  out.putInt("racing_bank_truck_ms",rBankTruckMs);
   out.putFloat("racing_offset",roadOffset);out.putFloat("racing_ramp",rRamp);
   out.putBoolean("racing_running",rRunning&&!rOver);
   out.putBoolean("racing_over",rOver);out.putBoolean("racing_recorded",rRecorded);
@@ -1876,6 +1885,9 @@ public class MainActivity extends Activity{
     rScore=b.getInt("racing_score",0);rCoins=b.getInt("racing_coins",0);
     rOvertaken=b.getInt("racing_overtaken",0);rDistance=b.getFloat("racing_distance",0);
     carX=b.getFloat("racing_carx",0.5f);roadOffset=b.getFloat("racing_offset",0);
+    rElapsedMs=Math.max(0,b.getLong("racing_elapsed_ms",0));
+    rBankTruckMs=clampBankTruckDelay(b.getInt("racing_bank_truck_ms",
+     bankTruckDelayFromElapsed(rElapsedMs)));
     rRamp=b.getFloat("racing_ramp",0);rOver=b.getBoolean("racing_over",false);
     rRecorded=b.getBoolean("racing_recorded",false);traffic.clear();
     for(String part:b.getString("racing_traffic","").split(";")){if(part.isEmpty())continue;
@@ -2057,7 +2069,7 @@ public class MainActivity extends Activity{
      .append(",").append(it.droppedBag?1:0).append(",").append(it.announced?1:0).append(";");
     e.putString("save_racing",rMode+"|"+rScore+"|"+rCoins+"|"+rOvertaken+"|"
      +rDistance+"|"+carX+"|"+rPartialBase+"|"+sb+"|"+rElapsedMs+"|"
-     +roadOffset+"|"+rSpeedFrac);}
+     +roadOffset+"|"+rSpeedFrac+"|"+rBankTruckMs);}
    else if("snake".equals(screen))e.remove("save_snake");
    else if("puzzle".equals(screen))e.remove("save_puzzle");
    else if("tictactoe".equals(screen))e.remove("save_tictactoe");
@@ -2176,6 +2188,11 @@ public class MainActivity extends Activity{
    roadOffset=f.length>9?Float.parseFloat(f[9]):0;
    rSpeedFrac=f.length>10?Math.max(0f,Math.min(1f,Float.parseFloat(f[10])))
     :RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f;
+   // Keep the fixed 1-minute bank-truck schedule across Continue.
+   // Old saves have no timer field, so derive the next minute mark
+   // from the saved driving time instead of spawning immediately.
+   rBankTruckMs=f.length>11?clampBankTruckDelay(Integer.parseInt(f[11]))
+    :bankTruckDelayFromElapsed(rElapsedMs);
    rSpawnMs=600;rCoinMs=1400;clearRaceControls();carVelX=0;
    int keepMode=rMode;rRunning=true;rPaused=true;showRacing();
    rMode=keepMode;rRunMode=keepMode;rRunning=true;rPaused=true;
@@ -2363,8 +2380,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 টাইল সরিয়ে ১, ২, ৩… ক্রমে সাজান।\n\n🏆 Level System: Level শেষ করলেই পরের Level খুলবে — প্রথমে 3×3 সহজ, তারপর ধাপে ধাপে কঠিন, Level ৭ থেকে 4×4। ◀ ▶ দিয়ে খোলা Level বাছতে পারবেন।\n\n🕹️ খালি জায়গার পাশের টাইলে চাপ দিলেই সেটা খালি জায়গায় সরে যাবে।\n\n⭐ কম Move ও কম সময়ে শেষ করলে বেশি Points, Level বাড়লে বোনাসও বাড়ে। Premium Hint Unlimited — খেলা শেষ না হওয়া পর্যন্ত বারবার Hint নেওয়া যাবে, প্রতিবার board-এ পরের clue দেখাবে।\n\n",
       "🎯 Slide the tiles into 1, 2, 3… order.\n\n🏆 Level system: finish a level to unlock the next — easy 3×3 first, then harder, 4×4 from Level 7. Use ◀ ▶ to pick an unlocked level.\n\n🕹️ Tap a tile next to the empty space and it slides in.\n\n⭐ Fewer moves and less time = more points, higher levels pay bonus. Premium hints are unlimited — keep taking hints until the game ends, each press shows the next clue in the board.\n\n")+hintFree;break;
    case "racing":title=t("🏎️ Car Racing — কীভাবে খেলবেন","🏎️ Car Racing — How to play");
-    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 অনেকক্ষণ চালালে মাঝে মাঝে (প্রথমবার ২–৩ মিনিট পর, তারপর ৪–৬ মিনিট পরপর) সুন্দর Bangladesh Bank Truck আসবে — পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে, ব্যাগটা তুলে নিলেই ৫০০ Coin!\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
-      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 Drive long enough and a beautiful Bangladesh Bank Truck appears now and then (first after 2–3 minutes, then every 4–6 minutes) — its rear door opens and drops a 500-coin bag; collect the bag for 500 coins!\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
+    msg=t("🎯 Road-এ গাড়ি চালিয়ে Traffic এড়ান, 🪙 Coin নিন। অন্য গাড়িতে ধাক্কা খেলেই খেলা শেষ।\n\n🕹️ Control বাছা যায় — ◀ ▶ Arrow Button, Steering Wheel ঘোরানো, বা ফোন Tilt করা (Setup/Options থেকে); ডান হাতে BRAKE ও GAS — দুই হাতে একসঙ্গে চেপে ধরা যাবে (Multi-touch)। Board-এ আঙুল সরিয়ে (Swipe/Drag) গাড়ি চালানোও যায়।\n\n🚗 Road-এ ৫টি Lane, গাড়িগুলো আরো ছোট। Traffic সবসময় পাশাপাশি দুই Lane ফাঁকা রেখে আসবে — পুরো Road কখনো আটকাবে না। 📯 Horn বোতাম (Speed-এর উপরে) চাপলে সামনের গাড়ি যেদিকে ফাঁকা, শুধু সেই দিকের সামনে-পেছনের Indicator জ্বালিয়ে সেদিকে সরে যাবে। গাড়ি Cross করার সময় Whoosh, Engine, Coin ও Crash-এর আসল শব্দ শোনা যাবে। গাড়িতে আসল Physics: Steering-এ Inertia, জোরে ঘোরালে Speed কমে (Braking feel)।\n\n🏦 গাড়ি চালানো শুরুর ঠিক ১ মিনিট পর প্রথমবার, তারপর নির্দিষ্ট প্রতি ১ মিনিট পরপর সুন্দর Bangladesh Bank Truck আসবে — পেছনের দরজা খুলে ৫০০ Coin-এর ব্যাগ ফেলবে, ব্যাগটা তুলে নিলেই ৫০০ Coin!\n\n⭐ দূরত্ব, Coin আর গাড়ি পেছনে ফেললেই Score বাড়বে। Mode যত কঠিন (Easy/Normal/Hard/Extreme), Cruising Speed ও Points তত বেশি। ⚡ Speed চেপে ধরলে গাড়ি Mode অনুযায়ী সর্বোচ্চ ১৮০/২০০/২২০/২৪০ km/h পর্যন্ত উঠবে, Engine-এর শব্দও Speed-এর সঙ্গে জোরালো হবে।",
+      "🎯 Drive on the road, dodge traffic, grab 🪙 coins. Crashing into another car ends the game.\n\n🕹️ Choose your control — ◀ ▶ arrow buttons, a steering wheel, or tilting the phone (in Setup/Options); BRAKE and GAS under your right thumb — hold them together (multi-touch). Drag/swipe on the board to steer too.\n\n🚗 Five lanes with even smaller cars. Traffic always leaves two adjacent lanes free — the road is never walled off. Tap 📯 Horn (above Speed) and the car ahead blinks only that side’s front and rear indicators and moves toward the free lane. Hear the overtaking whoosh, engine, coin and crash sounds. Real physics: steering inertia, hard turns scrub speed (braking feel).\n\n🏦 A beautiful Bangladesh Bank Truck appears exactly 1 minute after you start driving, then at a fixed interval of every 1 minute — its rear door opens and drops a 500-coin bag; collect the bag for 500 coins!\n\n⭐ Distance, coins and overtaking raise your score. Harder modes (Easy/Normal/Hard/Extreme) mean higher cruising speed and more points. Hold ⚡ Speed to reach the mode maximum (180/200/220/240 km/h) — the engine roars louder as speed climbs.");break;
    default:title=t("❌⭕ Tic Tac Toe — কীভাবে খেলবেন","❌⭕ Tic Tac Toe — How to play");
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n")+hintFree;}
@@ -6204,9 +6221,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rScore=0;rCoins=0;rOvertaken=0;rDistance=0;rElapsedMs=0;wheelAngle=0;tiltSteer=0;tiltCalibrated=false;carX=0.5f;carTargetX=0.5f;roadOffset=0;rRamp=0;
   rMode=raceMode();rRunMode=rMode;
   rSpawnMs=350;rCoinMs=1400;
-  // Rare BANK truck: first after 2-3 minutes of driving, then only
-  // every 4-6 minutes — a special event, never frequent (v5.0).
-  rBankTruckMs=120000+racingRandom.nextInt(60000);clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
+  // BANK truck on a fixed schedule (v5.1): first after exactly
+  // 1 minute of driving, then every fixed 1 minute — the interval
+  // never grows. stepRacing only runs while actually driving, so
+  // pausing does not count toward the minute.
+  rBankTruckMs=BANK_TRUCK_INTERVAL_MS;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rOver=false;rRecorded=false;rPartialBase=0;rPaused=false;rRunning=true;
   showRacing();rRunning=true;rPaused=false;setBigStart("",false);
   if(racingInfoTv!=null)racingInfoTv.setText(racingInfoText());
@@ -6369,7 +6388,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(rCoinMs<=0){spawnCoin();rCoinMs=1500+racingRandom.nextInt(900);}
   rBankTruckMs-=dtMs;
   if(rBankTruckMs<=0)
-   rBankTruckMs=spawnBankTruck()?240000+racingRandom.nextInt(120000):1500;
+   // Successful spawn restarts the same fixed 1-minute interval.
+   // If the spawn zone/another bank truck blocks it, retry shortly
+   // without changing the interval to a longer/random one.
+   rBankTruckMs=spawnBankTruck()?BANK_TRUCK_INTERVAL_MS:1500;
   updateBankTruck();
   float playerY=0.84f;
   // Sub-step physics (max 8ms per step) + swept collision with
