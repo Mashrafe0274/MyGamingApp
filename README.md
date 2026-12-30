@@ -58,7 +58,7 @@ Code = সব Feature); v1.3-এর আগে চালু করা Membership 
 
 | মেয়াদ | যা যা খুলবে (আগের মেয়াদের সবসহ) |
 |---|---|
-| ১ মাস | Extra Quiz Category/প্রশ্ন, Puzzle-এ Unlimited Hint, Gold Badge |
+| ১ মাস | Extra Quiz Category/প্রশ্ন, Puzzle-এ Unlimited Hint, সব গেমে Premium Revive (Game Over হলে ওইখান থেকে আবার শুরু; Normal/Free-তে নেই), Gold Badge |
 | ৩ মাস | + Unlimited 50/50 Lifeline, Snake Extreme Speed, Car Racing Extreme |
 | ৬ মাস | + Quiz Hard Mode (দ্বিগুণ Points), Neon Teal Accent |
 | ১ বছর | + Royal Purple Theme, Royal Gold Accent |

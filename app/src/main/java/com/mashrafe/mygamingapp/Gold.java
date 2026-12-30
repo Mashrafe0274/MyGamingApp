@@ -40,6 +40,7 @@ public class Gold{
  // Feature tier thresholds (cumulative).
  public static final int TIER_QUIZ_EXTRA=1;      // 1 month: extra quiz categories/questions
  public static final int TIER_PUZZLE_HINT=1;     // 1 month: unlimited Puzzle hints
+ public static final int TIER_REVIVE=1;          // 1 month: Premium Revive in every game (continue from game over)
  public static final int TIER_LIFELINE=2;        // 3 months: unlimited 50/50 lifelines
  public static final int TIER_SNAKE_EXTREME=2;   // 3 months: Snake Extreme speed
  public static final int TIER_RACING_EXTREME=2; // 3 months: Car Racing Extreme mode
