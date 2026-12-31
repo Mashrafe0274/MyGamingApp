@@ -462,8 +462,11 @@ public class UpdateChecker {
         }catch(Exception ignored){}
         return out;
     }
-    /** Launch installer; returns false if install permission needed. */
-    public static boolean install(Context ctx,File apk){
+    /** Launch installer. Returns 0=started, 1=install permission
+     *  needed (Settings opened), 2=install file could not be
+     *  prepared/started (e.g. copy failed, storage full) — the
+     *  caller must not blame permission for case 2. */
+    public static int install(Context ctx,File apk){
         if(Build.VERSION.SDK_INT>=26
                 &&!ctx.getPackageManager().canRequestPackageInstalls()){
             try{
@@ -472,30 +475,34 @@ public class UpdateChecker {
                     Uri.parse("package:"+ctx.getPackageName()))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }catch(Exception ignored){}
-            return false;
+            return 1;
         }
+        File staged=apk.getParentFile()!=null
+            &&apk.getParentFile().getName().equals("updates")
+            ?copyToFiles(ctx,apk):apk;
+        if(staged==null) return 2; // copy failed; never serve partial
         Uri uri;
         try{
-            uri=ShareProvider.uriFor(ctx,apk.getParentFile()!=null
-                &&apk.getParentFile().getName().equals("updates")
-                ?copyToFiles(ctx,apk):apk);
-        }catch(Exception e){ return false; }
+            uri=ShareProvider.uriFor(ctx,staged);
+        }catch(Exception e){ return 2; }
         Intent i=new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(uri,"application/vnd.android.package-archive");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
             |Intent.FLAG_ACTIVITY_NEW_TASK);
-        try{ctx.startActivity(i);}catch(Exception e){return false;}
-        return true;
+        try{ctx.startActivity(i);}catch(Exception e){return 2;}
+        return 0;
     }
+    /** Stage at files root for ShareProvider; null on any failure
+     *  (partial copy deleted, so the installer never sees it). */
     private static File copyToFiles(Context ctx,File apk){
-        // ShareProvider serves files/ root; updates/ subfolder is not a
-        // known root, so stage the verified APK at files root.
         File dest=new File(ctx.getFilesDir(),ASSET);
         try(InputStream in=new java.io.FileInputStream(apk);
             FileOutputStream out=new FileOutputStream(dest)){
             byte[] buf=new byte[16384]; int n;
             while((n=in.read(buf))!=-1) out.write(buf,0,n);
-        }catch(Exception e){ return apk; }
+            out.flush();
+        }catch(Exception e){ dest.delete(); return null; }
+        if(dest.length()!=apk.length()){ dest.delete(); return null; }
         return dest;
     }
 }

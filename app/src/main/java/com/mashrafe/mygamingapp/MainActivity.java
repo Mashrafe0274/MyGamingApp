@@ -5226,7 +5226,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   menuRow(l,"📊",t("পরিসংখ্যান (Stats)","Statistics"),
    t("সেরা Score, Graph ও সাম্প্রতিক খেলা","Best scores, graph & recent games"),
    ()->showStats());
-  scaffold(l,"home");}
+  scaffold(l,"home");
+  // Returning Home from a game (where the popup is suppressed) must
+  // recheck at once; updatePopupShown stops repeat nagging this session.
+  handler.removeCallbacks(homeUpdateRecheck);
+  handler.postDelayed(homeUpdateRecheck,350);}
 
  // ---------- v9.0 Major Professional Hub (original design) ----------
  void majorBtn(LinearLayout l,String label,Runnable act){Button b=btn(label,false);
@@ -13334,6 +13338,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void maybeAutoBackup(){if(isGold()&&!sp().getString("backup_folder_uri","").isEmpty())
   new Thread(()->writeAutoBackup()).start();}
  // ---------- update ----------
+ Runnable homeUpdateRecheck=()->{if("home".equals(screen))maybeUpdatePopup();};
  Runnable updateTick=new Runnable(){public void run(){
   backgroundUpdateCheck(true);
   if(activityResumed)handler.postDelayed(this,15*60000L);}};
@@ -13345,10 +13350,17 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void backgroundUpdateCheck(){backgroundUpdateCheck(false);}
  void backgroundUpdateCheck(boolean force){if(!Prefs.autoUpdate(this))return;
   long last=sp().getLong("last_update_attempt",0);
-  long wait=45000L; // entering/resuming checks at once; periodic tick is 15 min
+  // force (resume / 15-min tick) checks at once, keeping only a 5s
+  // anti-hammer guard; ordinary entry checks keep the 45s throttle.
+  long wait=force?5000L:45000L;
   if(System.currentTimeMillis()-last>wait)
    UpdateChecker.check(this,false,(status,msg)->runOnUiThread(()->maybeUpdatePopup()));}
- void maybeUpdatePopup(){if(!unlocked||!activityResumed||updatePopupShown||dialogShowing)return;
+ void maybeUpdatePopup(){maybeUpdatePopup(false);}
+ void maybeUpdatePopup(boolean manual){
+  // Auto check off: a stored pending update must not auto-popup;
+  // it stays on the Update page and a manual check still shows it.
+  if(!manual&&!Prefs.autoUpdate(this))return;
+  if(!unlocked||!activityResumed||updatePopupShown||dialogShowing)return;
   if(splashShowing||"lock".equals(screen)||"intro".equals(screen)||"locksetup".equals(screen))return;
   if(isGameScreen()||screen.startsWith("setup_"))return; // never cover a game; shows on Home
   String pending=UpdateChecker.pendingVersion(this);if(pending.isEmpty())return;
@@ -13356,6 +13368,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   sp().edit().remove("update_snooze_version").remove("update_snooze_until").apply();
   updatePopupShown=true;showUpdatePopup(pending);}
  void showUpdatePopup(String version){
+  // Set for EVERY caller (incl. manual Update-page button): the
+  // dialog-dismiss recheck must never re-show it right after Cancel.
+  updatePopupShown=true;
   palette();
   LinearLayout box=col();box.setPadding(dp(20),dp(18),dp(20),dp(18));box.setBackground(premiumCardBg());box.setElevation(dp(18));
   box.addView(tv("⬆️ My Gaming App v"+version,18,TEXT,true));
@@ -13399,9 +13414,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       toast(t("Download বাতিল হয়েছে","Download cancelled"));
      else alert(t("Update হয়নি","Update failed"),error);return;}
     externalLaunch=true;
-    if(apk!=null&&!UpdateChecker.install(MainActivity.this,apk))
+    int installResult=apk==null?2:UpdateChecker.install(MainActivity.this,apk);
+    if(installResult==1)
      alert(t("Install Permission লাগবে","Install permission needed"),
-      t("Settings থেকে এই App-কে Install করার অনুমতি দিন, তারপর আবার Update চাপুন।","Allow this app to install updates in Settings, then tap Update again."));});}});}
+      t("Settings থেকে এই App-কে Install করার অনুমতি দিন, তারপর আবার Update চাপুন।","Allow this app to install updates in Settings, then tap Update again."));
+    else if(installResult!=0)
+     alert(t("Install শুরু করা যায়নি","Could Not Start Install"),
+      t("Install File তৈরি করা যায়নি — ফোনে কিছু জায়গা খালি করে আবার Update চাপুন।","The install file could not be prepared — free some storage and tap Update again."));});}});}
  void showUpdate(){stopTimers();screen="update";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("⬆️ App Update","⬆️ App Update"),()->showSettings());
   LinearLayout c=card();
@@ -13412,7 +13431,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   c.addView(tv(t("শেষ Check: ","Last checked: ")+Prefs.timeLabel(this,sp().getLong("last_update_check",0)),13,MUTED));
   addGap(c,10);
   switchRow(c,t("Auto Update Check","Auto update check"),t("প্রায় ১৫ মিনিট পরপর নিজে থেকে Check (Offline-এ নীরব)","Checks about every 15 minutes (silent offline)"),
-   Prefs.autoUpdate(this),v->{sp().edit().putBoolean("auto_update",v).apply();Prefs.scheduleUpdate(this,true);showUpdate();});
+   Prefs.autoUpdate(this),v->{sp().edit().putBoolean("auto_update",v).apply();
+    if(!v)Prefs.cancelNotification(this,7401);
+    Prefs.scheduleUpdate(this,true);showUpdate();});
   if(Prefs.autoUpdate(this)&&Build.VERSION.SDK_INT>=33
    &&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
      !=android.content.pm.PackageManager.PERMISSION_GRANTED){
@@ -13428,7 +13449,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   check.setOnClickListener(v->{check.setEnabled(false);check.setText(t("Check হচ্ছে…","Checking…"));
    UpdateChecker.check(this,true,(status,msg)->runOnUiThread(()->{
     if(isFinishing()||isDestroyed())return;
-    if("update".equals(status)){updatePopupShown=false;showUpdate();maybeUpdatePopup();}
+    if("update".equals(status)){updatePopupShown=false;showUpdate();maybeUpdatePopup(true);}
     else{alert(status.equals("latest")?t("✅ সর্বশেষ Version","✅ Latest Version"):t("⚠️ Check করা যায়নি","⚠️ Could Not Check"),msg);showUpdate();}}));});
   l.addView(check);addGap(l,10);
   l.addView(tv(t("Update App-এর ভেতরেই Download হয় (GitHub-এ যেতে হয় না)। Install-এর আগে Package, Version, Signature ও Size যাচাই করা হয়।",
