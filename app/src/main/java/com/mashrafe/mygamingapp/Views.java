@@ -663,6 +663,33 @@ public class Views{
    p.setShader(new LinearGradient(0,0,w,0,new int[]{dark,light,dark},null,Shader.TileMode.CLAMP));
    p.setStrokeWidth(h*0.17f);cv.drawPath(body,p);p.setShader(null);
    p.setColor(light);p.setStrokeWidth(h*0.045f);cv.drawPath(body,p);
+   if(idx<6){ // preview patterns match in-game skins 0-5
+    android.graphics.PathMeasure pm=new android.graphics.PathMeasure(body,false);
+    float len=pm.getLength();float[] pos=new float[2];float[] tan=new float[2];
+    for(int i=0;i<12;i++){pm.getPosTan(len*(i+0.5f)/12f,pos,tan);
+     float tl=Math.max(0.01f,(float)Math.hypot(tan[0],tan[1]));
+     float ux=tan[0]/tl,uy=tan[1]/tl,px=-uy,py=ux;float r=h*0.075f;
+     if(idx==0&&i%2==0){p.setStyle(Paint.Style.FILL);p.setColor(0xFF14532D);
+      Path d=new Path();d.moveTo(pos[0]+ux*r*1.4f,pos[1]+uy*r*1.4f);
+      d.lineTo(pos[0]+px*r,pos[1]+py*r);d.lineTo(pos[0]-ux*r*1.4f,pos[1]-uy*r*1.4f);
+      d.lineTo(pos[0]-px*r,pos[1]-py*r);d.close();cv.drawPath(d,p);}
+     else if(idx==1&&i%2==0){p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+      p.setColor(0xFF7C2D12);p.setStrokeWidth(h*0.045f);
+      cv.drawLine(pos[0]-px*r*1.1f,pos[1]-py*r*1.1f,pos[0]+px*r*1.1f,pos[1]+py*r*1.1f,p);}
+     else if(idx==2){p.setStyle(Paint.Style.FILL);p.setColor(0xFFE0F2FE);
+      cv.drawCircle(pos[0]+px*r*0.55f,pos[1]+py*r*0.55f,r*0.32f,p);
+      cv.drawCircle(pos[0]-px*r*0.55f,pos[1]-py*r*0.55f,r*0.32f,p);}
+     else if(idx==3){float off=(i%2==0?1:-1)*r*0.5f;
+      p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);
+      cv.drawCircle(pos[0]+px*off,pos[1]+py*off,r*0.42f,p);
+      p.setColor(0xFF831843);cv.drawCircle(pos[0]+px*off,pos[1]+py*off,r*0.20f,p);}
+     else if(idx==4){p.setStyle(Paint.Style.FILL);p.setColor(0xFFFDE68A);
+      cv.drawCircle(pos[0],pos[1],r*0.30f,p);}
+     else if(idx==5){p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+      p.setColor(0xFF92400E);p.setStrokeWidth(h*0.04f);
+      cv.drawLine(pos[0]-ux*r-px*r,pos[1]-uy*r-py*r,pos[0]+ux*r,pos[1]+uy*r,p);
+      cv.drawLine(pos[0]+ux*r,pos[1]+uy*r,pos[0]-ux*r+px*r,pos[1]-uy*r+py*r,p);}}
+    p.setStyle(Paint.Style.STROKE);}
    if(idx>=6){int[] pat=idx==8?new int[]{0xFFEF4444,0xFFF59E0B,0xFFFACC15,0xFF22C55E,0xFF3B82F6,0xFF8B5CF6}:
      idx==9?new int[]{0xFFFDE68A,0xFFF59E0B,0xFFF97316,0xFFDC2626}:
      idx==10?new int[]{0xFFFFFFFF,0xFFBAE6FD,0xFF7DD3FC,0xFF0284C7}:
