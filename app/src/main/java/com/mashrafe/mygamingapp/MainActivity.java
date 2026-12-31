@@ -2823,6 +2823,9 @@ public class MainActivity extends Activity{
    btns[i]=b;seg.addView(b);}
   paint[0].run();
   panel.addView(seg);box.addView(panel);}
+ void pauseSection(LinearLayout box,String text){
+  TextView v=tv(text,11.5f,ACCENT,true);v.setSingleLine(false);
+  v.setPadding(dp(4),dp(5),dp(4),dp(2));box.addView(v);}
  void showGameOptions(String game){
   LinearLayout box=col();
   // Options is a POPUP (not a page): opening it pauses the game;
@@ -2830,7 +2833,7 @@ public class MainActivity extends Activity{
   final Dialog[] holder=new Dialog[1];
   // Size rows to the screen so every option fits without scrolling:
   // units = row count (Control panel counts ~1.9 rows).
-  float units="racing".equals(game)?11.9f:"tictactoe".equals(game)?11f:9f;
+  float units="racing".equals(game)?12.9f:"tictactoe".equals(game)?15.5f:13f;
   float screenDp=getResources().getDisplayMetrics().heightPixels
    /getResources().getDisplayMetrics().density;
   pauseRowH=(int)Math.max(isLandscape()?34:44,Math.min(54,(screenDp*0.90f-112f)/units-6f));
@@ -2839,6 +2842,7 @@ public class MainActivity extends Activity{
   // open and its dismiss listener resumes it unchanged.
   pauseRow(box,holderDialog(holder),"▶","RESUME",
    t("খেলায় ফিরুন","Back to game"),"▶",true,()->{});
+  pauseSection(box,t("🎮 গেমের অপশন — বদলালে মনে থাকবে","🎮 Game options — changes are remembered"));
   if("snake".equals(game)){
    String[] names={t("🐢 ধীর (Easy)","🐢 Slow (Easy)"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 দ্রুত (Hard)","🔥 Fast (Hard)"),t("💀 Extreme","💀 Extreme")};
    pauseRow(box,holderDialog(holder),"🎮","MODE",names[sSpeed],"▼",false,
@@ -2927,6 +2931,29 @@ public class MainActivity extends Activity{
      stour?1:0,idx->{sp().edit().putBoolean("snake_tournament",idx==1).apply();
       if(idx==1){sTourWins=sTourLosses=0;}return true;}));
   }
+  if("snake".equals(game)){
+   pauseRow(box,holderDialog(holder),"🗺️","MAP",snakeMapNames()[snakeMapIdx()],"▼",false,
+    ()->optionSheet(game,t("🗺️ Map / Background","🗺️ Map / background"),snakeMapNames(),snakeMapIdx(),idx->{
+     if(idx>0&&!isGold()){premiumLockGate(snakeMapNames()[idx]);return false;}
+     sp().edit().putInt("snake_map",idx).apply();placeSnakeObstacles();
+     sObstacles.removeIf(c->snake.contains(new Point(c%GRID,c/GRID))
+      ||(food!=null&&c==food.y*GRID+food.x));
+     if(snakeBoard!=null)snakeBoard.invalidate();return true;}));
+   String[] obNames={t("নেই","None"),t("কম 🪨","Few 🪨"),t("মাঝারি 🪨🪨","Medium 🪨🪨"),t("বেশি 🪨🪨🪨","Many 🪨🪨🪨")};
+   pauseRow(box,holderDialog(holder),"🪨","OBSTACLES",obNames[snakeObstacleIdx()],"▼",false,
+    ()->optionSheet(game,t("🪨 Obstacle Level","🪨 Obstacle level"),obNames,snakeObstacleIdx(),idx->{
+     if(idx>1&&!isGold()){premiumLockGate(t("🪨 Obstacle Level","🪨 Obstacle level"));return false;}
+     sp().edit().putInt("snake_obstacles",idx).apply();placeSnakeObstacles();
+     sObstacles.removeIf(c->snake.contains(new Point(c%GRID,c/GRID))
+      ||(food!=null&&c==food.y*GRID+food.x));
+     if(snakeBoard!=null)snakeBoard.invalidate();return true;}));
+   pauseRow(box,holderDialog(holder),"🌀","WRAP WALL",
+    snakeWrapOn()?t("চালু 👑","On 👑"):t("বন্ধ","Off"),"▼",false,
+    ()->optionSheet(game,t("🌀 Wrap Wall","🌀 Wrap wall"),
+     new String[]{t("বন্ধ","Off"),t("চালু 👑","On 👑")},snakeWrapOn()?1:0,idx->{
+      if(idx==1&&!isGold()){premiumLockGate(t("🌀 Wrap Wall","🌀 Wrap wall"));return false;}
+      sp().edit().putBoolean("snake_wrap",idx==1).apply();sWrap=snakeWrapOn();return true;}));
+  }
   if("tictactoe".equals(game)){
    pauseRow(box,holderDialog(holder),"⬛","BOARD",
     tttSize+"×"+tttSize,"▼",false,
@@ -2942,6 +2969,44 @@ public class MainActivity extends Activity{
      tour?1:0,idx->{sp().edit().putBoolean("ttt_tournament",idx==1).apply();
       if(idx==1){tttTourYou=tttTourComp=tttTourDraw=0;}return true;}));
   }
+  if("tictactoe".equals(game)){
+   String[] timerNames={t("বন্ধ","Off"),"10s","15s","30s"};
+   int timerIdx=Math.max(0,Math.min(3,sp().getInt("ttt_timer",2)));
+   pauseRow(box,holderDialog(holder),"⏱️","TIMER",timerNames[timerIdx],"▼",false,
+    ()->optionSheet(game,t("⏱️ Timer Mode (প্রতি চাল)","⏱️ Timer mode (per move)"),timerNames,timerIdx,idx->{
+     sp().edit().putInt("ttt_timer",idx).apply();armTttTimer();
+     if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());return true;}));
+   String[] twNames={t("☀️ দিন","☀️ Day"),t("🌙 রাত","🌙 Night"),t("🌧️ বৃষ্টি","🌧️ Rain")};
+   int twIdx=Math.max(0,Math.min(2,sp().getInt("ttt_weather",0)));
+   pauseRow(box,holderDialog(holder),"🌙","WEATHER",twNames[twIdx],"▼",false,
+    ()->optionSheet(game,t("🌙 আবহাওয়া","🌙 Weather"),twNames,twIdx,idx->{
+     sp().edit().putInt("ttt_weather",idx).apply();
+     if(tttBoard!=null)tttBoard.invalidate();return true;}));
+   pauseRow(box,holderDialog(holder),"🧩","DAILY PUZZLE",
+    t("আজকের Puzzle (+৫০ Coin)","Today's puzzle (+50 coins)"),"›",false,
+    ()->showTttDailyPuzzle(true));
+   if(tttMode==1){
+    String pn1=sp().getString("ttt_p1_name","").trim();
+    String pn2=sp().getString("ttt_p2_name","").trim();
+    pauseRow(box,holderDialog(holder),"👥",t("খেলোয়াড়ের নাম","PLAYER NAMES"),
+     (pn1.isEmpty()?t("খেলোয়াড় ১","Player 1"):pn1)+" • "
+      +(pn2.isEmpty()?t("খেলোয়াড় ২","Player 2"):pn2),"›",false,()->{
+      LinearLayout nb=col();
+      EditText n1=input(t("খেলোয়াড় ১-এর নাম","Player 1 name"),false,false);
+      n1.setText(sp().getString("ttt_p1_name",""));nb.addView(n1);addGap(nb,5);
+      EditText n2=input(t("খেলোয়াড় ২-এর নাম","Player 2 name"),false,false);
+      n2.setText(sp().getString("ttt_p2_name",""));nb.addView(n2);
+      nextDialogContentFraction=0.42f;
+      premiumDialog(t("👥 খেলোয়াড়ের নাম","👥 Player names"),
+       t("Scoreboard-এ এই নাম দেখাবে","Shown on the scoreboard"),nb,
+       new String[]{t("✅ Save করুন","✅ Save"),t("⬅ Back","⬅ Back")},
+       new int[]{0,2},new Runnable[]{()->{sp().edit()
+        .putString("ttt_p1_name",n1.getText().toString().trim())
+        .putString("ttt_p2_name",n2.getText().toString().trim()).apply();
+        if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());
+        showGameOptions(game);},()->showGameOptions(game)},true);});}
+  }
+  pauseSection(box,t("📱 Display ও Sound","📱 Display & sound"));
   {boolean land=sp().getBoolean("landscape_"+game,false);
    pauseRow(box,holderDialog(holder),"📱","LANDSCAPE",
     land?t("চালু আছে ✅","On ✅"):t("বন্ধ আছে","Off"),land?"ON":"OFF",false,
@@ -3009,7 +3074,7 @@ public class MainActivity extends Activity{
     {t("Full-screen গেম","Full-screen games"),
      t("গেমে ঢুকলেই শুধু গেমের Interface, বড় Screen","Only the game interface, bigger screen"),yes},
     {t("📱 Landscape Mode","📱 Landscape mode"),
-     t("শুধু Game Screen Landscape, বাকি App সবসময় Portrait; Setup সহজ Group-এ সাজানো","Only the game screen is landscape, the rest of the app stays portrait; setup grouped simply"),yes},
+     t("শুধু Game Screen Landscape, বাকি App Portrait; Setup-এ শুধু মূল Option, বাকি সব Pause-এ, Default মনে থাকে","Only the game screen is landscape, the rest stays portrait; setup shows only the main choice, everything else is in Pause, defaults remembered"),yes},
     {t("🚗 ৩২টি Vehicle — Car/Bike/Truck/Special","🚗 32 vehicles — Car/Bike/Truck/Special"),
      t("শুধু ৪টি Basic Car + ৪টি রং, Bike/Truck/Special Locked দেখা যাবে","Only 4 basic cars + 4 colours; Bike/Truck/Special visible locked"),
      t("👑 সব ৩২ Vehicle, ১৬ রং, Design/Sticker/Horn/Nameplate, Engine/Brake/Grip Upgrade","👑 All 32 vehicles, 16 colours, designs/stickers/horns/nameplate, Engine/Brake/Grip upgrades")},
@@ -4311,16 +4376,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  String setupGame="snake";
  void showGameSetup(String game){
   setupGame=game;
-  if(setupFresh){setupFresh=false;
-   // v7.5 defaults always first options for a new game
-   if("racing".equals(game))sp().edit().putInt("racing_mode",0)
-    .putInt("racing_control",0).putBoolean("racing_race_mode",false)
-    .putInt("racing_weather",0).putInt("racing_map",0).apply();
-   if("snake".equals(game))sp().edit().putInt("snake_speed",0)
-    .putInt("snake_weather",0).putBoolean("snake_tournament",false).apply();
-   if("tictactoe".equals(game))sp().edit().putInt("ttt_mode",0)
-    .putInt("ttt_diff",0)
-    .putBoolean("ttt_tournament",false).putInt("ttt_weather",0).apply();}
+  // Sensible defaults on first use; after that every choice is
+  // remembered (setup or Pause) and never reset by New Game.
+  setupFresh=false;
   stopTimers();screen="setup_"+game;backTo=()->showGames();palette();
   if("racing".equals(game)){rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
    rWeather=Math.max(0,Math.min(3,sp().getInt("racing_weather",0)));
@@ -4347,7 +4405,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   LinearLayout box=card();box.setPadding(dp(10),dp(8),dp(10),dp(8));
   TextView mission=tv(missionLine(game)+"\n"+weeklyLine(),11.5f,ACCENT,true);
   mission.setSingleLine(false);mission.setEllipsize(null);box.addView(mission);
-  setupSection(box,t("১) সাধারণ সেটিং — এগুলোই যথেষ্ট","1) Basic settings — these are enough"));
+  setupSection(box,t("✅ Default ঠিক করা আছে — বাকি Option Pause (❚❚)-এ বদলাতে পারবেন","✅ Defaults are ready — change the rest anytime in Pause (❚❚)"));
   if("snake".equals(game)){
    setupLabel(box,t("🎮 Mode (Speed)","🎮 Mode (Speed)"));
    String[] names={t("🐢 সহজ","🐢 Easy"),t("⚡ সাধারণ","⚡ Normal"),
@@ -4357,28 +4415,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      goldGate("Snake Extreme Speed","Snake Extreme speed",
       Gold.TIER_SNAKE_EXTREME);return false;}
     sSpeed=idx;sp().edit().putInt("snake_speed",idx).apply();showGameSetup(game);return true;});
-   setupSection(box,t("২) আরও অপশন (ইচ্ছে হলে)","2) More options (optional)"));
-   setupLabel(box,t("🗺️ Map / Background","🗺️ Map / background"));
-   setupChips(box,snakeMapNames(),snakeMapIdx(),idx->{
-    if(idx>0&&!isGold()){premiumLockGate(snakeMapNames()[idx]);return false;}
-    sp().edit().putInt("snake_map",idx).apply();showGameSetup(game);return true;});
-   setupLabel(box,t("🪨 Obstacle Level","🪨 Obstacle level"));
-   setupChips(box,new String[]{t("নেই","None"),t("কম 🪨","Few 🪨"),
-    t("মাঝারি 🪨🪨","Medium 🪨🪨"),t("বেশি 🪨🪨🪨","Many 🪨🪨🪨")},
-    snakeObstacleIdx(),idx->{
-     if(idx>1&&!isGold()){premiumLockGate(t("🪨 Obstacle Level","🪨 Obstacle level"));return false;}
-     sp().edit().putInt("snake_obstacles",idx).apply();showGameSetup(game);return true;});
-   setupLabel(box,t("🌀 Wrap Wall (দেয়াল পার হয়ে উল্টো দিক)","🌀 Wrap wall (pass through walls)"));
-   setupChips(box,new String[]{t("বন্ধ","Off"),t("চালু 👑","On 👑")},
-    snakeWrapOn()?1:0,idx->{
-     if(idx==1&&!isGold()){premiumLockGate(t("🌀 Wrap Wall","🌀 Wrap wall"));return false;}
-     sp().edit().putBoolean("snake_wrap",idx==1).apply();showGameSetup(game);return true;});
-   TextView powerNote=tv(t("🪙 Coin: খাবার +২, ⭐ Special +১০, 🔥 Combo প্রতি ৫-এ +১০, Board-এ 🪙 +১৫\n🌟 Golden  🌀 Portal  ☠️ Poison  🧲 Magnet  ❄️ Freeze  ✖️2 Double  🛡️ Shield  ❓ Mystery  ⚡ Speed Zone\n🦅 ঈগল/Rival মাত্র ৪–৫ সেকেন্ড আসে — ভয় নেই!",
-    "🪙 Coins: food +2, ⭐ special +10, 🔥 every 5 combo +10, board 🪙 +15\n🌟 Golden  🌀 Portal  ☠️ Poison  🧲 Magnet  ❄️ Freeze  ✖️2 Double  🛡️ Shield  ❓ Mystery  ⚡ Speed Zone\n🦅 Eagle/rival only 4-5 seconds — no fear!"),11.5f,ACCENT,true);
-   powerNote.setSingleLine(false);box.addView(powerNote);
-   TextView skinNote=tv(t("🎨 Skin বদলাতে নিচে Garage চাপুন — শুধু Snake-এর Skin আসবে",
-    "🎨 Tap Garage below to change skin — Snake skins only"),12,MUTED,true);
-   skinNote.setSingleLine(false);box.addView(skinNote);
+   setupLabelWithShop(box,t("🎨 আপনার Skin","🎨 Your skin"),"snake");
+   {LinearLayout skinRow=row();skinRow.setGravity(Gravity.CENTER_VERTICAL);
+    int[] sc=snakeSkinColorsFor(snakeSkinIdx());
+    Views.SkinPreview spv=new Views.SkinPreview(this,sc[0],sc[1],snakeSkinIdx());
+    spv.setLayoutParams(new LinearLayout.LayoutParams(dp(96),dp(54)));
+    spv.setContentDescription(snakeSkinNames()[snakeSkinIdx()]);
+    skinRow.addView(spv);addHGap(skinRow,8);
+    TextView skinName=tv(snakeSkinNames()[snakeSkinIdx()],13,TEXT,true);
+    skinName.setSingleLine(false);skinName.setLayoutParams(weight());
+    skinRow.addView(skinName);box.addView(skinRow);addGap(box,4);}
   }else if("racing".equals(game)){
    rControlMode=Math.max(0,Math.min(2,sp().getInt("racing_control",0)));
    setupLabel(box,t("🏁 খেলার ধরন","🏁 Race type"));
@@ -4389,36 +4435,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      rRaceMode=idx==1;
      sp().edit().putBoolean("racing_race_mode",rRaceMode).apply();
      showGameSetup(game);return true;});
-   setupSection(box,t("২) আরও অপশন (ইচ্ছে হলে)","2) More options (optional)"));
-   setupLabel(box,t("🎮 Mode","🎮 Mode"));
-   setupChips(box,new String[]{t("😊 সহজ","😊 Easy"),t("⚡ সাধারণ","⚡ Normal"),
-    t("🔥 কঠিন","🔥 Hard"),t("💀 Extreme ⭐","💀 Extreme ⭐")},rMode,idx->{
-    if(idx==3&&!hasTier(Gold.TIER_RACING_EXTREME)){
-     goldGate("Car Racing Extreme Mode","Car Racing Extreme mode",
-      Gold.TIER_RACING_EXTREME);return false;}
-    rMode=idx;sp().edit().putInt("racing_mode",idx).apply();
-    showGameSetup(game);return true;});
-   setupLabel(box,t("🕹️ Control","🕹️ Control"));
-   setupChips(box,new String[]{t("◀ ▶ Arrow","◀ ▶ Arrow"),
-    t("◎ Wheel","◎ Wheel"),t("📱 Tilt","📱 Tilt")},
-    Math.max(0,Math.min(2,sp().getInt("racing_control",0))),idx->{
-    sp().edit().putInt("racing_control",idx).apply();
-    showGameSetup(game);return true;});
-   setupLabel(box,t("🌦️ Weather","🌦️ Weather"));
-   setupChips(box,new String[]{t("☀️ দিন","☀️ Day"),t("🌧️ বৃষ্টি","🌧️ Rain"),
-    t("🌙 রাত","🌙 Night"),t("⛈️ বৃষ্টি+রাত","⛈️ Rain+night")},rWeather,idx->{
-    if(idx>0&&!isGold()){premiumLockGate(t("🌦️ Weather","🌦️ Weather"));return false;}
-    rWeather=idx;sp().edit().putInt("racing_weather",idx).apply();
-    showGameSetup(game);return true;});
-   setupLabel(box,t("🗺️ Map","🗺️ Map"));
-   setupChips(box,new String[]{t("🌊 সমুদ্র","🌊 Coast"),t("🏙️ শহর","🏙️ City"),
-    t("🏡 গ্রাম","🏡 Village"),t("🌉 সেতু","🌉 Bridge"),t("⛰️ পাহাড়","⛰️ Hill")},
-    rMap,idx->{
-    if(idx>0&&!isGold()){premiumLockGate(t("🗺️ Map","🗺️ Map"));return false;}
-    rMap=idx;sp().edit().putInt("racing_map",idx).apply();
-    showGameSetup(game);return true;});
-   setupLabelWithShop(box,t("🚗 আপনার গাড়ি — Type/রং/Design Coin দিয়ে কিনুন",
-    "🚗 Your car — buy type/colour/design with coins"),"racing");
+   setupLabelWithShop(box,t("🚗 আপনার গাড়ি","🚗 Your car"),"racing");
    {LinearLayout carRow=row();carRow.setGravity(Gravity.CENTER_VERTICAL);
     Views.CarPreview cp=carPreview(garageTypeIdx(),garageColorIdx(),
      garageDesignIdx(),garageStickerIdx());
@@ -4440,81 +4457,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     t("👥 Friend (২ জন)","👥 Friend (2)")},tttMode,idx->{
     tttMode=idx;sp().edit().putInt("ttt_mode",idx).apply();
     showGameSetup(game);return true;});
-   if(tttMode==0){
-    setupLabel(box,t("🎮 Mode","🎮 Mode"));
-    setupChips(box,new String[]{t("😊 সহজ","😊 Easy"),
-     t("⚡ সাধারণ","⚡ Normal"),t("🔥 কঠিন","🔥 Hard"),
-     t("💀 Extreme","💀 Extreme")},tttDiff,idx->{
-     tttDiff=idx;sp().edit().putInt("ttt_diff",idx).apply();
-     showGameSetup(game);return true;});}
-   setupLabel(box,t("প্রথম চাল কে দেবে?","Who moves first?"));
-   String[] firstNames=tttMode==1
-    ?new String[]{t("খেলোয়াড় ১","Player 1"),t("খেলোয়াড় ২","Player 2"),
-      t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")}
-    :new String[]{t("আপনি","You"),"Computer",
-      t("🎲 Random","🎲 Random"),t("🔄 পালা করে","🔄 Alternate")};
-   setupChips(box,firstNames,tttFirst,idx->{
-    tttFirst=idx;sp().edit().putInt("ttt_first",idx).apply();
-    showGameSetup(game);return true;});
-   setupSection(box,t("২) আরও অপশন (ইচ্ছে হলে)","2) More options (optional)"));
-   setupLabel(box,t("⬛ Board","⬛ Board"));
-   setupChips(box,new String[]{"3×3 — 3","4×4 — 4","5×5 — 4","6×6 — 5"},
-    tttSize-3,idx->{
-    tttSize=idx+3;sp().edit().putInt("ttt_size",tttSize).apply();
-    clearSavedGame("tictactoe");showGameSetup(game);return true;});
-   setupLabel(box,t("⏱️ Timer Mode (প্রতি চাল)","⏱️ Timer mode (per move)"));
-   setupChips(box,new String[]{t("বন্ধ","Off"),"10s","15s","30s"},
-    Math.max(0,Math.min(3,sp().getInt("ttt_timer",2))),idx->{
-    sp().edit().putInt("ttt_timer",idx).apply();showGameSetup(game);return true;});
-   {Button puzzle=btn(t("🧩 আজকের Daily Puzzle (+৫০ Coin)","🧩 Daily Puzzle (+50 coins)"),false);
-    puzzle.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
-    compactBtn(puzzle,44,13.5f);
-    puzzle.setOnClickListener(v->showTttDailyPuzzle());
-    box.addView(puzzle);addGap(box,4);}
-   if(tttMode==1){setupLabel(box,t("👥 খেলোয়াড়ের নাম (Scoreboard-এ দেখাবে)",
-     "👥 Player names (shown on scoreboard)"));
-    EditText n1=input(t("খেলোয়াড় ১-এর নাম","Player 1 name"),false,false);
-    n1.setText(sp().getString("ttt_p1_name",""));box.addView(n1);addGap(box,4);
-    EditText n2=input(t("খেলোয়াড় ২-এর নাম","Player 2 name"),false,false);
-    n2.setText(sp().getString("ttt_p2_name",""));box.addView(n2);addGap(box,4);
-    Button saveNames=btn(t("✅ নাম Save করুন","✅ Save names"),true);
-    saveNames.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
-    compactBtn(saveNames,42,13f);
-    saveNames.setOnClickListener(v->{sp().edit()
-     .putString("ttt_p1_name",n1.getText().toString().trim())
-     .putString("ttt_p2_name",n2.getText().toString().trim()).apply();
-     toast(t("👥 নাম Save হয়েছে","👥 Names saved"));showGameSetup(game);});
-    box.addView(saveNames);addGap(box,4);}
-   boolean tour=sp().getBoolean("ttt_tournament",false);
-   setupLabel(box,t("🏆 Tournament Bracket (Semi → Final, Best of 5)","🏆 Tournament bracket (semi → final, best of 5)")
-    +(tour?"  •  "+num(tttTourYou)+" : "+num(tttTourComp)
-      +t("  •  ড্র ","  •  Draws ")+num(tttTourDraw):""));
-   setupChips(box,new String[]{t("সাধারণ Round","Normal rounds"),
-    t("🏆 Tournament","🏆 Tournament")},tour?1:0,idx->{
-    sp().edit().putBoolean("ttt_tournament",idx==1).apply();
-    if(idx==1){tttTourYou=tttTourComp=tttTourDraw=0;}
-    showGameSetup(game);return true;});
-   setupLabelWithShop(box,t("🎨 X/O Theme — Coin দিয়ে কিনুন, দামসহ",
-    "🎨 X/O theme — buy with coins, prices shown"),"tictactoe");
-   setupChips(box,pricedLabels(tttThemeNames(),TTT_THEME_COST,"ttt_theme_"),
-    tttThemeIdx(),idx->{
-     shopBuyOrSelect(tttThemeNames()[idx],"ttt_theme_",idx,
-      TTT_THEME_COST[idx],"ttt_theme",()->showGameSetup(game),idx>=1);
-     return true;},3);
-   setupLabel(box,t("🌙 আবহাওয়া","🌙 Weather"));
-   setupChips(box,new String[]{t("☀️ দিন","☀️ Day"),t("🌙 রাত","🌙 Night"),
-    t("🌧️ বৃষ্টি","🌧️ Rain")},sp().getInt("ttt_weather",0),idx->{
-     sp().edit().putInt("ttt_weather",idx).apply();
-     showGameSetup(game);return true;});
-   TextView evNote=tv(t("💎 Treasure Cell, 👑 Champion Match, ❓ Mystery Reward ও 🔥 Streak Bonus মাঝে মাঝে আসে — জিতলে বাড়তি Coin/Points।",
-    "💎 Treasure cell, 👑 champion match, ❓ mystery reward and 🔥 streak bonus appear sometimes — extra coins/points for winning."),11.5f,ACCENT,true);
-   evNote.setSingleLine(false);box.addView(evNote);
-   TextView note=tv(t("ℹ️ Online Multiplayer Offline App-এ সম্ভব নয় (Server লাগবে)।",
-     "ℹ️ Online multiplayer needs a server — not possible offline."),
-     11.5f,MUTED,true);note.setSingleLine(false);note.setEllipsize(null);
-   box.addView(note);
+   setupLabelWithShop(box,t("🎨 আপনার X/O Theme","🎨 Your X/O theme"),"tictactoe");
+   {LinearLayout themeRow=row();themeRow.setGravity(Gravity.CENTER_VERTICAL);
+    int[] tc=tttThemeColorsFor(tttThemeIdx());
+    Views.ThemePreview tpv=new Views.ThemePreview(this,tc[0],tc[1],tttThemeIdx());
+    tpv.setLayoutParams(new LinearLayout.LayoutParams(dp(96),dp(54)));
+    tpv.setContentDescription(tttThemeNames()[tttThemeIdx()]);
+    themeRow.addView(tpv);addHGap(themeRow,8);
+    TextView themeName=tv(tttThemeNames()[tttThemeIdx()],13,TEXT,true);
+    themeName.setSingleLine(false);themeName.setLayoutParams(weight());
+    themeRow.addView(themeName);box.addView(themeRow);addGap(box,4);}
   }
-  setupSection(box,t("৩) Landscape / Garage / Music / Sound","3) Landscape / Garage / Music / Sound"));
+  setupSection(box,t("📱 Landscape / Garage / Music / Sound","📱 Landscape / Garage / Music / Sound"));
   {LinearLayout actRow=row();
    Button land=btn(sp().getBoolean("landscape_"+game,false)
     ?t("📱 Landscape: চালু ✅","📱 Landscape: ON ✅")
@@ -6690,7 +6644,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "🧱 Tap an empty cell to block it")
    :t("🔄 নিজের চিহ্নে চাপ দিন — চাল বদলাতে পারবেন",
     "🔄 Tap your own mark to change it"));}
- void showTttDailyPuzzle(){
+ void showTttDailyPuzzle(){showTttDailyPuzzle(false);}
+ void showTttDailyPuzzle(boolean backToPause){
   String today=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US)
    .format(new java.util.Date());
   boolean done=today.equals(sp().getString("ttt_puzzle_day",""));
@@ -6704,9 +6659,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    new Runnable[]{()->{if(!done){sp().edit().putString("ttt_puzzle_day",today).apply();
      addGarageCoins(50);playGameSound("star");
      toast(t("🧩 ঠিক! +৫০ Coin","🧩 Correct! +50 coins"));}
-    else toast(t("✅ আজকের Puzzle আগেই হয়ে গেছে","✅ Already done today"));},
-    ()->toast(t("❌ হয়নি — আবার ভাবুন","❌ Not that one — think again")),
-    ()->toast(t("❌ হয়নি — আবার ভাবুন","❌ Not that one — think again"))},true);}
+    else toast(t("✅ আজকের Puzzle আগেই হয়ে গেছে","✅ Already done today"));if(backToPause)showGameOptions("tictactoe");},
+    ()->{toast(t("❌ হয়নি — আবার ভাবুন","❌ Not that one — think again"));if(backToPause)showGameOptions("tictactoe");},
+    ()->{toast(t("❌ হয়নি — আবার ভাবুন","❌ Not that one — think again"));if(backToPause)showGameOptions("tictactoe");}},true);}
  void showTicTacToe(){tttMode=sp().getInt("ttt_mode",0);tttDiff=sp().getInt("ttt_diff",1);
   // Alternate starter is the DEFAULT (user rule): this round Computer
   // (or Player 2) opens, next round You (or Player 1), swapping every

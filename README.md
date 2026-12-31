@@ -2,10 +2,14 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 7.8 (versionCode 69)
+- **Version:** 7.9 (versionCode 70)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
+
+## v7.9 highlights
+- 🧭 Setup screens now show only the main choice (Race type / Snake mode / Opponent), mission, vehicle/skin/theme preview, Landscape/Garage/Music/Sound and Back/Play — one compact page. Mode/Control/Weather/Map and all equivalent secondary options live in the Pause menu only, grouped as Game options + Display & sound.
+- ✅ Sensible defaults (Car Easy/Arrow/Normal drive/Day/Coast, Snake Normal/Green Field/no obstacles/wrap off, Tic Tac Toe Computer/Normal/Alternate/3×3/15s timer/Day) are remembered after any change in setup or Pause; New Game no longer resets them.
 
 ## v7.8 highlights
 - 📱 Landscape panels/text boxes much smaller in all games (compact HUD, minimap, TIME, speedometer, coin/NITRO, banners, Snake/Tic Tac Toe info) while buttons stay comfortable; no back button in landscape, no overlap, road/board clear in landscape and portrait.
