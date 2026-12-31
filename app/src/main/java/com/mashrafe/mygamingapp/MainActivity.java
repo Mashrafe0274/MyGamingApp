@@ -14,11 +14,16 @@ public class MainActivity extends Activity{
  static final String[] ACCENT_BN={"সোনালি Gold","সবুজ Emerald","আকাশি Sky","গোলাপি Rose","বেগুনি Violet","কমলা Orange","নিয়ন Teal ⭐","রয়্যাল Gold ⭐","হট Pink ⭐"};
  static final String[] ACCENT_EN={"Gold","Emerald","Sky","Rose","Violet","Orange","Neon Teal ⭐","Royal Gold ⭐","Hot Pink ⭐"};
  String tab="home",screen="home";Runnable backTo=null;
- // v9.2 back navigation: real history stack of screen keys.
- // Back -> previous screen, else Home; the app exits only from Home.
+ // v9.3 back navigation: LITERAL history stack of screen keys.
+ // Every forward screen change pushes the exact previous screen
+ // (Home and bottom-nav tabs included; only splash/lock/locksetup/
+ // intro are excluded, and a live game screen is pushed as its
+ // Setup so Back can never re-enter a running game). Home does
+ // NOT clear the stack and revisiting a tab/setup does NOT
+ // truncate it: Back always pops the exact previous page, and
+ // the app exits only on Back from Home with an empty stack.
  // In a game Back opens Pause (never leaves/exits directly), and
- // Pause offers Exit to Setup and Exit to Home. Game screens are
- // never pushed, so leaving a game can never loop back into it.
+ // Pause offers Exit to Setup and Exit to Home.
  java.util.List<String> navHistory=new ArrayList<>();
  String navCurrent=null;boolean navGoingBack=false;
  boolean introReplay=false;int introPage=0;
@@ -614,49 +619,53 @@ public class MainActivity extends Activity{
    // A game is never a back target: its Setup is (Pause/Exit rule).
    case "snake":case "tictactoe":case "racing":
     showGameSetup(key);break;
-   case "quiz":showQuizStart();break;
+   case "quiz":case "quizresult":showQuizStart();break;
    default:showHome();}}
- boolean navPushable(String key){
-  return key!=null&&!"home".equals(key)&&!"snake".equals(key)
-   &&!"tictactoe".equals(key)&&!"racing".equals(key)
-   &&!"quiz".equals(key)&&!"splash".equals(key)&&!"lock".equals(key)
-   &&!"locksetup".equals(key)&&!"intro".equals(key);}
+ /** History key for a screen, or null if it must never be a Back
+     target. Home/tabs ARE pushable (literal previous page); only
+     splash/lock/locksetup/intro are excluded. A live game maps to
+     its Setup (Quiz to its start page) so Back never re-enters a
+     running game. */
+ String navKeyFor(String key){
+  if(key==null||"splash".equals(key)||"lock".equals(key)
+   ||"locksetup".equals(key)||"intro".equals(key))return null;
+  if("snake".equals(key)||"tictactoe".equals(key)
+   ||"racing".equals(key))return "setup_"+key;
+  if("quiz".equals(key)||"quizresult".equals(key))return "quizstart";
+  return key;}
+ boolean navPushable(String key){return navKeyFor(key)!=null;}
  /** Record every rendered screen (called from scaffold, the one
      place every screen passes through). Same-screen refreshes and
-     rotation re-renders are ignored; Home is the root and clears
-     the stack; forward navigation to a screen already in the stack
-     pops back to it instead of creating a loop. */
+     rotation re-renders are ignored. Forward navigation pushes
+     the exact previous screen — including Home and tabs, with no
+     clearing on Home and no pop-to truncation when a tab/setup is
+     revisited. The only de-duplication is the game->Setup mapping:
+     Setup -> game -> Setup/Home must not stack the same Setup
+     twice (that would make one Back press look like a no-op). */
  void recordNavigation(){
   if(screen==null||screen.equals(navCurrent)){navGoingBack=false;return;}
-  if("home".equals(screen))navHistory.clear();
-  else if(navGoingBack){/* target already popped by goBack() */}
-  else{
-   // Pop-to only for Setup (Pause Exit / Play Again must not loop
-   // back into the game) and the bottom-nav tabs; other cycles
-   // (Garage <-> Coin Shop etc.) keep literal previous-screen Back.
-   int at=navHistory.indexOf(screen);
-   boolean popTo=screen.startsWith("setup_")||"games".equals(screen)
-    ||"stats".equals(screen)||"profile".equals(screen)
-    ||"settings".equals(screen);
-   if(at>=0&&popTo){
-    while(navHistory.size()>at)navHistory.remove(navHistory.size()-1);}
-   else if(navPushable(navCurrent)){
-    navHistory.add(navCurrent);
-    while(navHistory.size()>60)navHistory.remove(0);}}
+  if(!navGoingBack){
+   String prev=navKeyFor(navCurrent);
+   if(prev!=null&&!prev.equals(screen)
+    &&(navHistory.isEmpty()
+     ||!prev.equals(navHistory.get(navHistory.size()-1)))){
+    navHistory.add(prev);
+    while(navHistory.size()>500)navHistory.remove(0);}}
   navGoingBack=false;navCurrent=screen;}
- /** Back: previous screen, or Home when there is none. Never exits
-     (only Back on Home itself exits, in onBackPressed). */
+ /** Back: pop the exact previous screen (never pushes the current
+     one). Empty stack on a non-Home screen goes straight Home;
+     empty stack on Home is a no-op here (system Back exits, in
+     onBackPressed). Never exits by itself. */
  void goBack(){
   collectPartialPoints();
   String target=null;
   while(!navHistory.isEmpty()){
-   String t=navHistory.remove(navHistory.size()-1);
-   if("snake".equals(t)||"tictactoe".equals(t)||"racing".equals(t))
-    t="setup_"+t;
-   if("quiz".equals(t))t="quizstart";
-   if(t.equals(screen)||!navPushable(t)&&!"home".equals(t))continue;
+   String t=navKeyFor(navHistory.remove(navHistory.size()-1));
+   if(t==null||t.equals(screen))continue;
    target=t;break;}
-  if(target==null)target="home";
+  if(target==null){
+   if("home".equals(screen))return;
+   target="home";}
   navGoingBack=true;stopTimers();
   setRequestedOrientation(
    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -3584,6 +3593,16 @@ public class MainActivity extends Activity{
    question bank/categories preserved in repo for the future Quiz app;
    no quiz fetching in this app anymore. */}
  protected void onCreate(Bundle b){super.onCreate(b);palette();Prefs.ensureChannels(this);Prefs.scheduleAll(this);
+  // Predictive Back (Android 13+): with enableOnBackInvokedCallback
+  // the system no longer calls onBackPressed() by itself — without
+  // this callback Back/gesture finished the app from every screen.
+  // Route it into the same onBackPressed() logic (previous page /
+  // in-game Pause / exit only from empty-stack Home). Dialogs keep
+  // their own window dispatcher, so Back in Pause still resumes.
+  if(Build.VERSION.SDK_INT>=33){
+   getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+    ()->onBackPressed());}
   getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   pendingGoldEmail=sp().getBoolean("pending_gold_email",false);
   // Every app open: Welcome splash first (logo + app name + Welcome
@@ -3986,9 +4005,18 @@ public class MainActivity extends Activity{
   // Exit to Setup / Exit to Home) — it never leaves the game
   // or exits the app directly. Back inside Pause resumes.
   if(isGameScreen()){showGameOptions(screen);return;}
-  // The app exits ONLY from Home. Everywhere else Back goes to
-  // the previous screen, or Home when there is no previous one.
-  if("home".equals(screen)){super.onBackPressed();return;}
+  // The app exits ONLY from Home with an empty history stack.
+  // Home reached from another page (tab/logo/Pause) still has that
+  // page in the stack, so Back returns to it; everywhere else Back
+  // pops the exact previous screen, or Home when there is none.
+  // finish() (not super.onBackPressed()) so the predictive-back
+  // callback above can never re-enter this method.
+  if("home".equals(screen)){
+   while(!navHistory.isEmpty()){
+    String t=navKeyFor(navHistory.get(navHistory.size()-1));
+    if(t!=null&&!t.equals(screen))break;
+    navHistory.remove(navHistory.size()-1);}
+   if(navHistory.isEmpty()){finish();return;}}
   goBack();}
  /** Award already-earned progress once when leaving a game early. */
  void collectPartialPoints(){

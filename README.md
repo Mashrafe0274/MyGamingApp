@@ -2,10 +2,14 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 9.2 (versionCode 75)
+- **Version:** 9.3 (versionCode 76)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
+
+## v9.3 highlights
+
+- ⬅️ Back now truly goes to the exact previous page — Home and bottom-nav tabs included (e.g. Home → Games → Stats → Back = Games → Back = Home; only then does Back exit). Fixed the real cause of Back exiting the app on newer Android: predictive Back is enabled in the manifest and routed into the app's own back handling. In a game Back still pauses (game preserved); Pause Exit to Setup/Home unchanged.
 
 ## v9.2 highlights
 
