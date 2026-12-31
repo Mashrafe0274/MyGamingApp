@@ -8107,14 +8107,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // v7.5 top-centre event banner (Bank Truck/police/robbery): below
   // HUD, animated, never at the bottom, beautiful in landscape too.
   if(rElapsedMs<rEventBannerUntilMs&&!rEventBanner.isEmpty()){
-   float bw2=Math.min(W-dp(24),dp(isLandscape()?560:420));
+   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(12.5f));
+   float bw2=Math.min(W-dp(120),p.measureText(rEventBanner)+dp(36));
+   bw2=Math.max(dp(180),Math.min(dp(420),bw2));
    float bx2=W/2-bw2/2,by2=ty+th+dp(bankDistanceM>=0?86:54);
-   hudPanelPath(cv,p,bx2,by2,bw2,dp(38),dp(14));
-   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(13.5f));
+   hudPanelPath(cv,p,bx2,by2,bw2,dp(34),dp(17));
    p.setColor(0xFFFFF3C4);p.setTextAlign(Paint.Align.CENTER);
-   cv.drawText(rEventBanner,W/2,by2+dp(24),p);}
+   cv.drawText(rEventBanner,W/2,by2+dp(22),p);}
   if(rWanted>0||rRobProgress>0||rCatchProgress>0){
-   float bw2=Math.min(W-dp(24),dp(360)),bx2=W/2-bw2/2;
+   float bw2=Math.min(W-dp(140),dp(320)),bx2=W/2-bw2/2;
    float by2=ty+th+dp(rElapsedMs<rEventBannerUntilMs?132:96);
    hudPanelPath(cv,p,bx2,by2,bw2,dp(44),dp(12));
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(12.5f));
@@ -8645,7 +8646,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setColor(0xFF92400E);cv.drawText("★",sx,sy+r*0.36f,p);
       p.setTypeface(Typeface.DEFAULT);
      }else{
-      float vw=W*0.124f*sc*vehScaleW(it)/0.96f;
+      float vw=Math.max(dp(26),W*0.132f*sc*vehScaleW(it)/0.96f);
+      // visibility: dark shadow + light outline + tail-light glow,
+      // clear in night/rain/every map and landscape
+      p.setColor(0x66000000);cv.save();cv.scale(1f,0.30f,sx,sy+vw*0.42f);
+      cv.drawCircle(sx,sy+vw*0.42f,vw*0.56f,p);cv.restore();
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,vw*0.035f));
+      p.setColor(0xCCFFFFFF);
+      cv.drawRoundRect(sx-vw*0.54f,sy-vw*0.52f,sx+vw*0.54f,sy+vw*0.46f,vw*0.12f,vw*0.12f,p);
+      p.setStyle(Paint.Style.FILL);
+      p.setColor(0x66EF4444);
+      cv.drawCircle(sx-vw*0.34f,sy+vw*0.24f,vw*0.13f,p);
+      cv.drawCircle(sx+vw*0.34f,sy+vw*0.24f,vw*0.13f,p);
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       float doorOpen=0f;
       if(it.type==3&&it.doorStartMs>0){
