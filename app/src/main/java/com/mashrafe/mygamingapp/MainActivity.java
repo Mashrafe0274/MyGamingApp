@@ -14,6 +14,14 @@ public class MainActivity extends Activity{
  static final String[] ACCENT_BN={"সোনালি Gold","সবুজ Emerald","আকাশি Sky","গোলাপি Rose","বেগুনি Violet","কমলা Orange","নিয়ন Teal ⭐","রয়্যাল Gold ⭐","হট Pink ⭐"};
  static final String[] ACCENT_EN={"Gold","Emerald","Sky","Rose","Violet","Orange","Neon Teal ⭐","Royal Gold ⭐","Hot Pink ⭐"};
  String tab="home",screen="home";Runnable backTo=null;
+ // v9.2 back navigation: real history stack of screen keys.
+ // Back -> previous screen, else Home; the app exits only from Home.
+ // In a game Back opens Pause (never leaves/exits directly), and
+ // Pause offers Exit to Setup and Exit to Home. Game screens are
+ // never pushed, so leaving a game can never loop back into it.
+ java.util.List<String> navHistory=new ArrayList<>();
+ String navCurrent=null;boolean navGoingBack=false;
+ boolean introReplay=false;int introPage=0;
  Handler handler=new Handler(Looper.getMainLooper());
  boolean unlocked=false,updatePopupShown=false,activityResumed=false,externalLaunch=false,pendingGoldEmail=false,dialogShowing=false;
  boolean splashShowing=false,splashFinishing=false;android.animation.ValueAnimator splashAnimator=null;android.animation.ObjectAnimator splashPulse=null;
@@ -569,25 +577,90 @@ public class MainActivity extends Activity{
   return n.isEmpty()?"MASH":n.toUpperCase(Locale.US);}
  String garageReturnScreen="setup_racing",shopReturnScreen="home",garageFocus="racing";
  String goldReturnScreen="settings",badgesReturnScreen="home",soundReturnScreen="settings";
- void returnToScreen(String key){
+ void returnToScreen(String key){openScreen(key);}
+ /** Open any screen by its key (back-history target). Unknown or
+     non-navigable keys fall back to Home, never to exiting. */
+ void openScreen(String key){
   if(key==null){showHome();return;}
+  if(key.startsWith("setup_")){showGameSetup(key.substring(6));return;}
+  if(key.startsWith("major_")){showMajorPage(key.substring(6));return;}
   switch(key){
+   case "home":showHome();break;
    case "games":showGames();break;
    case "stats":showStats();break;
    case "profile":showProfile();break;
    case "settings":showSettings();break;
-   case "features":showFeatures();break;
-   case "coinshop":showCoinShop();break;
-   case "garage":showGarage();break;
-   case "badges":showBadges();break;
-   case "gold":showGold();break;
-   case "sound":showSound();break;
    case "spin":showSpinWheel();break;
    case "leaderboard":showLeaderboard();break;
-   case "setup_snake":showGameSetup("snake");break;
-   case "setup_tictactoe":showGameSetup("tictactoe");break;
-   case "setup_racing":showGameSetup("racing");break;
+   case "major":showMajorHub();break;
+   case "garage":showGarage("garage");break;
+   case "coinshop":showCoinShop("coinshop");break;
+   case "badges":showBadges("badges");break;
+   case "gold":showGold("gold");break;
+   case "sound":showSound("sound");break;
+   case "editprofile":showEditProfile();break;
+   case "events":showGameEvents();break;
+   case "language":showLanguage();break;
+   case "appearance":showAppearance();break;
+   case "notifications":showNotifications();break;
+   case "security":showSecurity();break;
+   case "backup":showBackup();break;
+   case "update":showUpdate();break;
+   case "features":showFeatures();break;
+   case "privacy":showPrivacy();break;
+   case "developer":showDeveloper();break;
+   case "bug":showBugReport();break;
+   case "quizstart":showQuizStart();break;
+   // A game is never a back target: its Setup is (Pause/Exit rule).
+   case "snake":case "tictactoe":case "racing":
+    showGameSetup(key);break;
+   case "quiz":showQuizStart();break;
    default:showHome();}}
+ boolean navPushable(String key){
+  return key!=null&&!"home".equals(key)&&!"snake".equals(key)
+   &&!"tictactoe".equals(key)&&!"racing".equals(key)
+   &&!"quiz".equals(key)&&!"splash".equals(key)&&!"lock".equals(key)
+   &&!"locksetup".equals(key)&&!"intro".equals(key);}
+ /** Record every rendered screen (called from scaffold, the one
+     place every screen passes through). Same-screen refreshes and
+     rotation re-renders are ignored; Home is the root and clears
+     the stack; forward navigation to a screen already in the stack
+     pops back to it instead of creating a loop. */
+ void recordNavigation(){
+  if(screen==null||screen.equals(navCurrent)){navGoingBack=false;return;}
+  if("home".equals(screen))navHistory.clear();
+  else if(navGoingBack){/* target already popped by goBack() */}
+  else{
+   // Pop-to only for Setup (Pause Exit / Play Again must not loop
+   // back into the game) and the bottom-nav tabs; other cycles
+   // (Garage <-> Coin Shop etc.) keep literal previous-screen Back.
+   int at=navHistory.indexOf(screen);
+   boolean popTo=screen.startsWith("setup_")||"games".equals(screen)
+    ||"stats".equals(screen)||"profile".equals(screen)
+    ||"settings".equals(screen);
+   if(at>=0&&popTo){
+    while(navHistory.size()>at)navHistory.remove(navHistory.size()-1);}
+   else if(navPushable(navCurrent)){
+    navHistory.add(navCurrent);
+    while(navHistory.size()>60)navHistory.remove(0);}}
+  navGoingBack=false;navCurrent=screen;}
+ /** Back: previous screen, or Home when there is none. Never exits
+     (only Back on Home itself exits, in onBackPressed). */
+ void goBack(){
+  collectPartialPoints();
+  String target=null;
+  while(!navHistory.isEmpty()){
+   String t=navHistory.remove(navHistory.size()-1);
+   if("snake".equals(t)||"tictactoe".equals(t)||"racing".equals(t))
+    t="setup_"+t;
+   if("quiz".equals(t))t="quizstart";
+   if(t.equals(screen)||!navPushable(t)&&!"home".equals(t))continue;
+   target=t;break;}
+  if(target==null)target="home";
+  navGoingBack=true;stopTimers();
+  setRequestedOrientation(
+   android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+  openScreen(target);}
  // Distinct purchasable car types: silhouette changes in preview AND in game.
  static final int[] GARAGE_TYPE_COST={0,80,140,260,320,200,50,280,300,180,300,450,380,420,
   340,300,160,150,330,270,420,480,520,460,560,500,700,620,650,580,600,600};
@@ -2476,10 +2549,14 @@ public class MainActivity extends Activity{
  /** Shows a premium popup and returns it. labels/kinds/actions may be
      null (content carries its own buttons). Button tap dismisses first,
      then runs its action (same order the old AlertDialogs used). */
- boolean suppressNextDialogX=false;
+ boolean suppressNextDialogX=false;Runnable nextDialogCancelAction=null;
  float nextDialogContentFraction=0.38f;
  Dialog premiumDialog(String title,String subtitle,View content,
    String[] labels,int[] kinds,Runnable[] actions,boolean cancelable){
+  // Back / tap-outside on a sub-dialog returns to where it was
+  // opened from (e.g. Pause), not straight back into the game.
+  final Runnable cancelAction=nextDialogCancelAction;
+  nextDialogCancelAction=null;
   if(isFinishing()||isDestroyed())return null; // never BadToken-crash
   palette();
   boolean landDlg=getResources().getDisplayMetrics().widthPixels
@@ -2515,6 +2592,7 @@ public class MainActivity extends Activity{
    sc.addView(content);card.addView(sc);}
   Dialog d=new Dialog(this,dlgTheme());d.setContentView(card);
   d.setCancelable(cancelable);d.setCanceledOnTouchOutside(cancelable);
+  if(cancelAction!=null)d.setOnCancelListener(dlg->cancelAction.run());
   boolean hideX=suppressNextDialogX;suppressNextDialogX=false;
   if(cancelable&&!hideX){ // explicit ✕ so the popup can always be closed
    Button x=btn("✕",false);x.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(40)));
@@ -2591,6 +2669,7 @@ public class MainActivity extends Activity{
     if(cb.test(idx))showGameOptions(game);});
    box.addView(b);}
   suppressNextDialogX=true; // Back row below is the only close (no duplicate ✕)
+  nextDialogCancelAction=()->showGameOptions(game);
   nextDialogContentFraction=0.68f;
   holder[0]=premiumDialog(title,null,box,
    new String[]{t("⬅ Back — সব Options-এ ফিরুন","⬅ Back — all Options")},
@@ -2849,7 +2928,7 @@ public class MainActivity extends Activity{
   final Dialog[] holder=new Dialog[1];
   // Size rows to the screen so every option fits without scrolling:
   // units = row count (Control panel counts ~1.9 rows).
-  float units="racing".equals(game)?12.9f:"tictactoe".equals(game)?15.5f:13f;
+  float units="racing".equals(game)?13.9f:"tictactoe".equals(game)?16.5f:14f; // +1: Exit to Setup AND Exit to Home
   float screenDp=getResources().getDisplayMetrics().heightPixels
    /getResources().getDisplayMetrics().density;
   pauseRowH=(int)Math.max(isLandscape()?34:44,Math.min(54,(screenDp*0.90f-112f)/units-6f));
@@ -2868,9 +2947,11 @@ public class MainActivity extends Activity{
      showSnakeKeep(sRunning&&!sPaused);return true;}));
    pauseRow(box,holderDialog(holder),"↻","RESTART",
     t("আবার শুরু","Start again"),"›",false,()->{
-    if((sRunning||sScore>0)&&!sOver)confirm(t("আবার শুরু করবেন?","Restart?"),
+    if((sRunning||sScore>0)&&!sOver){
+     nextDialogCancelAction=()->showGameOptions(game);
+     confirm(t("আবার শুরু করবেন?","Restart?"),
      t("চলমান খেলা শেষ হবে, পাওয়া Points জমা থাকবে।","Current game ends; earned points stay collected."),
-     ()->{collectPartialPoints();clearSavedGame("snake");showSnake();});
+     ()->{collectPartialPoints();clearSavedGame("snake");showSnake();});}
     else{collectPartialPoints();clearSavedGame("snake");showSnake();}});
   }else if("racing".equals(game)){
    String[] names={t("😊 সহজ (Easy)","😊 Easy"),t("⚡ সাধারণ (Normal)","⚡ Normal"),
@@ -3013,6 +3094,7 @@ public class MainActivity extends Activity{
       EditText n2=input(t("খেলোয়াড় ২-এর নাম","Player 2 name"),false,false);
       n2.setText(sp().getString("ttt_p2_name",""));nb.addView(n2);
       nextDialogContentFraction=0.42f;
+      nextDialogCancelAction=()->showGameOptions(game);
       premiumDialog(t("👥 খেলোয়াড়ের নাম","👥 Player names"),
        t("Scoreboard-এ এই নাম দেখাবে","Shown on the scoreboard"),nb,
        new String[]{t("✅ Save করুন","✅ Save"),t("⬅ Back","⬅ Back")},
@@ -3038,11 +3120,19 @@ public class MainActivity extends Activity{
   pauseRow(box,holderDialog(holder),"ℹ️",t("সাহায্য","HELP"),
    t("কীভাবে খেলবেন","How to play"),"›",false,()->showGameHelp(game));
   // Close/Cancel below all popup options: resume game unchanged.
-  pauseRow(box,holderDialog(holder),"🚪","EXIT",
-   t("খেলা ছেড়ে Games-এ ফিরুন","Leave game — back to Games"),"›",false,
+  // Exit goes to this game's Setup or straight Home — never
+  // straight out of the app, and Back from Setup returns to
+  // wherever Setup was opened from (previous screen / Home).
+  pauseRow(box,holderDialog(holder),"⚙️","SETUP",
+   t("খেলা ছেড়ে Setup-এ ফিরুন","Leave game — back to Setup"),"›",false,
    ()->{collectPartialPoints();saveCurrentGame();stopTimers();
     setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-    showGames();});
+    showGameSetup(game);});
+  pauseRow(box,holderDialog(holder),"🏠","HOME",
+   t("খেলা ছেড়ে Home-এ ফিরুন","Leave game — back to Home"),"›",false,
+   ()->{collectPartialPoints();saveCurrentGame();stopTimers();
+    setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    showHome();});
   pauseRow(box,holderDialog(holder),"✕","CLOSE",
    t("বন্ধ করে খেলায় ফিরুন","Close — back to game"),"›",false,()->{});
   suppressNextDialogX=true; // Close row is the only close (no duplicate ✕)
@@ -3269,9 +3359,12 @@ public class MainActivity extends Activity{
    "The Gold code is completely free — no money, admin makes no profit. Request by email with your username. Longer duration unlocks more features."),13.5f,ACCENT,true);
   freeNote.setSingleLine(false);content.addView(freeNote);
   content.setPadding(0,0,0,0);
+  if(isGameScreen()){String g=screen;
+   nextDialogCancelAction=()->showGameOptions(g);}
   premiumDialog(t("⭐ Gold Member Feature","⭐ Gold Member Feature"),null,content,
    new String[]{t("⭐ Gold Member পেজ","⭐ Gold Member Page"),t("পরে","Later")},
-   new int[]{0,2},new Runnable[]{()->{collectPartialPoints();showGold();},null},true);}
+   new int[]{0,2},new Runnable[]{()->{collectPartialPoints();showGold();},
+    isGameScreen()?()->showGameOptions(screen):null},true);}
  // ---------- Life (every game) ----------
  // Game over -> use Life to continue from exactly there (same
  // score/coins/level), never a restart. Normal/Free gets exactly
@@ -3865,7 +3958,10 @@ public class MainActivity extends Activity{
    case "security":showSecurity();break;case "features":showFeatures();break;
    case "privacy":showPrivacy();break;case "developer":showDeveloper();break;
    case "bug":showBugReport();break;case "editprofile":showEditProfile();break;
-   default:showHome();}
+   case "major":showMajorHub();break;case "events":showGameEvents();break;
+   case "quizstart":showQuizStart();break;
+   default:if(screen.startsWith("major_"))
+     showMajorPage(screen.substring(6));else showHome();}
   if(screenBefore.equals(screen)&&!typed.isEmpty()){
    List<EditText> after=new ArrayList<>();
    collectEditTexts(getWindow().getDecorView(),after);
@@ -3877,13 +3973,23 @@ public class MainActivity extends Activity{
   try{if(effectPlayer!=null)effectPlayer.release();}catch(Exception ignored){}stopPreview();
   super.onDestroy();}
  public void onBackPressed(){
-  // Lock/intro can never be bypassed with Back (stale backTo included).
-  if(splashShowing||"lock".equals(screen)||"locksetup".equals(screen)||"intro".equals(screen)){
+  // Lock / first-run intro / splash can never be bypassed with
+  // Back; it only backgrounds the app (never finishes it here).
+  if(splashShowing||"lock".equals(screen)||"locksetup".equals(screen)){
    moveTaskToBack(true);return;}
-  collectPartialPoints();
-  if(backTo!=null&&!"home".equals(screen)){Runnable r=backTo;backTo=null;r.run();}
-  else if(!"home".equals(screen))showHome();
-  else super.onBackPressed();}
+  if("intro".equals(screen)){
+   if(introPage>0)showIntro(introPage-1,introReplay);
+   else if(introReplay)showProfile();
+   else moveTaskToBack(true);
+   return;}
+  // In a game Back pauses and opens the Pause menu (Resume /
+  // Exit to Setup / Exit to Home) — it never leaves the game
+  // or exits the app directly. Back inside Pause resumes.
+  if(isGameScreen()){showGameOptions(screen);return;}
+  // The app exits ONLY from Home. Everywhere else Back goes to
+  // the previous screen, or Home when there is no previous one.
+  if("home".equals(screen)){super.onBackPressed();return;}
+  goBack();}
  /** Award already-earned progress once when leaving a game early. */
  void collectPartialPoints(){
   // Collect progress so far without ending the game: finishing later
@@ -4160,6 +4266,7 @@ public class MainActivity extends Activity{
   ||key.equals("racing")||key.equals("tictactoe")||key.equals("quizresult"));}
  void scaffold(LinearLayout content,String activeTab){scaffold(content,activeTab,false);}
  void scaffold(LinearLayout content,String activeTab,boolean fitScreen){
+  recordNavigation();
   saveScrollPosition();
   palette();getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
   getWindow().setBackgroundDrawable(new ColorDrawable(BG)); // never white flash between screens
@@ -4265,7 +4372,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   LinearLayout r=row();if(back!=null){Button bk=btn("←",false);bk.setMinWidth(dp(42));bk.setMinHeight(dp(42));
    bk.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(42)));bk.setPadding(0,0,0,dp(2));
    setTextDp(bk,19);bk.setContentDescription(t("ফিরে যান","Go back"));
-   bk.setOnClickListener(v->{collectPartialPoints();stopTimers();back.run();});r.addView(bk);
+   bk.setOnClickListener(v->goBack());r.addView(bk);
    View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(7),1));r.addView(g);}
   TextView tvv=tv(title,17.5f,TEXT,true);tvv.setSingleLine(false);tvv.setEllipsize(null);
   tvv.setLayoutParams(weight());r.addView(tvv);
@@ -4279,7 +4386,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(backF!=null){Button bk=btn("←",true);bk.setMinWidth(dp(38));bk.setMinHeight(dp(38));
    bk.setLayoutParams(new LinearLayout.LayoutParams(dp(38),dp(38)));bk.setPadding(0,0,0,dp(2));
    setTextDp(bk,17);bk.setContentDescription(t("ফিরে যান","Go back"));
-   bk.setOnClickListener(v->{collectPartialPoints();stopTimers();backF.run();});r.addView(bk);
+   // In a game the ← arrow pauses (same as system Back); on
+   // Setup/other screens it goes to the previous screen / Home.
+   bk.setOnClickListener(v->{if(isGameScreen())showGameOptions(screen);
+    else goBack();});r.addView(bk);
    View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));r.addView(g);}
   TextView tvv=tv(title,title.length()>18?14.5f:17,hudText(),true);tvv.setSingleLine(false);tvv.setEllipsize(null);tvv.setMaxLines(2);
   tvv.setLayoutParams(weight());r.addView(tvv);panel.addView(r);parent.addView(panel);return r;}
@@ -4321,7 +4431,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    "\n\n🎯 New: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (don't eat), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 skins, 🌙 night/🌧️ rain, 🏆 Tournament, 🎯 Daily Mission. 🛠️ Skin prices are low in the Garage; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins.");
   else if(game.equals("tictactoe"))extra=t("\n\n🎯 নতুন: 🏆 Tournament (Best of 5), 5×5 Board (৪টি মেলান), ⏱️ প্রতি চাল ১৫ সেকেন্ড, 🔥 Streak Fire, 🎖️ Champion Badge, ❄️ Freeze / 🛡️ Shield / ✖️2 Double / ❓ Mystery Power, 🎨 X/O Theme, 🌙 রাত/🌧️ বৃষ্টি, 🎯 Daily Mission। Online Multiplayer এই Offline App-এ সম্ভব নয় (Server লাগবে)। 🛠️ Garage-এ Theme-এর দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap।",
    "\n\n🎯 New: 🏆 Tournament (best of 5), 5×5 board (line up 4), ⏱️ 15 seconds per move, 🔥 Streak Fire, 🎖️ Champion Badge, ❄️ Freeze / 🛡️ Shield / ✖️2 Double / ❓ Mystery powers, 🎨 X/O themes, 🌙 night/🌧️ rain, 🎯 Daily Mission. Online multiplayer is not possible in this offline app (needs a server). 🛠️ Theme prices are low in the Garage; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins.");
-  alert(title,msg+extra);}
+  if(isGameScreen()){String g=screen;
+   nextDialogCancelAction=()->showGameOptions(g);
+   premiumDialog(title,msg+extra,
+    new String[]{t("⬅ Pause-এ ফিরুন","⬅ Back to Pause")},
+    new int[]{0},new Runnable[]{()->showGameOptions(g)},true);}
+  else alert(title,msg+extra);}
 
  // ---------- Game setup screen (user design, all games) ----------
  // Starting a game shows setup FIRST: Mode Easy/Normal/Hard/Extreme,
@@ -4510,7 +4625,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   Button back=btn(t("⬅ Back","⬅ Back"),false);
   back.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
   compactBtn(back,50,14);
-  back.setOnClickListener(v->showGames());playRow.addView(back);addHGap(playRow,7);
+  back.setOnClickListener(v->goBack());playRow.addView(back);addHGap(playRow,7);
   Button play=btn(t("▶ Play — খেলা শুরু করুন","▶ Play"),true);
   play.setLayoutParams(new LinearLayout.LayoutParams(0,-2,2f));
   compactBtn(play,50,16.5f);
@@ -5442,7 +5557,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void copyFile(File a,File b)throws Exception{try(InputStream in=new FileInputStream(a);OutputStream out=new FileOutputStream(b)){
   byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}}
  // ---------- intro ----------
- void showIntro(int page,boolean replay){stopTimers();screen="intro";backTo=null;palette();getWindow().getDecorView().setSystemUiVisibility(0);
+ void showIntro(int page,boolean replay){stopTimers();screen="intro";backTo=null;introPage=page;introReplay=replay;palette();getWindow().getDecorView().setSystemUiVisibility(0);
   String[][] pages={{"🎮",t("My Gaming App-এ স্বাগতম!","Welcome to My Gaming App!"),t("৩টি মজার গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe। গেম Offline-ই খেলা যায়।","3 fun games in one app — Car Racing, Snake and Tic Tac Toe. Games play offline.")},
    {"⭐",t("Points, Level ও Badges","Points, Levels & Badges"),t("প্রতিটি খেলায় Points পাবেন। Points বাড়লে Level বাড়বে, নতুন Badge আনলক হবে, Streak ধরে রাখুন প্রতিদিন খেলে।","Earn points in every game. Level up, unlock badges, keep your daily streak alive.")},
    {"🏎️",t("Car Racing, Snake ও Tic Tac Toe","Car Racing, Snake & Tic Tac Toe"),t("Garage-এ গাড়ির Type বদলালে খেলার গাড়িও বদলায়। Snake-এ Tournament, Tic Tac Toe-তে 5×5 Board ও Hint আছে।","Change your car type in the Garage and it changes in the game. Snake has Tournament; Tic Tac Toe has a 5×5 board and hints.")},
@@ -6820,6 +6935,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
   boolean done=today.equals(sp().getString("ttt_puzzle_day",""));
   // X to move and win: X X . / O O . / . . .  -> top-right wins
   String board="❌ ❌ ⬜\n⭕ ⭕ ⬜\n⬜ ⬜ ⬜";
+  if(backToPause)nextDialogCancelAction=()->showGameOptions("tictactoe");
   premiumDialog(t("🧩 আজকের Daily Puzzle","🧩 Daily Puzzle"),board+"\n\n"
    +t("❌-এর চাল। কোন ঘরে দিলে জিতবে?","X to move. Which cell wins?")
    +(done?t("\n✅ আজকের Puzzle হয়ে গেছে","\n✅ Today's puzzle done"):""),
