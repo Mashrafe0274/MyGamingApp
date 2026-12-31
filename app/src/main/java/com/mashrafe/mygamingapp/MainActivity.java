@@ -11765,10 +11765,17 @@ int[][] mapCols=SNAKE_MAP_COLS;
     "https://github.com/Mashrafe0274/MyExpense/releases/latest/download/MyExpense.apk"},
    {"04","My Social Tracker","All your social followers in one place.",
     "https://github.com/Mashrafe0274/MySocialTracker/releases/latest/download/MySocialTracker.apk"},
-   {"05","My GK Master","Grow knowledge, be a Master.",
-    "https://github.com/Mashrafe0274/MyGKMaster/releases/latest/download/MyGKMaster.apk"}};
+   {"06","My GK Master","Grow knowledge, be a Master.",
+    "https://github.com/Mashrafe0274/MyGKMaster/releases/latest/download/MyGKMaster.apk"},
+   {"07","My Weather App","Weather, alerts and disasters.",
+    "https://github.com/Mashrafe0274/MyWeatherApp/releases/latest/download/MyWeatherApp.apk"},
+   {"08","My Calculator Pro","Fast, exact, professional.",
+    "https://github.com/Mashrafe0274/MyCalculatorPro/releases/latest/download/MyCalculatorPro.apk"},
+   {"09","My Theme","Dark wallpapers, themes and fonts.",
+    "https://github.com/Mashrafe0274/MyTheme/releases/latest/download/MyTheme.apk"}};
   int[] logos={R.drawable.promo_strength_builder,R.drawable.promo_step_counter,
-   R.drawable.promo_expense,R.drawable.promo_social_tracker,R.drawable.promo_gk_master};
+   R.drawable.promo_expense,R.drawable.promo_social_tracker,R.drawable.promo_gk_master,
+   R.drawable.promo_weather_app,R.drawable.promo_calculator_pro,R.drawable.promo_theme};
   for(int i=0;i<apps.length;i++){
    final String appName=apps[i][1],appUrl=apps[i][3];
    LinearLayout c=col();c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -11780,8 +11787,8 @@ int[][] mapCols=SNAKE_MAP_COLS;
    c.setContentDescription(appName+" — Open Now");
    c.setOnClickListener(v->openOtherApp(appName,appUrl));
    LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);
-   TextView serial=tv(apps[i][0],13,0xFF1A1405,true);serial.setGravity(Gravity.CENTER);
-   serial.setBackground(bg(0xFFD4AF37,999,0,0));serial.setPadding(dp(10),dp(4),dp(10),dp(4));
+   TextView serial=tv(String.valueOf(Integer.parseInt(apps[i][0])),10,0xFF1A1405,true);serial.setGravity(Gravity.CENTER);
+   serial.setBackground(bg(0xFFD4AF37,999,0,0));serial.setLayoutParams(new LinearLayout.LayoutParams(dp(20),dp(20)));
    top.addView(serial);
    View spacer=new View(this);spacer.setLayoutParams(weight());top.addView(spacer);
    c.addView(top);addGap(c,8);
