@@ -2,10 +2,18 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 7.5 (versionCode 66)
+- **Version:** 7.6 (versionCode 67)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
+
+## v7.6 highlights
+- 🚗 Garage: Car | Bike | Truck | Special tabs, 32 distinct vehicles (13 cars, 6 bikes, 7 trucks, 6 special), 16 colours, 8 designs, 10 stickers, 6 horns — low coin prices, Yes/No buy confirmation, Premium/Gold 50% off. Large showroom preview, favourite vehicle, Engine/Brake/Grip upgrades, skin collection progress, seasonal Eid/Ramadan auto skin.
+- 👑 Premium vs Normal: Normal gets 4 basic cars, 4 colours, 2 Snake skins, 1 Tic Tac Toe theme, 1 Life, limited hints, Day/Coast only, normal rewards, manual backup. Premium/Gold unlocks everything, unlimited Life/Hint, all maps/weather/Race Mode, double reward chance and Drive auto-backup. Gold code is completely free. Locked items show 🔒👑; owned items are never lost and expiry falls back safely.
+- 🐍 Snake: coin income (food/special/combo/board pickup/mission), 12 skins with glow/fire/ice effects, 5 maps, obstacle levels, wrap wall (Premium), labelled powerups, brief eagle/rival events (4-5 seconds only), treasure and boss food, summary with coins/combo.
+- ❌⭕ Tic Tac Toe: 10 themes, treasure cell, champion match, mystery reward, streak fire bonus, theme win celebration.
+- ⤴️ Jump Ramp clearly marked; car visibly rises/scales with separating shadow, tilt, landing bounce/dust, no crash mid-air.
+- 📱 Landscape HUD reworked with no overlap; roadside animals/birds match scenery/season (snow: penguin/reindeer/fox; village/city/coast animals, flying birds).
 
 ## v7.5 highlights
 - 📱 Landscape play option for all 3 games (landscape-only layout, portrait unchanged), compact setup with defaults, all options in Pause, professional Rewards/Missions, Pause and Continue screens.

@@ -224,8 +224,84 @@ public class Views{
    cv.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(16),dp(16),p);p.setStyle(Paint.Style.FILL);
   }
   static void drawCar(Canvas cv,float cx,float cy,float w,int color,int type,int design,int sticker){
-   // type: 0 sedan 1 hatchback 2 SUV 3 sports 4 muscle 5 pickup
+   int origType=type;
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   if(type>=14&&type<=19){ // bikes: narrow rear, rider, distinct details
+    float h=w*0.95f;
+    p.setColor(Color.argb(120,0,0,0));cv.save();cv.scale(1f,0.3f,cx,cy+h*0.46f);
+    cv.drawCircle(cx,cy+h*0.46f,w*0.34f,p);cv.restore();
+    p.setColor(0xFF05080D);
+    cv.drawRoundRect(cx-w*0.09f,cy+h*0.08f,cx+w*0.09f,cy+h*0.50f,w*0.08f,w*0.08f,p);
+    p.setShader(new LinearGradient(cx,cy-h*0.10f,cx,cy+h*0.40f,
+     new int[]{blend(color,0xFFFFFFFF,0.35f),color,shade(color,0.5f)},null,Shader.TileMode.CLAMP));
+    float bw2=type==16?w*0.24f:type==15?w*0.34f:w*0.28f;
+    cv.drawRoundRect(cx-bw2,cy-h*0.10f,cx+bw2,cy+h*0.36f,w*0.13f,w*0.13f,p);p.setShader(null);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeWidth(w*0.09f);p.setColor(shade(color,0.75f));
+    float hx=type==15?w*0.48f:w*0.40f;
+    cv.drawLine(cx-bw2*0.7f,cy-h*0.04f,cx-hx,cy+h*0.14f,p);
+    cv.drawLine(cx+bw2*0.7f,cy-h*0.04f,cx+hx,cy+h*0.14f,p);
+    p.setStyle(Paint.Style.FILL);
+    if(type==17){p.setColor(0xFFF59E0B);
+     cv.drawRoundRect(cx-w*0.30f,cy-h*0.02f,cx+w*0.30f,cy+h*0.26f,w*0.05f,w*0.05f,p);
+     p.setColor(0xFF111827);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.20f);
+     cv.drawText("📦",cx,cy+h*0.17f,p);}
+    if(type==19){p.setColor(0xFF111827);
+     cv.drawRoundRect(cx-w*0.34f,cy-h*0.16f,cx+w*0.34f,cy-h*0.08f,w*0.04f,w*0.04f,p);}
+    // rider helmet
+    p.setShader(new RadialGradient(cx-w*0.07f,cy-h*0.36f,w*0.32f,
+     new int[]{blend(color,0xFFFFFFFF,0.65f),color,shade(color,0.45f)},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(cx,cy-h*0.26f,w*0.24f,p);p.setShader(null);
+    if(type==18){p.setColor(0xFFEF4444);cv.drawCircle(cx-w*0.16f,cy-h*0.48f,w*0.07f,p);
+     p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.16f,cy-h*0.48f,w*0.07f,p);}
+    p.setColor(0xFFEF4444);
+    cv.drawRoundRect(cx-w*0.13f,cy+h*0.30f,cx+w*0.13f,cy+h*0.40f,w*0.04f,w*0.04f,p);
+    p.setColor(0xFF111827);
+    cv.drawRoundRect(cx-w*0.16f,cy+h*0.42f,cx+w*0.16f,cy+h*0.52f,w*0.03f,w*0.03f,p);
+    return;}
+   if(type==5||(type>=20&&type<=25)){ // trucks/bus: big box rear, variant details
+    float h=w*0.92f;
+    p.setColor(Color.argb(120,0,0,0));cv.save();cv.scale(1f,0.3f,cx,cy+h*0.48f);
+    cv.drawCircle(cx,cy+h*0.48f,w*0.52f,p);cv.restore();
+    p.setColor(0xFF05080D);
+    cv.drawRoundRect(cx-w*0.52f,cy+h*0.22f,cx-w*0.34f,cy+h*0.54f,w*0.05f,w*0.05f,p);
+    cv.drawRoundRect(cx+w*0.34f,cy+h*0.22f,cx+w*0.52f,cy+h*0.54f,w*0.05f,w*0.05f,p);
+    if(type==21){ // tanker: round tank
+     p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
+      new int[]{shade(color,0.5f),blend(color,0xFFFFFFFF,0.55f),color,shade(color,0.45f)},
+      new float[]{0f,0.35f,0.7f,1f},Shader.TileMode.CLAMP));
+     cv.drawOval(cx-w*0.48f,cy-h*0.48f,cx+w*0.48f,cy+h*0.40f,p);p.setShader(null);
+     p.setColor(0xFFFFFFFF);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.24f);
+     cv.drawText("⛽",cx,cy+h*0.08f,p);
+    }else{
+     p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
+      new int[]{shade(color,0.5f),blend(color,0xFFFFFFFF,0.35f),color,shade(color,0.45f)},
+      new float[]{0f,0.3f,0.7f,1f},Shader.TileMode.CLAMP));
+     cv.drawRoundRect(cx-w*0.50f,cy-h*0.50f,cx+w*0.50f,cy+h*0.42f,w*0.05f,w*0.05f,p);
+     p.setShader(null);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,w*0.018f));
+     p.setColor(Color.argb(120,0,0,0));
+     if(type==23){for(int i=0;i<4;i++){float wx=cx-w*0.42f+i*w*0.22f;
+       p.setStyle(Paint.Style.FILL);p.setColor(0xFFBAE6FD);
+       cv.drawRoundRect(wx,cy-h*0.40f,wx+w*0.17f,cy-h*0.14f,w*0.03f,w*0.03f,p);}
+      p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(120,0,0,0));}
+     else if(type==25){for(int i=1;i<5;i++){float yy=cy-h*0.50f+i*h*0.18f;
+       cv.drawLine(cx-w*0.48f,yy,cx+w*0.48f,yy,p);}}
+     else{for(int i=1;i<6;i++){float xx=cx-w*0.50f+i*w*0.167f;
+       cv.drawLine(xx,cy-h*0.48f,xx,cy+h*0.40f,p);}}
+     p.setStyle(Paint.Style.FILL);
+     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.26f);
+     cv.drawText(type==22?"🚒":type==23?"🚌":type==24?"📦":type==5?"🛻":"🚚",cx,cy+h*0.16f,p);
+     if(type==22){p.setColor(0xFFEF4444);cv.drawCircle(cx-w*0.28f,cy-h*0.56f,w*0.07f,p);
+      p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.28f,cy-h*0.56f,w*0.07f,p);}}
+    p.setColor(0xFFEF4444);
+    cv.drawRoundRect(cx-w*0.48f,cy+h*0.32f,cx-w*0.28f,cy+h*0.42f,w*0.03f,w*0.03f,p);
+    cv.drawRoundRect(cx+w*0.28f,cy+h*0.32f,cx+w*0.48f,cy+h*0.42f,w*0.03f,w*0.03f,p);
+    p.setColor(0xFF111827);cv.drawRect(cx-w*0.50f,cy+h*0.44f,cx+w*0.50f,cy+h*0.52f,p);
+    return;}
+   // map new cars onto distinct silhouettes
+   type=origType==1?1:origType==2?2:origType==3||origType==12?3:
+    origType==4?4:origType==6?1:0;
    float h=w*(type==2?0.82f:type==5?0.78f:type==1?0.74f:type==4?0.64f:type==3?0.58f:0.68f);
    float bodyW=w*(type==3?1.02f:type==4?1.0f:type==2?0.96f:0.92f);
    // shadow + wheels
@@ -310,10 +386,28 @@ public class Views{
     cv.drawRect(cx-w*0.085f,roofY+h*0.02f,cx-w*0.025f,cy+h*0.30f,p);
     cv.drawRect(cx+w*0.025f,roofY+h*0.02f,cx+w*0.085f,cy+h*0.30f,p);}
    else if(design>=2){p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.30f);
-    cv.drawText(design==2?"🔥":design==3?"⭐":"👑",cx,cy+h*0.16f,p);}
-   if(sticker>0){String[] st={"","🔥","🌙","🏆","🦁","🌈"};
+    cv.drawText(design==2?"🔥":design==3?"⭐":design==4?"👑":design==5?"🌌":
+     design==6?"🇧🇩":"💡",cx,cy+h*0.16f,p);}
+   // distinct vehicle details
+   p.setTextAlign(Paint.Align.CENTER);
+   if(origType==8){p.setColor(0xFFEF4444);cv.drawCircle(cx-w*0.16f,roofY-h*0.06f,w*0.07f,p);
+    p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.16f,roofY-h*0.06f,w*0.07f,p);}
+   else if(origType==9){p.setColor(0xFFFFD700);
+    cv.drawRoundRect(cx-w*0.16f,roofY-h*0.14f,cx+w*0.16f,roofY-h*0.02f,w*0.03f,w*0.03f,p);
+    p.setColor(0xFF111827);p.setTextSize(w*0.11f);cv.drawText("TAXI",cx,roofY-h*0.045f,p);}
+   else if(origType==10){p.setTextSize(w*0.30f);cv.drawText("✚",cx,cy+h*0.10f,p);}
+   else if(origType==7){p.setColor(0xFF111827);
+    cv.drawRoundRect(cx-bodyW*0.34f,roofY+h*0.02f,cx+bodyW*0.34f,roofY+h*0.16f,w*0.04f,w*0.04f,p);}
+   else if(origType>=26){p.setTextSize(w*0.34f);
+    cv.drawText(origType==26?"👑":origType==27?"💡":origType==28?"🌈":
+     origType==29?"🇧🇩":origType==30?"🌙":"🕌",cx,cy+h*0.02f,p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(w*0.025f);
+    p.setColor(origType==26?0xFFFFD700:origType==27?0xFF22D3EE:0xFFFFD700);
+    cv.drawRoundRect(cx-bodyW*0.52f,roofY-h*0.04f,cx+bodyW*0.52f,cy+h*0.56f,w*0.06f,w*0.06f,p);
+    p.setStyle(Paint.Style.FILL);}
+   if(sticker>0){String[] st={"","🔥","🌙","🏆","🦁","🌈","⚡","🐯","🦅","💎"};
     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.24f);
-    cv.drawText(st[Math.max(0,Math.min(5,sticker))],cx+bodyW*0.34f,roofY+h*0.10f,p);}
+    cv.drawText(st[Math.max(0,Math.min(9,sticker))],cx+bodyW*0.34f,roofY+h*0.10f,p);}
    // tail lights: shape differs by type
    float lightY=cy+h*(type==5?0.24f:0.13f);
    p.setColor(Color.argb(85,239,68,68));
@@ -374,7 +468,9 @@ public class Views{
  }
 
  public static class SkinPreview extends View{
-  final int light,dark;public SkinPreview(Context c,int light,int dark){super(c);this.light=light;this.dark=dark;}
+  final int light,dark,idx;
+  public SkinPreview(Context c,int light,int dark){this(c,light,dark,0);}
+  public SkinPreview(Context c,int light,int dark,int idx){super(c);this.light=light;this.dark=dark;this.idx=idx;}
   int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
   protected void onDraw(Canvas cv){super.onDraw(cv);float w=getWidth(),h=getHeight();
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -389,7 +485,17 @@ public class Views{
    p.setColor(Color.argb(90,Color.red(dark),Color.green(dark),Color.blue(dark)));p.setStrokeWidth(h*0.25f);cv.drawPath(body,p);
    p.setShader(new LinearGradient(0,0,w,0,new int[]{dark,light,dark},null,Shader.TileMode.CLAMP));
    p.setStrokeWidth(h*0.17f);cv.drawPath(body,p);p.setShader(null);
-   p.setColor(light);p.setStrokeWidth(h*0.045f);cv.drawPath(body,p);p.setStyle(Paint.Style.FILL);
+   p.setColor(light);p.setStrokeWidth(h*0.045f);cv.drawPath(body,p);
+   if(idx>=6){int[] pat=idx==8?new int[]{0xFFEF4444,0xFFF59E0B,0xFF22C55E,0xFF3B82F6,0xFF8B5CF6}:
+     idx==9?new int[]{0xFFFFD700,0xFFF97316,0xFFDC2626}:
+     idx==10?new int[]{0xFFFFFFFF,0xFFBAE6FD,0xFF38BDF8}:
+     idx==11?new int[]{0xFFFFFFFF,0xFFFDE68A,0xFFC4B5FD}:
+     new int[]{0xFFFFFFFF,0xFF111827};
+    p.setStrokeWidth(h*0.06f);
+    for(int i=0;i<7;i++){p.setColor(pat[i%pat.length]);
+     float px2=w*(0.14f+i*0.11f),py2=h*(0.62f-(i%3)*0.16f);
+     cv.drawCircle(px2,py2,dp(3),p);}}
+   p.setStyle(Paint.Style.FILL);
    float hx=w*0.87f,hy=h*0.33f;
    p.setShader(new RadialGradient(hx-h*0.04f,hy-h*0.05f,h*0.20f,new int[]{light,dark},null,Shader.TileMode.CLAMP));
    cv.drawOval(hx-h*0.16f,hy-h*0.12f,hx+h*0.17f,hy+h*0.12f,p);p.setShader(null);
@@ -398,11 +504,16 @@ public class Views{
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));p.setColor(Color.argb(170,255,215,0));
    cv.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(12),dp(12),p);p.setStyle(Paint.Style.FILL);}}
  public static class ThemePreview extends View{
-  final int xCol,oCol;public ThemePreview(Context c,int xCol,int oCol){super(c);this.xCol=xCol;this.oCol=oCol;}
+  final int xCol,oCol,idx;
+  public ThemePreview(Context c,int xCol,int oCol){this(c,xCol,oCol,0);}
+  public ThemePreview(Context c,int xCol,int oCol,int idx){super(c);this.xCol=xCol;this.oCol=oCol;this.idx=idx;}
   int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
   protected void onDraw(Canvas cv){super.onDraw(cv);float w=getWidth(),h=getHeight();
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   p.setShader(new LinearGradient(0,0,w,h,new int[]{0xFF164E7E,0xFF0B2237},null,Shader.TileMode.CLAMP));
+   int[] board=idx==5?new int[]{0xFF92400E,0xFF451A03}:idx==6?new int[]{0xFF111827,0xFF312E81}:
+    idx==7?new int[]{0xFF1E1B4B,0xFF020617}:idx==8?new int[]{0xFF831843,0xFF14532D}:
+    idx==9?new int[]{0xFF006A4E,0xFF022C22}:new int[]{0xFF164E7E,0xFF0B2237};
+   p.setShader(new LinearGradient(0,0,w,h,board,null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,w,h,dp(12),dp(12),p);p.setShader(null);
    float m=Math.min(w,h)*0.12f;
    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);

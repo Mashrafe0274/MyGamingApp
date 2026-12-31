@@ -17,7 +17,7 @@ public class MainActivity extends Activity{
  Handler handler=new Handler(Looper.getMainLooper());
  boolean unlocked=false,updatePopupShown=false,activityResumed=false,externalLaunch=false,pendingGoldEmail=false,dialogShowing=false;
  boolean splashShowing=false,splashFinishing=false;android.animation.ValueAnimator splashAnimator=null;android.animation.ObjectAnimator splashPulse=null;
- long externalLaunchAt=0,lastNavClickMs=0;int qGen=0;boolean bgPausedQuiz=false,dialogPausedQuiz=false,dialogPausedSnake=false,dialogPausedRacing=false;
+ long externalLaunchAt=0,lastNavClickMs=0;int qGen=0;boolean bgPausedQuiz=false,dialogPausedQuiz=false,dialogPausedSnake=false,dialogPausedRacing=false,dialogPausedTtt=false;long dialogPauseStartMs=0,tttPauseLeftMs=0;
  java.util.List<Dialog> activeDialogs=new ArrayList<>();
  ScrollView currentScroll=null;String currentScrollKey="";Map<String,Integer> scrollPositions=new HashMap<>();
  Toast activeToast=null;long lastToastMs=0;
@@ -86,13 +86,7 @@ public class MainActivity extends Activity{
    Point h=snake.getFirst();
    if(h.x>=sZoneX&&h.x<sZoneX+4&&h.y>=sZoneY&&h.y<sZoneY+4)base=Math.max(45,base/2);}
   return base;}
- int[] snakeSkinColors(){switch(sp().getInt("snake_skin",0)){
-  case 1:return new int[]{0xFFFDE68A,0xFFF59E0B};
-  case 2:return new int[]{0xFFBAE6FD,0xFF0284C7};
-  case 3:return new int[]{0xFFFBCFE8,0xFFDB2777};
-  case 4:return new int[]{0xFFE9D5FF,0xFF7C3AED};
-  case 5:return new int[]{0xFFFFF3C4,0xFFD4AF37};
-  default:return new int[]{0xFFBEF264,0xFF65A30D};}} // v3.1 difficulty: Easy truly slow, Extreme fastest
+ int[] snakeSkinColors(){return snakeSkinColorsFor(snakeSkinIdx());} // v3.1 difficulty: Easy truly slow, Extreme fastest
  Runnable snakeTick=new Runnable(){public void run(){if(!sRunning||sPaused||sOver)return;stepSnake();
   if(sRunning&&!sPaused&&!sOver){long now=System.currentTimeMillis();
    if(sNextTickAtMs<=now)sNextTickAtMs=now+snakeIntervalMs();
@@ -140,7 +134,7 @@ public class MainActivity extends Activity{
   return v.coin?(v.bag?0.048f:v.fuel?0.040f:0.030f):0.057f*vehScaleW(v)/0.96f;}
  float vehHalfH(TrafficCar v){float H=rBoardH>0?rBoardH:dp(520);
   return v.coin?(v.fuel?dp(16)/H:dp(11)/H):raceCarHpx()*vehScaleH(v)/2f/H;}
- float playerHalfW(){return 0.057f;} // matches drawn player body
+ float playerHalfW(){return 0.057f*vehicleWidthFrac();}
  float playerHalfH(){float H=rBoardH>0?rBoardH:dp(520);
   return raceCarHpx()/2f/H;}
  float vehGap(TrafficCar a,TrafficCar b){return vehHalfH(a)+vehHalfH(b)+0.05f;}
@@ -295,7 +289,14 @@ public class MainActivity extends Activity{
    :android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);}
  void showEventBanner(String msg){rEventBanner=msg;
   rEventBannerUntilMs=rElapsedMs+3600;}
- float rJumpUntilMs=0;boolean rAirborne=false;int rPickupMs=18000;long rTurboUntilMs=0,rMagnetUntilMs=0,rShieldUntilMs=0,rFreezeUntilMs=0,rDoubleUntilMs=0,rSlowUntilMs=0;int rPickupCycle=0;long rHornRainbowUntilMs=0;
+ float rJumpUntilMs=0;boolean rAirborne=false;long rLandAtMs=0;boolean rWasAirborne=false;
+ // v7.6 snake coins/combo/events + ttt events
+ int sCoinsRun=0,sCombo=0,sBestComboRun=0,sLastEatMs=0,sCoinCell=-1,sCoinCellUntilMs=0;
+ int sPredatorUntilMs=0,sPredatorCoolUntilMs=0,sTreasureCell=-1,sTreasureUntilMs=0;
+ int sRivalUntilMs=0,sRivalTarget=0,sBossCell=-1,sBossHp=0,sBossUntilMs=0;
+ int sMap=0;boolean sWrap=false;int sObstacleLevel=0;
+ java.util.Set<Integer> sObstacles=new java.util.HashSet<>();
+ int tttTreasureCell=-1;boolean tttChampion=false,tttMysteryPending=false;int rPickupMs=18000;long rTurboUntilMs=0,rMagnetUntilMs=0,rShieldUntilMs=0,rFreezeUntilMs=0,rDoubleUntilMs=0,rSlowUntilMs=0;int rPickupCycle=0;long rHornRainbowUntilMs=0;
  static final int RACE_FINISH_M=1500;
  SensorEventListener tiltListener=null;
  TextView racingInfoTv;Button racingStartBtn;View racingBoard;
@@ -376,7 +377,8 @@ public class MainActivity extends Activity{
   return k==0?t("আজ Tic Tac Toe-তে ২ বার জিতুন","Win Tic Tac Toe twice today")
    :k==1?t("আজ Tic Tac Toe ৩ Round খেলুন","Play 3 Tic Tac Toe rounds today")
    :t("আজ Computer-কে ১ বার হারান","Beat the computer once today");}
- int missionRewardCoins(String g){return g.equals("racing")?100:50;}
+ int missionRewardCoins(String g){int base=g.equals("racing")?100:g.equals("snake")?80:50;
+  return isGold()&&new Random().nextBoolean()?base*2:base;}
  void missionResetIfNewDay(){String today=todayKey();
   if(!today.equals(sp().getString("mission_day",""))){
    SharedPreferences.Editor e=sp().edit();e.putString("mission_day",today);
@@ -406,6 +408,7 @@ public class MainActivity extends Activity{
   sp().edit().putBoolean("mission_claimed_"+g,true)
    .putInt("stat_missions_done",sp().getInt("stat_missions_done",0)+1).apply();
   int coins=missionRewardCoins(g);addGarageCoins(coins);addBonusPoints(g,50);
+  if(g.equals("snake"))sCoinsRun+=coins;
   playGameSound("star");
   toast(t("🎯 Daily Mission শেষ! +","🎯 Daily Mission complete! +")+num(coins)
    +t(" Coin +৫০ Points"," coins +50 points"));}
@@ -428,11 +431,11 @@ public class MainActivity extends Activity{
   if(n>=20&&!sp().getBoolean("weekly_claimed",false)){
    sp().edit().putBoolean("weekly_claimed",true)
     .putInt("stat_weekly_done",sp().getInt("stat_weekly_done",0)+1).apply();
-   addGarageCoins(300);addBonusPoints(g,200);playGameSound("star");
-   toast(t("📅 Weekly Challenge শেষ! +৩০০ Coin +২০০ Points",
-    "📅 Weekly Challenge complete! +300 coins +200 points"));}}
+   int wc=isGold()&&new Random().nextBoolean()?600:300;addGarageCoins(wc);addBonusPoints(g,200);playGameSound("star");
+   toast(t("📅 Weekly Challenge শেষ! +","📅 Weekly Challenge complete! +")+num(wc)+t(" Coin +২০০ Points"," coins +200 points"));}}
  // 7-day login reward (once per day, cycles 1..7)
- int loginRewardCoins(int day){return new int[]{20,30,50,70,100,150,300}[Math.max(0,Math.min(6,day-1))];}
+ int loginRewardCoins(int day){int base=new int[]{20,30,50,70,100,150,300}[Math.max(0,Math.min(6,day-1))];
+  return isGold()?base*2:base;}
  String loginLine(){String today=todayKey();
   int day=sp().getInt("login_day",0);
   boolean claimed=today.equals(sp().getString("login_claim_day",""));
@@ -458,8 +461,8 @@ public class MainActivity extends Activity{
   TextView wheel=tv("🎡",84,TEXT,true);wheel.setGravity(Gravity.CENTER);c.addView(wheel);
   c.addView(tv(t("প্রতিদিন একবার Spin করে Coin জিতুন!","Spin once a day to win coins!"),15,TEXT,true));
   addGap(c,6);
-  TextView info=tv(t("সম্ভাব্য Reward: ১০ • ২৫ • ৫০ • ১০০ • ২০০ • ৫০০ Coin",
-   "Possible rewards: 10 • 25 • 50 • 100 • 200 • 500 coins")
+  TextView info=tv(t("সম্ভাব্য Reward: ১০ • ২৫ • ৫০ • ১০০ • ২০০ • ৫০০ Coin (Premium-এ Double-এর সুযোগ)",
+   "Possible rewards: 10 • 25 • 50 • 100 • 200 • 500 coins (Premium double chance)")
    +"\n🪙 "+t("Garage Coin: ","Garage coins: ")+num(garageCoins()),14,MUTED);
   info.setGravity(Gravity.CENTER);c.addView(info);l.addView(c);addGap(l,10);
   Button spin=btn(spinAvailable()?t("🎡 Spin করুন","🎡 Spin now")
@@ -473,6 +476,7 @@ public class MainActivity extends Activity{
     if(!"spin".equals(screen))return;
     int[] prizes={10,25,50,50,100,100,200,500};
     int win=prizes[new Random().nextInt(prizes.length)];
+    if(isGold()&&new Random().nextBoolean())win*=2; // Premium double-reward chance
     sp().edit().putString("spin_day",todayKey())
      .putInt("stat_spins",sp().getInt("stat_spins",0)+1).apply();
     addGarageCoins(win);playGameSound("star");
@@ -483,22 +487,59 @@ public class MainActivity extends Activity{
   l.addView(spin);scaffold(l,"home");}
  // Garage: spend coins on car colour + design + name plate
  static final int[] GARAGE_COLORS={0xFF047857,0xFF2563EB,0xFFB91C1C,0xFF7C3AED,
-  0xFFEA580C,0xFFDB2777,0xFF111827,0xFFFFD700};
- static final int[] GARAGE_COLOR_COST={0,40,40,60,60,80,100,200};
+  0xFFEA580C,0xFFDB2777,0xFF111827,0xFFFFD700,0xFF0F766E,0xFF38BDF8,
+  0xFF84CC16,0xFF7F1D1D,0xFF1E3A8A,0xFFC0C6CE,0xFFF8FAFC,0xFFF2C6A0};
+ static final int[] GARAGE_COLOR_COST={0,30,30,40,40,50,60,120,40,40,40,50,50,60,60,90};
+ String[] snakeMapNames(){return new String[]{t("🌿 সবুজ মাঠ","🌿 Green Field"),
+  t("🏜️ মরুভূমি","🏜️ Desert"),t("🌊 পুকুরপাড়","🌊 Pond Side"),
+  t("🌙 রাতের জঙ্গল","🌙 Night Jungle"),t("❄️ বরফ মাঠ","❄️ Snow Field")};}
+ int snakeMapIdx(){int i=Math.max(0,Math.min(4,sp().getInt("snake_map",0)));
+  return i>0&&!isGold()?0:i;}
+ int snakeObstacleIdx(){int i=Math.max(0,Math.min(3,sp().getInt("snake_obstacles",0)));
+  return i>1&&!isGold()?1:i;}
+ boolean snakeWrapOn(){return sp().getBoolean("snake_wrap",false)&&isGold();}
+ void addSnakeCoins(int n,String why){
+  if(n<=0)return;if(isGold()&&new java.util.Random().nextInt(4)==0)n*=2;
+  sCoinsRun+=n;addGarageCoins(n);
+  sp().edit().putInt("snake_coins_total",sp().getInt("snake_coins_total",0)+n).apply();
+  if(animOn())snakeFx.add(new Fx(0.5f,0.16f,"+"+num(n)+" 🪙 "+why,0xFFFFD700,0));}
+ void placeSnakeObstacles(){
+  sObstacles.clear();sMap=snakeMapIdx();sWrap=snakeWrapOn();
+  sObstacleLevel=snakeObstacleIdx();
+  int count=sObstacleLevel==0?0:sObstacleLevel==1?6:sObstacleLevel==2?12:18;
+  java.util.Random rnd=new java.util.Random(sMap*97L+sObstacleLevel*131L+7);
+  int guard=0;
+  while(sObstacles.size()<count&&guard++<300){
+   int x=1+rnd.nextInt(GRID-2),y=1+rnd.nextInt(GRID-2);
+   if(Math.abs(x-GRID/2)<4&&Math.abs(y-GRID/2)<3)continue;
+   sObstacles.add(y*GRID+x);}}
+ boolean snakeCellBlocked(int x,int y){
+  return sObstacles.contains(y*GRID+x);}
  String[] garageColorNames(){return new String[]{
   t("🟢 Emerald (Free)","🟢 Emerald (Free)"),t("🔵 নীল","🔵 Blue"),
   t("🔴 লাল","🔴 Red"),t("🟣 বেগুনি","🟣 Purple"),
   t("🟠 কমলা","🟠 Orange"),t("🩷 গোলাপি","🩷 Pink"),
-  t("⚫ কালো","⚫ Black"),t("👑 সোনালি Gold","👑 Gold")};}
+  t("⚫ কালো","⚫ Black"),t("👑 সোনালি Gold","👑 Gold"),
+  t("🦚 Teal","🦚 Teal"),t("☁️ Sky Blue","☁️ Sky Blue"),
+  t("🍋 Lime","🍋 Lime"),t("🍷 Maroon","🍷 Maroon"),
+  t("🌌 Navy","🌌 Navy"),t("🪙 Silver","🪙 Silver"),
+  t("🤍 সাদা","🤍 White"),t("🌹 Rose Gold","🌹 Rose Gold")};}
  String[] garageDesignNames(){return new String[]{
   t("সাধারণ (Free)","Plain (Free)"),t("🏁 Racing Stripe","🏁 Racing Stripe"),
   t("🔥 আগুনের Flames","🔥 Flames"),t("⭐ Star Design","⭐ Star Design"),
-  t("👑 Crown Design","👑 Crown Design")};}
- static final int[] GARAGE_DESIGN_COST={0,60,100,120,200};
- int garageColorIdx(){return Math.max(0,Math.min(GARAGE_COLORS.length-1,
-  sp().getInt("garage_color",0)));}
- int garageDesignIdx(){return Math.max(0,Math.min(GARAGE_DESIGN_COST.length-1,
-  sp().getInt("garage_design",0)));}
+  t("👑 Crown Design","👑 Crown Design"),t("🌌 Galaxy","🌌 Galaxy"),
+  t("🇧🇩 Bangladesh Flag","🇧🇩 Bangladesh Flag"),t("💡 Neon Lines","💡 Neon Lines")};} 
+ static final int[] GARAGE_DESIGN_COST={0,40,70,80,120,100,100,110};
+ int garageColorIdx(){int i=Math.max(0,Math.min(GARAGE_COLORS.length-1,
+  sp().getInt("garage_color",0)));return i>=4&&!isGold()?0:i;}
+ int garageDesignIdx(){int i=Math.max(0,Math.min(GARAGE_DESIGN_COST.length-1,
+  sp().getInt("garage_design",0)));return i>=2&&!isGold()?0:i;}
+ int garageStickerIdx(){int i=Math.max(0,Math.min(STICKER_COST.length-1,
+  sp().getInt("garage_sticker",0)));return i>=2&&!isGold()?0:i;}
+ boolean premiumOnlyItem(int idx,int normalCount){return idx>=normalCount&&!isGold();}
+ void premiumLockGate(String label){
+  goldGate(label+" — Premium/Gold-এর জন্য। Normal-এ দেখা যাবে, ব্যবহার করা যাবে না",
+   label+" — Premium/Gold only. Normal can view it but not use it",1);}
  boolean garageOwned(String key,int idx){if(idx==0)return true;
   String owned=sp().getString(key,"");
   for(String part:owned.split(","))if(part.equals(String.valueOf(idx)))return true;
@@ -534,27 +575,74 @@ public class MainActivity extends Activity{
    case "setup_racing":showGameSetup("racing");break;
    default:showHome();}}
  // Distinct purchasable car types: silhouette changes in preview AND in game.
- static final int[] GARAGE_TYPE_COST={0,120,220,350,450,300};
+ static final int[] GARAGE_TYPE_COST={0,80,140,260,320,200,50,280,300,180,300,450,380,420,
+  340,300,160,150,330,270,420,480,520,460,560,500,700,620,650,580,600,600};
+ // category: 0 Car, 1 Bike, 2 Truck, 3 Special
+ static final int[] GARAGE_TYPE_CAT={0,0,0,0,0,2,0,0,0,0,0,0,0,0,
+  1,1,1,1,1,1,2,2,2,2,2,2,3,3,3,3,3,3};
+ String garageVehicleCat="car";
  String[] garageTypeNames(){return new String[]{
   t("🚗 Sedan","🚗 Sedan"),t("🚙 Hatchback","🚙 Hatchback"),
-  t("🛻 SUV","🛻 SUV"),t("🏎️ Sports","🏎️ Sports"),
-  t("🔥 Muscle","🔥 Muscle"),t("🛻 Pickup","🛻 Pickup")};}
+  t("🛻 SUV","🛻 SUV"),t("🏎️ Sports Car","🏎️ Sports Car"),
+  t("🔥 Muscle Car","🔥 Muscle Car"),t("🛻 Pickup Truck","🛻 Pickup Truck"),
+  t("🚕 City Car","🚕 City Car"),t("🌤️ Convertible","🌤️ Convertible"),
+  t("🚓 Police Car","🚓 Police Car"),t("🚖 Taxi","🚖 Taxi"),
+  t("🚑 Ambulance","🚑 Ambulance"),t("👑 Luxury Car","👑 Luxury Car"),
+  t("⚡ Electric Car","⚡ Electric Car"),t("🕰️ Vintage Car","🕰️ Vintage Car"),
+  t("🏍️ Sports Bike","🏍️ Sports Bike"),t("🛵 Cruiser Bike","🛵 Cruiser Bike"),
+  t("🛴 Scooter","🛴 Scooter"),t("📦 Delivery Bike","📦 Delivery Bike"),
+  t("🚨 Police Bike","🚨 Police Bike"),t("⛰️ Dirt Bike","⛰️ Dirt Bike"),
+  t("🚚 Cargo Truck","🚚 Cargo Truck"),t("⛽ Tanker Truck","⛽ Tanker Truck"),
+  t("🚒 Fire Truck","🚒 Fire Truck"),t("🚌 Bus","🚌 Bus"),
+  t("📦 Container Truck","📦 Container Truck"),t("🏗️ Dump Truck","🏗️ Dump Truck"),
+  t("👑 Golden Car","👑 Golden Car"),t("💡 Neon Car","💡 Neon Car"),
+  t("🌈 Rainbow Car","🌈 Rainbow Car"),t("🇧🇩 Bangladesh Flag Car","🇧🇩 Bangladesh Flag Car"),
+  t("🌙 Eid Special Car","🌙 Eid Special Car"),t("🕌 Ramadan Special Car","🕌 Ramadan Special Car")};}
  String[] garageTypeDescs(){return new String[]{
-  t("সাধারণ সুন্দর গাড়ি","Classic family car"),
-  t("ছোট, পেছনে Spoiler","Compact with spoiler"),
-  t("উঁচু, Roof Rail","Tall with roof rails"),
-  t("নিচু, বড় Wing","Low with big wing"),
-  t("চওড়া, শক্তিশালী","Wide and powerful"),
-  t("পেছনে খোলা Bed","Open cargo bed")};}
- int garageTypeIdx(){return Math.max(0,Math.min(GARAGE_TYPE_COST.length-1,
+  t("সাধারণ সুন্দর গাড়ি","Classic family car"),t("ছোট, পেছনে Spoiler","Compact with spoiler"),
+  t("উঁচু, Roof Rail","Tall with roof rails"),t("নিচু, বড় Wing, দ্রুত","Low, big wing, fast"),
+  t("চওড়া, শক্তিশালী","Wide and powerful"),t("পেছনে খোলা Bed","Open cargo bed"),
+  t("ছোট শহুরে গাড়ি, সহজ Steering","Small city car, easy steering"),
+  t("খোলা ছাদ","Open-top roof"),t("Siren Light Bar","Siren light bar"),
+  t("হলুদ Taxi Sign","Taxi sign on top"),t("লাল Cross ও Siren","Red cross and siren"),
+  t("লম্বা, রাজকীয়","Long and royal"),t("নীল Electric Glow","Blue electric glow"),
+  t("পুরনো দিনের গোল Light","Retro round lights"),
+  t("সরু, খুব Agile","Narrow and very agile"),t("চওড়া Handle, আরামদায়ক","Wide handle, relaxed"),
+  t("ছোট Scooter, সহজ","Small easy scooter"),t("পেছনে Delivery Box","Delivery box behind"),
+  t("Police Siren Bike","Police siren bike"),t("উঁচু Mudguard","High mudguard"),
+  t("বড় Cargo Box","Big cargo box"),t("গোল Tank","Round tank body"),
+  t("লাল, Ladder ও Siren","Red, ladder and siren"),t("লম্বা জানালার সারি","Long row of windows"),
+  t("লম্বা Container","Long container"),t("খোলা Dump Bed","Open dump bed"),
+  t("ঝকঝকে সোনালি","Shining gold"),t("Neon Glow Line","Neon glow lines"),
+  t("রংধনু রঙ","Rainbow colours"),t("সবুজ-লাল পতাকার রঙ","Green-red flag colours"),
+  t("ঈদের সাজ","Eid decoration"),t("রমজানের সাজ","Ramadan decoration")};}
+ boolean vehiclePremiumOnly(int idx){return !(idx==0||idx==1||idx==2||idx==6);}
+ int garageTypeRawIdx(){return Math.max(0,Math.min(GARAGE_TYPE_COST.length-1,
   sp().getInt("garage_type",0)));}
+ int garageTypeIdx(){int i=garageTypeRawIdx();
+  if(isGold()&&sp().getBoolean("seasonal_skin_auto",true)){
+   int season=seasonalKind();if(season==5)return 30;if(season==4)return 31;}
+  return vehiclePremiumOnly(i)&&!isGold()?0:i;}
+ float vehicleWidthFrac(){int i=garageTypeIdx();
+  return GARAGE_TYPE_CAT[i]==1?0.62f:GARAGE_TYPE_CAT[i]==2?1.22f:
+   i==3||i==14?0.94f:1f;}
+ float vehicleGripMul(){int i=garageTypeIdx();
+  return GARAGE_TYPE_CAT[i]==1?1.22f:GARAGE_TYPE_CAT[i]==2?0.82f:
+   i==3||i==12?1.10f:1f;}
+ float vehicleAccelMul(){int i=garageTypeIdx();
+  return i==3||i==12||i==14?1.18f:GARAGE_TYPE_CAT[i]==2?0.84f:
+   GARAGE_TYPE_CAT[i]==1?1.10f:1f;}
+ int upgradeLevel(String k){return Math.max(0,Math.min(5,sp().getInt("upgrade_"+k,0)));}
+ static final int[] UPGRADE_COST={50,80,110,150,200};
+ String favouriteVehicleName(){int i=Math.max(0,Math.min(GARAGE_TYPE_COST.length-1,
+  sp().getInt("favourite_vehicle",0)));return garageTypeNames()[i];}
  String[] stickerNames(){return new String[]{"⭐ Star","🔥 Fire","🌙 Moon",
-  "🏆 Trophy","🦁 Lion","🌈 Rainbow"};}
- static final int[] STICKER_COST={0,50,70,100,140,180};
+  "🏆 Trophy","🦁 Lion","🌈 Rainbow","⚡ Bolt","🐯 Tiger","🦅 Eagle","💎 Diamond"};}
+ static final int[] STICKER_COST={0,30,40,60,80,100,50,90,90,120};
  // Purchasable horn types (v7.0): each its own bundled sound.
  static final String[] HORN_FILES={"horn.wav","horn_truck.wav",
   "horn_sports.wav","horn_musical.wav","horn_train.wav","horn_royal.wav"};
- static final int[] HORN_COST={0,80,120,180,250,350};
+ static final int[] HORN_COST={0,50,70,100,140,200};
  String[] hornNames(){return new String[]{
   t("📯 Classic Horn (Free)","📯 Classic Horn (Free)"),
   t("🚛 Truck Horn — গভীর","🚛 Truck Horn — deep"),
@@ -562,9 +650,11 @@ public class MainActivity extends Activity{
   t("🎵 Musical Horn — সুর","🎵 Musical Horn — melody"),
   t("🚂 Train Horn — জোরালো","🚂 Train Horn — powerful"),
   t("👑 Royal Horn — Fanfare","👑 Royal Horn — fanfare")};}
- int garageHornIdx(){return Math.max(0,Math.min(HORN_FILES.length-1,
-  sp().getInt("garage_horn",0)));}
- String hornFile(){return HORN_FILES[garageHornIdx()];}
+ int garageHornIdx(){int i=Math.max(0,Math.min(HORN_FILES.length-1,
+  sp().getInt("garage_horn",0)));return i>=2&&!isGold()?0:i;}
+ String hornFile(){int h=garageHornIdx();if(h!=0)return HORN_FILES[h];
+  int v=garageTypeIdx();if(GARAGE_TYPE_CAT[v]==2)return HORN_FILES[1];
+  if(v==3||v==14||v==26)return HORN_FILES[2];return HORN_FILES[0];}
  void previewHorn(int idx){
   // Hear a horn in the Garage before buying/selecting it.
   try{int id=premiumSoundId(HORN_FILES[idx]);
@@ -578,8 +668,13 @@ public class MainActivity extends Activity{
   }catch(Throwable ignored){}}
  String[] snakeSkinNames(){return new String[]{"🟢 "+t("সবুজ","Green"),
   "🟠 "+t("কমলা","Orange"),"🔵 "+t("নীল","Blue"),"🩷 "+t("গোলাপি","Pink"),
-  "🟣 "+t("বেগুনি","Purple"),"👑 "+t("সোনালি","Golden")};}
- static final int[] SNAKE_SKIN_COST={0,50,80,120,160,220};
+  "🟣 "+t("বেগুনি","Purple"),"👑 "+t("সোনালি Glow","Golden Glow"),
+  "🐍 "+t("কালো Cobra","Black Cobra"),"🦓 "+t("ডোরাকাটা","Striped"),
+  "🌈 Rainbow","🔥 "+t("আগুন Fire Trail","Fire Trail"),
+  "❄️ "+t("বরফ Ice Trail","Ice Trail"),"🌌 Galaxy"};}
+ static final int[] SNAKE_SKIN_COST={0,40,60,80,100,160,140,120,180,170,170,200};
+ int snakeSkinIdx(){int i=Math.max(0,Math.min(SNAKE_SKIN_COST.length-1,
+  sp().getInt("snake_skin",0)));return i>=2&&!isGold()?0:i;}
  int[] snakeSkinColorsFor(int idx){switch(idx){
   case 1:return new int[]{0xFFFDE68A,0xFFF59E0B};
   case 2:return new int[]{0xFFBAE6FD,0xFF0284C7};
@@ -588,13 +683,21 @@ public class MainActivity extends Activity{
   case 5:return new int[]{0xFFFFF3C4,0xFFD4AF37};
   default:return new int[]{0xFFBEF264,0xFF65A30D};}}
  String[] tttThemeNames(){return new String[]{"🟡🔵 Classic","🟢🩷 Mint Pink",
-  "🟣🟡 Royal","🔴🟢 Fire Green","⚪👑 Gold VIP"};}
- static final int[] TTT_THEME_COST={0,50,80,120,200};
+  "🟣🟡 Royal","🔴🟢 Fire Green","⚪👑 Gold VIP","🪵 Wood",
+  "💡 Neon","🌌 Space","🌸 Flower","🇧🇩 Bangladesh Flag"};}
+ static final int[] TTT_THEME_COST={0,40,60,80,140,70,100,110,90,100};
+ int tttThemeIdx(){int i=Math.max(0,Math.min(TTT_THEME_COST.length-1,
+  sp().getInt("ttt_theme",0)));return i>=1&&!isGold()?0:i;}
  int[] tttThemeColorsFor(int idx){switch(idx){
   case 1:return new int[]{0xFF4ADE80,0xFFF472B6};
   case 2:return new int[]{0xFFA78BFA,0xFFFACC15};
   case 3:return new int[]{0xFFF87171,0xFF34D399};
   case 4:return new int[]{0xFFFFFFFF,0xFFFFD700};
+  case 5:return new int[]{0xFF92400E,0xFFFDE68A};
+  case 6:return new int[]{0xFF22D3EE,0xFFF472B6};
+  case 7:return new int[]{0xFFC4B5FD,0xFF38BDF8};
+  case 8:return new int[]{0xFFF472B6,0xFF4ADE80};
+  case 9:return new int[]{0xFF006A4E,0xFFF42A41};
   default:return new int[]{0xFFFFD700,0xFF38BDF8};}}
  String priceStatus(int cost,boolean owned,boolean sel){
   String price=cost<=0?t("🆓 ফ্রি","🆓 Free")
@@ -603,25 +706,28 @@ public class MainActivity extends Activity{
   return price+(sel?t("  •  ✅ বাছাই করা","  •  ✅ Selected")
    :owned?t("  •  কেনা আছে","  •  Owned"):"");}
  static class ShopItem{String label,sub;View preview;int cost;
-  boolean owned,sel;Runnable action;
+  boolean owned,sel,locked;Runnable action;
   ShopItem(String l,String sub,View pv,int c,boolean o,boolean sel,Runnable a){
-   label=l;this.sub=sub;preview=pv;cost=c;owned=o;this.sel=sel;action=a;}}
+   label=l;this.sub=sub;preview=pv;cost=c;owned=o;this.sel=sel;action=a;}
+  ShopItem locked(boolean v){locked=v;return this;}}
  void addShopGrid(LinearLayout parent,java.util.List<ShopItem> items){
-  for(int i=0;i<items.size();i+=2){
+  int cols=isLandscape()?3:2;
+  for(int i=0;i<items.size();i+=cols){
    LinearLayout r=row();r.setGravity(Gravity.TOP);
-   for(int j=i;j<Math.min(i+2,items.size());j++){ShopItem it=items.get(j);
+   for(int j=i;j<Math.min(i+cols,items.size());j++){ShopItem it=items.get(j);
     LinearLayout cell=col();cell.setPadding(dp(7),dp(7),dp(7),dp(7));
     cell.setBackground(ripple(bg(it.sel?blend(CARD2,ACCENT,0.22f):CARD,16,
      it.sel?2:1,it.sel?ACCENT:LINE),blend(ACCENT,0x00000000,0.5f)));
     cell.setElevation(dp(2));
     it.preview.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(72)));
     cell.addView(it.preview);addGap(cell,5);
-    TextView name=tv((it.sel?"✅ ":"")+it.label,13,TEXT,true);
+    TextView name=tv((it.sel?"✅ ":it.locked?"🔒👑 ":"")+it.label,13,TEXT,true);
     name.setSingleLine(false);name.setEllipsize(null);cell.addView(name);
     if(it.sub!=null&&!it.sub.isEmpty()){
      TextView sub=tv(it.sub,11,MUTED);sub.setSingleLine(false);
      sub.setEllipsize(null);cell.addView(sub);}
-    TextView price=tv(priceStatus(it.cost,it.owned,it.sel),12,ACCENT,true);
+    TextView price=tv((it.locked?t("🔒👑 Premium/Gold only • ","🔒👑 Premium/Gold only • "):"")
+     +priceStatus(it.cost,it.owned,it.sel),12,ACCENT,true);
     price.setSingleLine(false);price.setEllipsize(null);cell.addView(price);
     cell.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
     cell.setClickable(true);cell.setFocusable(true);
@@ -634,7 +740,10 @@ public class MainActivity extends Activity{
  boolean shopOwned(String key,int idx){return idx==0
   ||sp().getBoolean(key+idx,false)||garageOwned(key,idx);}
  void shopBuyOrSelect(String label,String key,int idx,int cost,
-   String selectKey,Runnable refresh){
+   String selectKey,Runnable refresh){shopBuyOrSelect(label,key,idx,cost,selectKey,refresh,false);}
+ void shopBuyOrSelect(String label,String key,int idx,int cost,
+   String selectKey,Runnable refresh,boolean premiumOnly){
+  if(premiumOnly&&!isGold()){premiumLockGate(label);return;}
   if(shopOwned(key,idx)){
    if(selectKey!=null)sp().edit().putInt(selectKey,idx).apply();
    refresh.run();return;}
@@ -696,29 +805,27 @@ public class MainActivity extends Activity{
   LinearLayout head=row();
   View hero;
   if("snake".equals(garageFocus)){
-   int[] cols=snakeSkinColorsFor(sp().getInt("snake_skin",0));
-   hero=new Views.SkinPreview(this,cols[0],cols[1]);
+   int[] cols=snakeSkinColorsFor(snakeSkinIdx());
+   hero=new Views.SkinPreview(this,cols[0],cols[1],snakeSkinIdx());
    hero.setContentDescription(t("আপনার বর্তমান Snake Skin","Your current Snake skin"));
   }else if("tictactoe".equals(garageFocus)){
-   int[] cols=tttThemeColorsFor(sp().getInt("ttt_theme",0));
-   hero=new Views.ThemePreview(this,cols[0],cols[1]);
+   int[] cols=tttThemeColorsFor(tttThemeIdx());
+   hero=new Views.ThemePreview(this,cols[0],cols[1],tttThemeIdx());
    hero.setContentDescription(t("আপনার বর্তমান Tic Tac Toe Theme","Your current Tic Tac Toe theme"));
   }else{
    hero=carPreview(garageTypeIdx(),garageColorIdx(),
-    garageDesignIdx(),sp().getInt("garage_sticker",0));
+    garageDesignIdx(),garageStickerIdx());
    hero.setContentDescription(t("আপনার বর্তমান গাড়ি","Your current car"));
   }
-  hero.setLayoutParams(new LinearLayout.LayoutParams(dp(128),dp(82)));
+  hero.setLayoutParams(new LinearLayout.LayoutParams(dp(168),dp(112))); // large showroom preview
   head.addView(hero);addHGap(head,9);
   LinearLayout ht=col();ht.setLayoutParams(weight());
   TextView coinTv=tv("🪙 "+t("Garage Coin: ","Garage coins: ")+num(garageCoins()),
    16,ACCENT,true);coinTv.setSingleLine(false);ht.addView(coinTv);
   String current="snake".equals(garageFocus)
-   ?snakeSkinNames()[Math.max(0,Math.min(snakeSkinNames().length-1,
-     sp().getInt("snake_skin",0)))]
+   ?snakeSkinNames()[snakeSkinIdx()]
    :"tictactoe".equals(garageFocus)
-   ?tttThemeNames()[Math.max(0,Math.min(tttThemeNames().length-1,
-     sp().getInt("ttt_theme",0)))]
+   ?tttThemeNames()[tttThemeIdx()]
    :garageTypeNames()[garageTypeIdx()]+" • "
     +garageColorNames()[garageColorIdx()]+" • "
     +garageDesignNames()[garageDesignIdx()];
@@ -726,66 +833,128 @@ public class MainActivity extends Activity{
   cur.setSingleLine(false);cur.setEllipsize(null);ht.addView(cur);
   TextView disc=tv(shopDiscountLine(),12,ACCENT,true);
   disc.setSingleLine(false);disc.setEllipsize(null);ht.addView(disc);
-  head.addView(ht);c.addView(head);l.addView(c);
+  head.addView(ht);c.addView(head);
+  {int owned=0,total=GARAGE_TYPE_COST.length+GARAGE_COLOR_COST.length
+    +SNAKE_SKIN_COST.length+TTT_THEME_COST.length;
+   for(int i=0;i<GARAGE_TYPE_COST.length;i++)if(shopOwned("garage_types_owned",i))owned++;
+   for(int i=0;i<GARAGE_COLOR_COST.length;i++)if(shopOwned("garage_colors_owned",i))owned++;
+   for(int i=0;i<SNAKE_SKIN_COST.length;i++)if(shopOwned("snake_skin_",i))owned++;
+   for(int i=0;i<TTT_THEME_COST.length;i++)if(shopOwned("ttt_theme_",i))owned++;
+   TextView coll=tv(t("🎨 Skin Collection: ","🎨 Skin collection: ")+num(owned)+"/"+num(total)
+    +"  •  "+t("⭐ Favourite: ","⭐ Favourite: ")+favouriteVehicleName(),12,ACCENT,true);
+   coll.setSingleLine(false);c.addView(coll);
+   LinearLayout favRow=row();
+   Button favSet=btn(t("⭐ Favourite করুন","⭐ Set favourite"),false);
+   favSet.setLayoutParams(weight());compactBtn(favSet,42,12.5f);
+   favSet.setOnClickListener(v->{sp().edit().putInt("favourite_vehicle",garageTypeIdx()).apply();
+    toast(t("⭐ Favourite: ","⭐ Favourite: ")+favouriteVehicleName());
+    showGarage(garageReturnScreen);});
+   favRow.addView(favSet);addHGap(favRow,7);
+   Button favGo=btn(t("⭐ Favourite চালান","⭐ Drive favourite"),true);
+   favGo.setLayoutParams(weight());compactBtn(favGo,42,12.5f);
+   favGo.setOnClickListener(v->{int fi=Math.max(0,Math.min(GARAGE_TYPE_COST.length-1,
+     sp().getInt("favourite_vehicle",0)));
+    if(vehiclePremiumOnly(fi)&&!isGold()){premiumLockGate(garageTypeNames()[fi]);return;}
+    if(!shopOwned("garage_types_owned",fi)){toast(t("আগে Garage থেকে কিনুন 🪙","Buy it in the Garage first 🪙"));return;}
+    sp().edit().putInt("garage_type",fi).apply();showGarage(garageReturnScreen);});
+   favRow.addView(favGo);c.addView(favRow);}
+  l.addView(c);
   Runnable refresh=()->showGarage(garageReturnScreen);
   Runnable carSections=()->{
-  setupLabel(l,t("🚗 গাড়ির Type — Preview দেখে বাছুন","🚗 Car type — pick by preview"));
+  setupLabel(l,t("🚗 Vehicle Category — যেটা চাপবেন শুধু সেটাই আসবে",
+   "🚗 Vehicle category — tap to see only that kind"));
+  {LinearLayout catRow=row();
+   String[][] cats={{"car","🚗 Car"},{"bike","🏍️ Bike"},{"truck","🚚 Truck"},{"special","⭐ Special"}};
+   for(int i=0;i<cats.length;i++){final String cat=cats[i][0];
+    boolean sel=cat.equals(garageVehicleCat);
+    Button b=btn((sel?"✅ ":"")+cats[i][1],sel);
+    b.setLayoutParams(new LinearLayout.LayoutParams(0,dp(46),1f));
+    b.setPadding(dp(2),dp(2),dp(2),dp(2));setTextDp(b,12.5f);
+    b.setOnClickListener(v->{garageVehicleCat=cat;showGarage(garageReturnScreen);});
+    catRow.addView(b);if(i<cats.length-1)addHGap(catRow,6);}
+   l.addView(catRow);addGap(l,6);}
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=garageTypeNames(),descs=garageTypeDescs();
-   for(int i=0;i<names.length;i++){final int idx=i;
-    items.add(new ShopItem(names[i],descs[i],
-     carPreview(idx,garageColorIdx(),garageDesignIdx(),sp().getInt("garage_sticker",0)),
+   int want="bike".equals(garageVehicleCat)?1:"truck".equals(garageVehicleCat)?2:
+    "special".equals(garageVehicleCat)?3:0;
+   for(int i=0;i<names.length;i++){if(GARAGE_TYPE_CAT[i]!=want)continue;
+    final int idx=i;boolean locked=vehiclePremiumOnly(i)&&!isGold();
+    items.add(new ShopItem(names[i],descs[i]
+     +(locked?t(" • 🔒👑 Premium"," • 🔒👑 Premium"):""),
+     carPreview(idx,garageColorIdx(),garageDesignIdx(),garageStickerIdx()),
      GARAGE_TYPE_COST[i],shopOwned("garage_types_owned",i),garageTypeIdx()==i,
      ()->shopBuyOrSelect(names[idx],"garage_types_owned",idx,GARAGE_TYPE_COST[idx],
-      "garage_type",refresh)));}
+      "garage_type",refresh,vehiclePremiumOnly(idx))).locked(locked));}
    addShopGrid(l,items);}
-  setupLabel(l,t("🎨 গাড়ির রং — Preview + দাম","🎨 Car colour — preview + price"));
+  setupLabel(l,t("🔧 Upgrade — Engine / Brake / Grip (দাম কম, Premium-এ ৫০% ছাড়)",
+   "🔧 Upgrades — Engine / Brake / Grip (low price, Premium 50% off)"));
+  {String[][] ups={{"engine",t("🚀 Engine","🚀 Engine"),t("ত্বরণ বাড়বে","Faster acceleration")},
+    {"brake",t("🛑 Brake","🛑 Brake"),t("শক্তিশালী Brake","Stronger braking")},
+    {"grip",t("🧲 Grip","🧲 Grip"),t("ভালো Steering Grip","Better steering grip")}};
+   java.util.List<ShopItem> items=new ArrayList<>();
+   for(String[] u:ups){final String key=u[0];int lv=upgradeLevel(key);
+    TextView pv=tv("Lv "+num(lv)+"/"+num(5)+"\n"+"●".repeat(lv)+"○".repeat(5-lv),20,ACCENT,true);
+    pv.setGravity(Gravity.CENTER);pv.setBackground(bg(CARD2,16,1,LINE));
+    int cost=lv>=5?0:UPGRADE_COST[lv];
+    items.add(new ShopItem(u[1]+" Lv "+num(lv),u[2],pv,cost,lv>=5,false,()->{
+     int curLv=upgradeLevel(key);
+     if(curLv>=5){toast(t("সর্বোচ্চ Level হয়ে গেছে ✅","Already max level ✅"));return;}
+     int c2=UPGRADE_COST[curLv];
+     if(garageCoins()<shopPrice(c2)){toast(t("Coin কম আছে 🪙","Not enough coins 🪙"));return;}
+     confirm(t("🔧 Upgrade করবেন?","🔧 Upgrade?"),
+      u[1]+" Lv "+num(curLv)+" → Lv "+num(curLv+1)+"\n"+t("দাম: 🪙 ","Price: 🪙 ")
+       +num(shopPrice(c2))+(isGold()?t(" (Premium ৫০% ছাড়)"," (Premium 50% off)"):"")
+       +"\n"+t("আপনার Coin: 🪙 ","Your coins: 🪙 ")+num(garageCoins()),
+      ()->{if(!spendGarageCoins(c2))return;
+       sp().edit().putInt("upgrade_"+key,curLv+1).apply();
+       playGameSound("star");refresh.run();});}));}
+   addShopGrid(l,items);}
+  setupLabel(l,t("🎨 Vehicle-এর রং — চাপলেই উপরে Showroom-এ Preview",
+   "🎨 Vehicle colour — tap for instant showroom preview"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=garageColorNames();
-   for(int i=0;i<names.length;i++){final int idx=i;
-    items.add(new ShopItem(names[i],"",
-     carPreview(garageTypeIdx(),idx,garageDesignIdx(),sp().getInt("garage_sticker",0)),
+   for(int i=0;i<names.length;i++){final int idx=i;boolean locked=i>=4&&!isGold();
+    items.add(new ShopItem(names[i],locked?t("🔒👑 Premium রং","🔒👑 Premium colour"):"",
+     carPreview(garageTypeIdx(),idx,garageDesignIdx(),garageStickerIdx()),
      GARAGE_COLOR_COST[i],shopOwned("garage_colors_owned",i),garageColorIdx()==i,
      ()->shopBuyOrSelect(names[idx],"garage_colors_owned",idx,GARAGE_COLOR_COST[idx],
-      "garage_color",refresh)));}
+      "garage_color",refresh,idx>=4)).locked(locked));}
    addShopGrid(l,items);}
-  setupLabel(l,t("✨ গাড়ির Design — Preview + দাম","✨ Car design — preview + price"));
+  setupLabel(l,t("✨ Design — Preview + দাম","✨ Designs — preview + price"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=garageDesignNames();
-   for(int i=0;i<names.length;i++){final int idx=i;
+   for(int i=0;i<names.length;i++){final int idx=i;boolean locked=i>=2&&!isGold();
     items.add(new ShopItem(names[i],"",
-     carPreview(garageTypeIdx(),garageColorIdx(),idx,sp().getInt("garage_sticker",0)),
+     carPreview(garageTypeIdx(),garageColorIdx(),idx,garageStickerIdx()),
      GARAGE_DESIGN_COST[i],shopOwned("garage_designs_owned",i),garageDesignIdx()==i,
      ()->shopBuyOrSelect(names[idx],"garage_designs_owned",idx,GARAGE_DESIGN_COST[idx],
-      "garage_design",refresh)));}
+      "garage_design",refresh,idx>=2)).locked(locked));}
    addShopGrid(l,items);}
   setupLabel(l,t("✨ Sticker — Preview + দাম","✨ Stickers — preview + price"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=stickerNames();
-   for(int i=0;i<names.length;i++){final int idx=i;
+   for(int i=0;i<names.length;i++){final int idx=i;boolean locked=i>=2&&!isGold();
     items.add(new ShopItem(names[i],"",
      carPreview(garageTypeIdx(),garageColorIdx(),garageDesignIdx(),idx),
-     STICKER_COST[i],shopOwned("garage_sticker_",i),
-     sp().getInt("garage_sticker",0)==i,
+     STICKER_COST[i],shopOwned("garage_sticker_",i),garageStickerIdx()==i,
      ()->shopBuyOrSelect(names[idx],"garage_sticker_",idx,STICKER_COST[idx],
-      "garage_sticker",refresh)));}
+      "garage_sticker",refresh,idx>=2)).locked(locked));}
    addShopGrid(l,items);}
   setupLabel(l,t("📯 Horn-এর ধরন — Coin দিয়ে কিনুন, চাপলেই শুনতে পাবেন",
    "📯 Horn types — buy with coins, tap to hear"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=hornNames();
    String[] icons={"📯","🚛","🏎️","🎵","🚂","👑"};
-   for(int i=0;i<names.length;i++){final int idx=i;
+   for(int i=0;i<names.length;i++){final int idx=i;boolean locked=i>=2&&!isGold();
     TextView pv=tv(icons[i],40,TEXT,true);pv.setGravity(Gravity.CENTER);
     pv.setBackground(bg(CARD2,16,1,LINE));
     items.add(new ShopItem(names[i],
      t("▶ চাপলে Preview শোনা যাবে","▶ Tap to preview the sound"),pv,
      HORN_COST[i],shopOwned("garage_horns_owned",i),garageHornIdx()==i,
-     ()->{
+     ()->{previewHorn(idx);
+      if(locked){premiumLockGate(names[idx]);return;}
       if(shopOwned("garage_horns_owned",idx)){
-       sp().edit().putInt("garage_horn",idx).apply();
-       previewHorn(idx);refresh.run();return;}
-      previewHorn(idx);
+       sp().edit().putInt("garage_horn",idx).apply();refresh.run();return;}
       premiumDialog(names[idx],
        t("দাম: 🪙 ","Price: 🪙 ")+num(shopPrice(HORN_COST[idx]))
         +(isGold()?t(" (Premium/Gold ৫০% ছাড়, আসল 🪙 ",
@@ -796,20 +965,24 @@ public class MainActivity extends Activity{
        new int[]{1,0,1},
        new Runnable[]{()->previewHorn(idx),
         ()->{shopBuyOrSelect(names[idx],"garage_horns_owned",idx,
-          HORN_COST[idx],"garage_horn",refresh);
+          HORN_COST[idx],"garage_horn",refresh,idx>=2);
          handler.postDelayed(()->previewHorn(idx),350);},
-        null},true);}));}
+        null},true);}).locked(locked));}
    addShopGrid(l,items);}
+  switchRow(l,t("🌙 Seasonal Skin Auto","🌙 Seasonal skin auto"),
+   t("ঈদ/রমজানে Premium Special Skin নিজে থেকে আসবে","Eid/Ramadan Premium special skin appears automatically"),
+   sp().getBoolean("seasonal_skin_auto",true),
+   v->{sp().edit().putBoolean("seasonal_skin_auto",v).apply();refresh.run();});
   };
   Runnable snakeSection=()->{
   setupLabel(l,t("🐍 Snake Skin — Preview + দাম","🐍 Snake skins — preview + price"));
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=snakeSkinNames();
    for(int i=0;i<names.length;i++){final int idx=i;int[] cols=snakeSkinColorsFor(i);
-    items.add(new ShopItem(names[i],"",new Views.SkinPreview(this,cols[0],cols[1]),
-     SNAKE_SKIN_COST[i],shopOwned("snake_skin_",i),sp().getInt("snake_skin",0)==i,
+    items.add(new ShopItem(names[i],"",new Views.SkinPreview(this,cols[0],cols[1],i),
+     SNAKE_SKIN_COST[i],shopOwned("snake_skin_",i),snakeSkinIdx()==i,
      ()->shopBuyOrSelect(names[idx],"snake_skin_",idx,SNAKE_SKIN_COST[idx],
-      "snake_skin",refresh)));}
+      "snake_skin",refresh,idx>=2)).locked(idx>=2&&!isGold()));}
    addShopGrid(l,items);}
   };
   Runnable tttSection=()->{
@@ -817,10 +990,10 @@ public class MainActivity extends Activity{
   {java.util.List<ShopItem> items=new ArrayList<>();
    String[] names=tttThemeNames();
    for(int i=0;i<names.length;i++){final int idx=i;int[] cols=tttThemeColorsFor(i);
-    items.add(new ShopItem(names[i],"",new Views.ThemePreview(this,cols[0],cols[1]),
-     TTT_THEME_COST[i],shopOwned("ttt_theme_",i),sp().getInt("ttt_theme",0)==i,
+    items.add(new ShopItem(names[i],"",new Views.ThemePreview(this,cols[0],cols[1],i),
+     TTT_THEME_COST[i],shopOwned("ttt_theme_",i),tttThemeIdx()==i,
      ()->shopBuyOrSelect(names[idx],"ttt_theme_",idx,TTT_THEME_COST[idx],
-      "ttt_theme",refresh)));}
+      "ttt_theme",refresh,idx>=1)).locked(idx>=1&&!isGold()));}
    addShopGrid(l,items);}
   };
   // Only the selected tab's items are shown.
@@ -833,7 +1006,9 @@ public class MainActivity extends Activity{
    new InputFilter.LengthFilter(8)});l.addView(nameIn);addGap(l,7);
   Button save=btn(t("✅ নাম বসান","✅ Put name on car"),true);
   save.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));compactBtn(save,46,14.5f);
-  save.setOnClickListener(v->{String n=nameIn.getText().toString().trim();
+  save.setOnClickListener(v->{if(!isGold()){
+    premiumLockGate(t("🔤 Number Plate-এ নিজের নাম","🔤 Your name on the plate"));return;}
+   String n=nameIn.getText().toString().trim();
    sp().edit().putString("car_plate_name",n.isEmpty()?"MASH":n).apply();
    toast(t("🔤 গাড়িতে নাম বসেছে: ","🔤 Name on car: ")+carPlateName());refresh.run();});
   l.addView(save);scaffold(l,"games");}
@@ -985,8 +1160,10 @@ public class MainActivity extends Activity{
   else if(pk.doublePts){rDoubleUntilMs=now+15000;fx="✖️2 DOUBLE!";}
   else if(pk.slow){rSlowUntilMs=now+8000;fx="🐌 SLOW-MO!";col=0xFFA7F3D0;}
   else if(pk.target){rBonusScore+=40;fx="🎯 +"+num(40)+" Score";}
-  else if(pk.ramp){rJumpUntilMs=now+1200;rAirborne=true;fx="⤴️ JUMP!";
-   vibrate(60);playGameSound("sparkle");}
+  else if(pk.ramp){rJumpUntilMs=now+1500;rAirborne=true;rWasAirborne=true;
+   fx="⤴️ JUMP!";col=0xFF38BDF8;vibrate(60);playGameSound("sparkle");
+   toast(t("⤴️ Jump Ramp! গাড়ি আকাশে উঠেছে — Landing পর্যন্ত Crash হবে না",
+    "⤴️ Jump Ramp! You're airborne — no crash until landing"));}
   else{int roll=racingRandom.nextInt(4); // mystery
    if(roll==0){rCoins+=75;fx="❓ +"+num(75)+" 🪙";}
    else if(roll==1){rShieldUntilMs=now+15000;fx="❓ 🛡️ SHIELD!";}
@@ -2023,7 +2200,9 @@ public class MainActivity extends Activity{
    double spd=Math.min(1,Math.max(0,kmh/240.0));
    float vol=(float)((0.38+0.62*spd)*(effectVolume()/100.0));
    // pitch follows actual road speed; throttle adds a small lift
-   float rate=(float)(0.58+1.05*spd+(rThrottle>0?0.07:rThrottle<0?-0.04:0));
+   float vehPitch=GARAGE_TYPE_CAT[garageTypeIdx()]==1?1.25f:
+    GARAGE_TYPE_CAT[garageTypeIdx()]==2?0.72f:garageTypeIdx()==3?1.12f:1f;
+   float rate=(float)((0.58+1.05*spd+(rThrottle>0?0.07:rThrottle<0?-0.04:0))*vehPitch);
    if(engineStreamId!=0){
     if(now-engineLastAdjustMs>=90){engineLastAdjustMs=now;
      premiumPool.setVolume(engineStreamId,vol,vol);
@@ -2176,11 +2355,31 @@ public class MainActivity extends Activity{
   if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;
    for(int i=0;i<g.getChildCount();i++)silenceClickSounds(g.getChildAt(i));}}
  void pauseGamesForDialog(){
+  if(dialogPauseStartMs==0)dialogPauseStartMs=System.currentTimeMillis();
+  if("tictactoe".equals(screen)&&!tttOver&&!tttAwaitStart&&tttDeadlineMs>0){
+   dialogPausedTtt=true;tttPauseLeftMs=Math.max(0,tttDeadlineMs-System.currentTimeMillis());
+   handler.removeCallbacks(tttTimerTick);}
   if("quiz".equals(screen)&&!qAnswered&&!qPaused&&qIdx<qRound.size()){qPaused=true;dialogPausedQuiz=true;qPauseLeftMs=Math.max(0,qDeadlineMs-System.currentTimeMillis());handler.removeCallbacks(quizTick);}
   if(sRunning&&!sPaused&&!sOver){sPaused=true;dialogPausedSnake=true;handler.removeCallbacks(snakeTick);refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();}
   if(rRunning&&!rPaused&&!rOver){rPaused=true;clearRaceControls();dialogPausedRacing=true;handler.removeCallbacks(racingTick);stopEngineSound();refreshRacingToggle();if(racingBoard!=null)racingBoard.invalidate();}
   pauseBackgroundSong();}
  void resumeGamesAfterDialog(){
+  if(!activeDialogs.isEmpty())return; // stacked dialogs: stay paused
+  long pausedFor=dialogPauseStartMs>0?System.currentTimeMillis()-dialogPauseStartMs:0;
+  dialogPauseStartMs=0;
+  if(pausedFor>0){ // shift wall-clock deadlines so nothing expires in pause
+   if(sItemUntilMs>0)sItemUntilMs+=pausedFor;
+   if(sItemNextMs>0)sItemNextMs+=pausedFor;
+   if(sZoneUntilMs>0)sZoneUntilMs+=pausedFor;
+   if(sZoneNextMs>0)sZoneNextMs+=pausedFor;
+   if(sFreezeUntilMs>0)sFreezeUntilMs+=pausedFor;
+   if(sDoubleUntilMs>0)sDoubleUntilMs+=pausedFor;
+   if(sMagnetActiveUntilMs>0)sMagnetActiveUntilMs+=pausedFor;
+   if(sLifeGraceUntilMs>0)sLifeGraceUntilMs+=pausedFor;}
+  if(dialogPausedTtt){dialogPausedTtt=false;
+   if("tictactoe".equals(screen)&&unlocked&&!tttOver&&!tttAwaitStart){
+    tttDeadlineMs=System.currentTimeMillis()+tttPauseLeftMs;
+    handler.removeCallbacks(tttTimerTick);handler.postDelayed(tttTimerTick,500);}}
   if(dialogPausedQuiz){dialogPausedQuiz=false;if("quiz".equals(screen)&&unlocked){qPaused=false;qDeadlineMs=System.currentTimeMillis()+qPauseLeftMs;handler.removeCallbacks(quizTick);handler.postDelayed(quizTick,250);}}
   if(dialogPausedSnake){dialogPausedSnake=false;if("snake".equals(screen)&&unlocked&&sRunning&&!sOver){sPaused=false;scheduleSnakeAmbientSounds(false);refreshSnakeToggle();handler.removeCallbacks(snakeTick);handler.postDelayed(snakeTick,snakeIntervalMs());if(snakeBoard!=null)snakeBoard.invalidate();}}
   if(dialogPausedRacing){dialogPausedRacing=false;if("racing".equals(screen)&&unlocked&&rRunning&&!rOver){rPaused=false;refreshRacingToggle();handler.removeCallbacks(racingTick);handler.postDelayed(racingTick,16);startEngineSound();if(racingBoard!=null)racingBoard.invalidate();}}
@@ -2191,7 +2390,8 @@ public class MainActivity extends Activity{
    // right after it closes (updatePopupShown stops self-retrigger).
    handler.postDelayed(()->maybeUpdatePopup(),350);});}
  void dismissAllDialogs(){for(Dialog d:new ArrayList<>(activeDialogs)){try{d.dismiss();}catch(Exception ignored){}}activeDialogs.clear();dialogShowing=false;
-  dialogPausedQuiz=dialogPausedSnake=dialogPausedRacing=false;}
+  dialogPausedQuiz=dialogPausedSnake=dialogPausedRacing=dialogPausedTtt=false;
+  dialogPauseStartMs=0;}
 
  // ---------- Premium dialog design (every popup in the app) ----------
  // One professional shell for Continue/New Game, Options, Mode sheet,
@@ -2221,10 +2421,12 @@ public class MainActivity extends Activity{
    String[] labels,int[] kinds,Runnable[] actions,boolean cancelable){
   if(isFinishing()||isDestroyed())return null; // never BadToken-crash
   palette();
+  boolean landDlg=getResources().getDisplayMetrics().widthPixels
+   >getResources().getDisplayMetrics().heightPixels;
   LinearLayout card=col();card.setBackground(premiumCardBg());card.setElevation(dp(18));
-  card.setPadding(dp(20),dp(14),dp(20),dp(14));
+  card.setPadding(dp(landDlg?14:20),dp(landDlg?8:14),dp(landDlg?14:20),dp(landDlg?8:14));
   if(title!=null&&!title.isEmpty()){
-   TextView tt=tv(title,19,TEXT,true);tt.setGravity(Gravity.CENTER);
+   TextView tt=tv(title,landDlg?16:19,TEXT,true);tt.setGravity(Gravity.CENTER);
    tt.setSingleLine(false);card.addView(tt);}
   if(subtitle!=null&&!subtitle.isEmpty()){
    TextView st=tv(subtitle,13.5f,lightMode()?0xFF8A5A00:0xFFFFD54A,true);
@@ -2233,18 +2435,21 @@ public class MainActivity extends Activity{
   View divider=new View(this);
   divider.setBackground(modernGrad(0x00FFD700,0xFFFFD700,999,0,0));
   LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(-1,dp(2));
-  dlp.setMargins(dp(28),dp(12),dp(28),dp(12));divider.setLayoutParams(dlp);
+  dlp.setMargins(dp(28),dp(landDlg?6:12),dp(28),dp(landDlg?6:12));divider.setLayoutParams(dlp);
   card.addView(divider);
   if(content!=null){
-   final float frac=Math.max(0.20f,Math.min(0.82f,nextDialogContentFraction));
+   float frac=Math.max(0.20f,Math.min(0.82f,nextDialogContentFraction));
    nextDialogContentFraction=0.38f;
+   if(landDlg){int nb=labels==null?0:labels.length;
+    frac=Math.min(frac,nb>=3?0.36f:nb==2?0.48f:0.62f);}
+   final float fracF=frac;
    ScrollView sc=new ScrollView(this){
     protected void onMeasure(int w,int h){
-     int cap=(int)(getResources().getDisplayMetrics().heightPixels*frac);
+     int cap=(int)(getResources().getDisplayMetrics().heightPixels*fracF);
      super.onMeasure(w,MeasureSpec.makeMeasureSpec(cap,MeasureSpec.AT_MOST));}};
    // Visible scrollbar only when content can actually overflow, so a
    // cut-off list never looks complete (pause-menu bug report).
-   sc.setVerticalScrollBarEnabled(frac>0.40f);
+   sc.setVerticalScrollBarEnabled(true); // always hint scrollable content
    sc.setScrollbarFadingEnabled(true);
    sc.addView(content);card.addView(sc);}
   Dialog d=new Dialog(this,dlgTheme());d.setContentView(card);
@@ -2255,17 +2460,34 @@ public class MainActivity extends Activity{
    ((LinearLayout.LayoutParams)x.getLayoutParams()).setMargins(0,dp(8),0,0);
    compactBtn(x,40,14);x.setContentDescription(t("বন্ধ করুন","Close"));
    x.setOnClickListener(v->d.dismiss());card.addView(x);}
-  if(labels!=null)for(int i=0;i<labels.length;i++){final int idx=i;
-   Button b=dialogButton(labels[i],kinds!=null&&idx<kinds.length?kinds[idx]:1);
-   b.setOnClickListener(v->{d.dismiss();
-    if(actions!=null&&idx<actions.length&&actions[idx]!=null)actions[idx].run();});
-   card.addView(b);}
+  if(labels!=null){
+   if(labels.length>2){ // 2-column grid: all buttons visible, no cut-off
+    for(int i=0;i<labels.length;i+=2){LinearLayout brow=row();
+     for(int j=i;j<Math.min(i+2,labels.length);j++){final int idx=j;
+      Button b=dialogButton(labels[idx],kinds!=null&&idx<kinds.length?kinds[idx]:1);
+      b.setLayoutParams(new LinearLayout.LayoutParams(0,dp(landDlg?44:50),1f));
+      ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(
+       j>i?dp(6):0,dp(6),0,0);
+      compactBtn(b,landDlg?44:50,13.5f);
+      b.setOnClickListener(v->{d.dismiss();
+       if(actions!=null&&idx<actions.length&&actions[idx]!=null)actions[idx].run();});
+      brow.addView(b);}
+     card.addView(brow);}}
+   else for(int i=0;i<labels.length;i++){final int idx=i;
+    Button b=dialogButton(labels[i],kinds!=null&&idx<kinds.length?kinds[idx]:1);
+    if(landDlg){b.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(44)));
+     ((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(0,dp(6),0,0);
+     compactBtn(b,44,14.5f);}
+    b.setOnClickListener(v->{d.dismiss();
+     if(actions!=null&&idx<actions.length&&actions[idx]!=null)actions[idx].run();});
+    card.addView(b);}}
   registerDialog(d);d.show();
   if(d.getWindow()!=null){
    d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
    d.getWindow().setDimAmount(0.78f);
    d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-   int w=Math.min(dp(420),(int)(getResources().getDisplayMetrics().widthPixels*0.92f));
+   int w=Math.min(dp(landDlg?560:420),
+    (int)(getResources().getDisplayMetrics().widthPixels*0.94f));
    d.getWindow().setLayout(w,ViewGroup.LayoutParams.WRAP_CONTENT);
    silenceClickSounds(d.getWindow().getDecorView());}
   if(animOn()){card.setScaleX(0.96f);card.setScaleY(0.96f);
@@ -2627,17 +2849,21 @@ public class MainActivity extends Activity{
     t("🌙 রাত","🌙 Night"),t("⛈️ বৃষ্টি+রাত","⛈️ Rain+night")};
    pauseRow(box,holderDialog(holder),"🌦️","WEATHER",wNames[rWeather],"▼",false,
     ()->optionSheet(game,t("🌦️ আবহাওয়া","🌦️ Weather"),wNames,rWeather,idx->{
+     if(idx>0&&!isGold()){premiumLockGate(wNames[idx]);return false;}
      rWeather=idx;sp().edit().putInt("racing_weather",idx).apply();return true;}));
    String[] mNames={t("🌊 সমুদ্র","🌊 Coast"),t("🏙️ শহর","🏙️ City"),
     t("🏡 গ্রাম","🏡 Village"),t("🌉 সেতু","🌉 Bridge"),t("⛰️ পাহাড়","⛰️ Hill")};
    pauseRow(box,holderDialog(holder),"🗺️","MAP",mNames[rMap],"▼",false,
     ()->optionSheet(game,t("🗺️ Map","🗺️ Map"),mNames,rMap,idx->{
+     if(idx>0&&!isGold()){premiumLockGate(mNames[idx]);return false;}
      rMap=idx;sp().edit().putInt("racing_map",idx).apply();return true;}));
    pauseRow(box,holderDialog(holder),"🏁","RACE TYPE",
     rRaceMode?t("🏁 Race Mode","🏁 Race Mode"):t("🚗 সাধারণ Drive","🚗 Normal drive"),"▼",false,
     ()->optionSheet(game,t("🏁 খেলার ধরন","🏁 Race type"),
      new String[]{t("🚗 সাধারণ Drive","🚗 Normal drive"),t("🏁 Race Mode","🏁 Race Mode")},
-     rRaceMode?1:0,idx->{rRaceMode=idx==1;
+     rRaceMode?1:0,idx->{if(idx==1&&!isGold()){
+       premiumLockGate(t("🏁 Race Mode","🏁 Race Mode"));return false;}
+      rRaceMode=idx==1;
       sp().edit().putBoolean("racing_race_mode",rRaceMode).apply();return true;}));
   }
   if("snake".equals(game)){
@@ -2739,6 +2965,20 @@ public class MainActivity extends Activity{
      t("গেমে ঢুকলেই শুধু গেমের Interface, বড় Screen","Only the game interface, bigger screen"),yes},
     {t("📱 Landscape Mode","📱 Landscape mode"),
      t("সব গেম Landscape-এ খেলা যাবে, Portrait আগের মতোই","Play every game in landscape; portrait unchanged"),yes},
+    {t("🚗 ৩২টি Vehicle — Car/Bike/Truck/Special","🚗 32 vehicles — Car/Bike/Truck/Special"),
+     t("শুধু ৪টি Basic Car + ৪টি রং, Bike/Truck/Special Locked দেখা যাবে","Only 4 basic cars + 4 colours; Bike/Truck/Special visible locked"),
+     t("👑 সব ৩২ Vehicle, ১৬ রং, Design/Sticker/Horn/Nameplate, Engine/Brake/Grip Upgrade","👑 All 32 vehicles, 16 colours, designs/stickers/horns/nameplate, Engine/Brake/Grip upgrades")},
+    {t("🐍 Snake Skin ও ❌⭕ Theme","🐍 Snake skins & ❌⭕ themes"),
+     t("Snake ২ Skin, Tic Tac Toe ১ Theme","2 Snake skins, 1 Tic Tac Toe theme"),
+     t("👑 Snake ১২ Skin (Glow/Fire/Ice Trail), Tic Tac Toe ১০ Theme + Win Celebration","👑 12 Snake skins (glow/fire/ice trails), 10 Tic Tac Toe themes + win celebration")},
+    {t("🪙 Snake Coin ও Event","🪙 Snake coins & events"),
+     t("খাবার/Combo/Coin Pickup-এ Coin, 🦅 ঈগল/Rival মাত্র ৪–৫ সেকেন্ড, Treasure/Boss","Coins from food/combo/pickups; 🦅 eagle/rival only 4-5s, treasure/boss"),
+     t("👑 Coin-এ বাড়তি Double Chance + সব Map/Obstacle/Wrap Wall","👑 Extra double-coin chance + all maps/obstacles/wrap wall")},
+    {t("💎 Tic Tac Toe Event","💎 Tic Tac Toe events"),
+     t("Treasure Cell, Champion Match, Mystery Reward, Streak Fire","Treasure cell, champion match, mystery reward, streak fire"),yes},
+    {t("🎁 Reward ও Backup","🎁 Rewards & backup"),
+     t("সাধারণ Reward, Manual Backup/Restore","Normal rewards, manual backup/restore"),
+     t("👑 Reward-এ Double Chance, Google Drive Auto Backup","👑 Double reward chance, Google Drive auto-backup")},
     {t("🚓 Police / ডাকাতি / ডাকাত ধরা","🚓 Police / robbery / robber catch"),
      t("Wanted/Escape, মাঝে মাঝে 💰 Target ও 🚨 ডাকাত (১,০০০ Coin)","Wanted/Escape, occasional 💰 target & 🚨 robber (1,000 coins)"),yes},
     {t("⭐ Lifetime Total Points","⭐ Lifetime Total Points"),
@@ -2772,7 +3012,8 @@ public class MainActivity extends Activity{
     {t("🚓 Police Chase ও 🏁 Race Mode","🚓 Police Chase & 🏁 Race Mode"),
      t("বেশি Speed-এ Police তাড়া করে — ধরা পড়লে জরিমানা; Race Mode-এ নামওয়ালা প্রতিযোগী আরিফ, রাফি, তানভীর ও নাবিলকে হারিয়ে ১,৫০০ মিটারে Finish — ডান পাশের Panel-এ ও গাড়ির উপরে প্রত্যেকে কত মিটার সামনে/পেছনে আছে দেখা যায় (১০০ মিটার পর্যন্ত exact, তার বেশি হলে ১০০+ মিটার); Prize — 🥇১ম ৫০০, 🥈২য় ৩৫০, 🥉৩য় ২৫০, ৪র্থ ১৫০, ৫ম ৮০ Coin + Bonus Score, শেষে Final Standings Summary)","Speeding brings a police chase — caught means a fine; Race Mode: beat the named rivals Arif, Rafi, Tanvir and Nabil to the 1,500 m finish — the right-side panel and the label over each car show how many metres ahead/behind each rival is (exact up to 100 m, then 100+ m)"),yes},
     {t("🌦️ Weather, Map ও Seasonal Graphics","🌦️ Weather, maps & seasonal graphics"),
-     t("দিন/বৃষ্টি (পিচ্ছিল)/রাত; Coast, City, Village, Bridge, Hill Map; শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে তারিখ অনুযায়ী Auto সাজ","Day/rain (slippery)/night; Coast, City, Village, Bridge, Hill maps; winter-summer-monsoon-Ramadan-Eid-Friday decorations auto by date"),yes},
+     t("শুধু Day + Coast Map (বাকি Premium); ঋতু অনুযায়ী Auto সাজ ও রাস্তার পাশে প্রাণী/পাখি","Day + Coast map only (rest Premium); seasonal decorations and roadside animals/birds"),
+     t("👑 সব Weather (বৃষ্টি/রাত), সব Map (City/Village/Bridge/Hill) ও 🏁 Race Mode","👑 All weather (rain/night), all maps (City/Village/Bridge/Hill) & 🏁 Race Mode")},
     {t("🔄 Coin Shop — Points ⇄ Coin Swap","🔄 Coin Shop — Points ⇄ Coins swap"),
      t("১০ Points = ১ Coin, ১ Coin = ৫ Points — দুই দিকেই Swap, আগে Yes/No Confirmation","10 points = 1 coin, 1 coin = 5 points — swap both ways, Yes/No confirmation first"),
      t("👑 Premium/Gold-এ ভালো Rate: ৮ Points = ১ Coin, ১ Coin = ৬ Points","👑 Better Premium/Gold rate: 8 points = 1 coin, 1 coin = 6 points")},
@@ -2796,7 +3037,7 @@ public class MainActivity extends Activity{
     {t("📸 Score Share ও 🎵 নিজের Music","📸 Score share & 🎵 your music"),
      t("Score-এর ছবি বানিয়ে Share; Sound পেজে ▶ শুনুন Preview; ৬টি আলাদা Built-in Background Track (Calm/Arcade/Focus/Drive/Night/Energy); একসঙ্গে অনেক গান যোগ করে নিজের Playlist (Shuffle/Repeatসহ) Background Music হিসেবে শুধু গেমে","Share your score as an image; ▶ Preview on the Sound page; 6 distinct built-in background tracks (Calm/Arcade/Focus/Drive/Night/Energy); add many songs at once into your own playlist (with shuffle/repeat) as in-game background music"),yes},
     {t("🏆 Badge / Achievement","🏆 Badges / achievements"),
-     t("৮২টি Badge, ১০টি Category — লক্ষ্য কঠিন, খেলে আনলক","82 badges in 10 categories — hard goals, unlock by playing"),
+     t("৯০টি Badge, ১০টি Category — লক্ষ্য কঠিন, খেলে আনলক","90 badges in 10 categories — hard goals, unlock by playing"),
      t("👑 সব Badge +\nGold Member Badge ও Lifetime Badge","👑 All badges +\nGold Member badge & Lifetime badge")}},
    {{t("🎨  Theme, Profile ও ভাষা","🎨  Themes, Profile & Language")},
     {t("Theme ও Accent Color","Themes & accent colours"),
@@ -4013,7 +4254,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if("racing".equals(game)){rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
    rWeather=Math.max(0,Math.min(3,sp().getInt("racing_weather",0)));
    rMap=Math.max(0,Math.min(4,sp().getInt("racing_map",0)));
-   rRaceMode=sp().getBoolean("racing_race_mode",false);}
+   rRaceMode=sp().getBoolean("racing_race_mode",false)&&isGold();
+   if(!isGold()){rWeather=0;rMap=0;}}
   if("tictactoe".equals(game)){
    tttMode=sp().getInt("ttt_mode",0);tttDiff=sp().getInt("ttt_diff",1);
    if(!sp().getBoolean("ttt_alt_default_v25",false))
@@ -4043,6 +4285,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      goldGate("Snake Extreme Speed","Snake Extreme speed",
       Gold.TIER_SNAKE_EXTREME);return false;}
     sSpeed=idx;sp().edit().putInt("snake_speed",idx).apply();showGameSetup(game);return true;});
+   setupLabel(box,t("🗺️ Map / Background","🗺️ Map / background"));
+   setupChips(box,snakeMapNames(),snakeMapIdx(),idx->{
+    if(idx>0&&!isGold()){premiumLockGate(snakeMapNames()[idx]);return false;}
+    sp().edit().putInt("snake_map",idx).apply();showGameSetup(game);return true;});
+   setupLabel(box,t("🪨 Obstacle Level","🪨 Obstacle level"));
+   setupChips(box,new String[]{t("নেই","None"),t("কম 🪨","Few 🪨"),
+    t("মাঝারি 🪨🪨","Medium 🪨🪨"),t("বেশি 🪨🪨🪨","Many 🪨🪨🪨")},
+    snakeObstacleIdx(),idx->{
+     if(idx>1&&!isGold()){premiumLockGate(t("🪨 Obstacle Level","🪨 Obstacle level"));return false;}
+     sp().edit().putInt("snake_obstacles",idx).apply();showGameSetup(game);return true;});
+   setupLabel(box,t("🌀 Wrap Wall (দেয়াল পার হয়ে উল্টো দিক)","🌀 Wrap wall (pass through walls)"));
+   setupChips(box,new String[]{t("বন্ধ","Off"),t("চালু 👑","On 👑")},
+    snakeWrapOn()?1:0,idx->{
+     if(idx==1&&!isGold()){premiumLockGate(t("🌀 Wrap Wall","🌀 Wrap wall"));return false;}
+     sp().edit().putBoolean("snake_wrap",idx==1).apply();showGameSetup(game);return true;});
+   TextView powerNote=tv(t("🪙 Coin: খাবার +২, ⭐ Special +১০, 🔥 Combo প্রতি ৫-এ +১০, Board-এ 🪙 +১৫\n🌟 Golden  🌀 Portal  ☠️ Poison  🧲 Magnet  ❄️ Freeze  ✖️2 Double  🛡️ Shield  ❓ Mystery  ⚡ Speed Zone\n🦅 ঈগল/Rival মাত্র ৪–৫ সেকেন্ড আসে — ভয় নেই!",
+    "🪙 Coins: food +2, ⭐ special +10, 🔥 every 5 combo +10, board 🪙 +15\n🌟 Golden  🌀 Portal  ☠️ Poison  🧲 Magnet  ❄️ Freeze  ✖️2 Double  🛡️ Shield  ❓ Mystery  ⚡ Speed Zone\n🦅 Eagle/rival only 4-5 seconds — no fear!"),11.5f,ACCENT,true);
+   powerNote.setSingleLine(false);box.addView(powerNote);
    TextView skinNote=tv(t("🎨 Skin বদলাতে নিচে Garage চাপুন — শুধু Snake-এর Skin আসবে",
     "🎨 Tap Garage below to change skin — Snake skins only"),12,MUTED,true);
    skinNote.setSingleLine(false);box.addView(skinNote);
@@ -4051,7 +4311,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    setupLabel(box,t("🏁 খেলার ধরন","🏁 Race type"));
    setupChips(box,new String[]{t("🚗 সাধারণ Drive","🚗 Normal drive"),
     t("🏁 Race Mode","🏁 Race Mode")},
-    rRaceMode?1:0,idx->{rRaceMode=idx==1;
+    rRaceMode?1:0,idx->{if(idx==1&&!isGold()){
+      premiumLockGate(t("🏁 Race Mode","🏁 Race Mode"));return false;}
+     rRaceMode=idx==1;
      sp().edit().putBoolean("racing_race_mode",rRaceMode).apply();
      showGameSetup(game);return true;});
    TextView optNote=tv(t("⚙️ Mode, Control, Weather, Map — খেলার ভেতরে Pause (❚❚) থেকে বদলান",
@@ -4061,7 +4323,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "🚗 Your car — buy type/colour/design with coins"),"racing");
    {LinearLayout carRow=row();carRow.setGravity(Gravity.CENTER_VERTICAL);
     Views.CarPreview cp=carPreview(garageTypeIdx(),garageColorIdx(),
-     garageDesignIdx(),sp().getInt("garage_sticker",0));
+     garageDesignIdx(),garageStickerIdx());
     cp.setLayoutParams(new LinearLayout.LayoutParams(dp(96),dp(60)));
     cp.setContentDescription(garageTypeNames()[garageTypeIdx()]);
     carRow.addView(cp);addHGap(carRow,8);
@@ -4113,9 +4375,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    setupLabelWithShop(box,t("🎨 X/O Theme — Coin দিয়ে কিনুন, দামসহ",
     "🎨 X/O theme — buy with coins, prices shown"),"tictactoe");
    setupChips(box,pricedLabels(tttThemeNames(),TTT_THEME_COST,"ttt_theme_"),
-    sp().getInt("ttt_theme",0),idx->{
+    tttThemeIdx(),idx->{
      shopBuyOrSelect(tttThemeNames()[idx],"ttt_theme_",idx,
-      TTT_THEME_COST[idx],"ttt_theme",()->showGameSetup(game));
+      TTT_THEME_COST[idx],"ttt_theme",()->showGameSetup(game),idx>=1);
      return true;},3);
    setupLabel(box,t("🌙 আবহাওয়া","🌙 Weather"));
    setupChips(box,new String[]{t("☀️ দিন","☀️ Day"),t("🌙 রাত","🌙 Night"),
@@ -4656,6 +4918,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   out.add(new Badge("🥈","Gold ৬ মাস ⭐","Gold 6 Months ⭐","৬ মাস বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 6 months or longer (code is free)",everTier>=3,everTier>=3?"✓":"0/1","gold"));
   out.add(new Badge("🥇","Gold ১ বছর ⭐","Gold 1 Year ⭐","১ বছর বা তার বেশি মেয়াদের Gold Member হোন (Code সম্পূর্ণ ফ্রি)","Be a Gold Member for 1 year or longer (code is free)",everTier>=4,everTier>=4?"✓":"0/1","gold"));
   out.add(new Badge("♾️","Lifetime Member ⭐","Lifetime Member ⭐","শুধু Lifetime Gold Member-দের জন্য (Code সম্পূর্ণ ফ্রি)","Only for Lifetime Gold Members (code is free)",everTier>=5,everTier>=5?"✓":"0/1","gold"));
+  // v7.6 collection / snake coins / events
+  int collection=carTypes+carColors+skins+themes;
+  int collectionTotal=GARAGE_TYPE_COST.length+GARAGE_COLOR_COST.length
+   +SNAKE_SKIN_COST.length+TTT_THEME_COST.length;
+  out.add(new Badge("🎨","Skin Collection অর্ধেক","Half Skin Collection","Skin Collection-এর অর্ধেক সংগ্রহ করুন","Collect half of the skin collection",collection*2>=collectionTotal,prog.apply(collection,collectionTotal/2),"garage"));
+  out.add(new Badge("👑","পূর্ণ Skin Collection","Full Skin Collection","সব Vehicle/রং/Skin/Theme সংগ্রহ করুন","Collect every vehicle/colour/skin/theme",collection>=collectionTotal,prog.apply(collection,collectionTotal),"garage"));
+  out.add(new Badge("🪙","Snake Coin ৫০০","500 Snake Coins","Snake থেকে মোট ৫০০ Coin আয় করুন","Earn 500 coins from Snake in total",sp().getInt("snake_coins_total",0)>=500,prog.apply(sp().getInt("snake_coins_total",0),500),"snake"));
+  out.add(new Badge("🔥","Snake Combo ১০","Snake Combo 10","Snake-এ Combo ১০ করুন","Reach a 10 combo in Snake",sp().getInt("stat_snake_best_combo",0)>=10,prog.apply(sp().getInt("stat_snake_best_combo",0),10),"snake"));
+  out.add(new Badge("🦅","ঈগল থেকে পালানো","Eagle Escape","Snake-এ ঈগলের কাছ থেকে পালান","Escape the eagle in Snake",sp().getInt("stat_snake_escape",0)>=1,prog.apply(sp().getInt("stat_snake_escape",0),1),"snake"));
+  out.add(new Badge("👑","Boss Food জয়","Boss Food Beaten","Snake-এ Boss Food শেষ করুন","Beat the Snake boss food",sp().getInt("stat_snake_boss",0)>=1,prog.apply(sp().getInt("stat_snake_boss",0),1),"snake"));
+  out.add(new Badge("💎","Treasure Cell","Treasure Cell","Tic Tac Toe-তে Treasure Cell নিন","Take a Tic Tac Toe treasure cell",sp().getInt("stat_ttt_treasure",0)>=1,prog.apply(sp().getInt("stat_ttt_treasure",0),1),"tictactoe"));
+  out.add(new Badge("👑","Champion জয়","Champion Win","Tic Tac Toe Champion Match জিতুন","Win a Tic Tac Toe champion match",sp().getInt("stat_ttt_champion",0)>=1,prog.apply(sp().getInt("stat_ttt_champion",0),1),"tictactoe"));
   out.add(new Badge("💡","Unlimited Hint ২৫ বার ⭐","25 Unlimited Hints ⭐","Gold Member হিসেবে ২৫ বার Unlimited Hint ব্যবহার করুন","Use Unlimited Hint 25 times as a Gold Member",sp().getInt("stat_gold_hints",0)>=25,prog.apply(sp().getInt("stat_gold_hints",0),25),"gold"));
   return out;}
  int unlockedBadges(){int n=0;for(Badge b:badges())if(b.unlocked)n++;return n;}
@@ -5051,8 +5325,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   protected void onDraw(Canvas cv){super.onDraw(cv);float cell=(float)getWidth()/GRID;Paint p=snakePaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);cv.drawColor(0xFF02140C);
    // Dark premium arena in EVERY mode: top rows, food and snake stay
    // clearly visible; no pale background can wash them out.
+   int[][] mapCols={{0xFF06301F,0xFF04231A,0xFF02140C},
+    {0xFF713F12,0xFF451A03,0xFF1C0A00},{0xFF164E63,0xFF083344,0xFF02141C},
+    {0xFF1E1B4B,0xFF111827,0xFF020617},{0xFF334155,0xFF1E293B,0xFF0F172A}};
    p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),
-    new int[]{0xFF06301F,0xFF04231A,0xFF02140C},null,Shader.TileMode.CLAMP));
+    mapCols[Math.max(0,Math.min(4,sMap))],null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,getWidth(),getHeight(),dp(20),dp(20),p);p.setShader(null);
    drawAssetCover(cv,"bg_snake.webp",0,0,getWidth(),getHeight(),48); // faint only: snake must pop (high contrast)
    for(int y=0;y<GRID;y++)for(int x=0;x<GRID;x++)if((x+y)%2==0){
@@ -5093,6 +5370,27 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      for(int i=0;i<34;i++){float fx2=getWidth()*((i*61%100)/100f);
       float fy2=(getHeight()*((i*37%100)/100f)+now*0.04f*(1+i%3))%getHeight();
       cv.drawCircle(fx2,fy2,dp(2),p);}}}
+   for(int oc:sObstacles){int ox=oc%GRID,oy=oc/GRID;
+    p.setColor(0xFF57534E);cv.drawCircle((ox+0.5f)*cell,(oy+0.5f)*cell,cell*0.42f,p);
+    p.setColor(0xFFA8A29E);cv.drawCircle((ox+0.38f)*cell,(oy+0.36f)*cell,cell*0.16f,p);}
+   {Object[][] marks={{sCoinCell,"🪙"},{sTreasureCell,"💎"},{sBossCell,"👑"}};
+    for(Object[] mk:marks){int ci=(Integer)mk[0];if(ci<0)continue;
+     float mx=(ci%GRID+0.5f)*cell,my=(ci/GRID+0.5f)*cell;
+     p.setColor(0x66FFD700);cv.drawCircle(mx,my,cell*0.58f,p);
+     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(cell*0.72f);
+     cv.drawText((String)mk[1],mx,my+cell*0.26f,p);}}
+   if(sPredatorUntilMs>now||sRivalUntilMs>now){
+    boolean pred=sPredatorUntilMs>now;
+    long until=pred?sPredatorUntilMs:sRivalUntilMs;
+    float frac=Math.max(0f,Math.min(1f,(until-now)/5000f));
+    p.setColor(0xE604120B);cv.drawRoundRect(dp(10),dp(10),getWidth()-dp(10),dp(42),dp(16),dp(16),p);
+    p.setColor(pred?0xFFEF4444:0xFF22C55E);
+    cv.drawRoundRect(dp(14),dp(34),(getWidth()-dp(14))*frac,dp(39),dp(3),dp(3),p);
+    p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
+    p.setTextSize(dp(14));p.setColor(0xFFFFFFFF);
+    cv.drawText(pred?t("🦅 ঈগল তাড়া — খাবার খেয়ে পালান!","🦅 Eagle chase — eat to escape!")
+     :t("🐍 Rival Snake — ২টি খাবার খান!","🐍 Rival snake — eat 2 foods!"),
+     getWidth()/2f,dp(29),p);p.setTypeface(Typeface.DEFAULT);}
    if(sZoneX>=0&&now<sZoneUntilMs){
     p.setColor(0x334ADE80);
     cv.drawRoundRect(sZoneX*cell,sZoneY*cell,(sZoneX+4)*cell,(sZoneY+4)*cell,
@@ -5193,13 +5491,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     int[] skin=snakeSkinColors();
     for(int i=nSeg-1;i>0;i--){float t=(float)i/Math.max(1,nSeg-1);
      float wdt=cell*(0.88f-0.54f*t);
-     p.setColor(blend(skin[0],skin[1],t*0.75f));
+     int skinIdx=snakeSkinIdx();
+     if(skinIdx==7)p.setColor(i%2==0?skin[0]:0xFFFFFFFF);
+     else if(skinIdx==8){int[] rb={0xFFEF4444,0xFFF59E0B,0xFF22C55E,0xFF3B82F6,0xFF8B5CF6};
+      p.setColor(rb[i%rb.length]);}
+     else p.setColor(blend(skin[0],skin[1],t*0.75f));
+     if(skinIdx>=5){p.setShadowLayer(dp(8),0,0,
+      skinIdx==9?0xFFFF6B00:skinIdx==10?0xFF7DD3FC:0xFFFFD700);}
      p.setStrokeWidth(wdt);
      cv.drawLine(sx[i],sy[i],sx[i-1],sy[i-1],p);
      // bright top highlight gives the rounded body without a
      // fresh gradient allocation for every segment/frame
      p.setColor(0x55FEF9C3);p.setStrokeWidth(wdt*0.34f);
-     cv.drawLine(sx[i],sy[i]-wdt*0.20f,sx[i-1],sy[i-1]-wdt*0.20f,p);}
+     cv.drawLine(sx[i],sy[i]-wdt*0.20f,sx[i-1],sy[i-1]-wdt*0.20f,p);
+     p.clearShadowLayer();}
     if(now-sLastEatAtMs<750&&sLastGrowSeg>0){
      float ga=1f-(now-sLastEatAtMs)/750f;
      p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb((int)(210*ga),255,215,0));
@@ -5686,6 +5991,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   sPoison.set(-1,-1);sMagnet.set(-1,-1);sItem.set(-1,-1);sItemKind=-1;
   sZoneX=-1;sShield=false;sFreezeUntilMs=0;sDoubleUntilMs=0;
   sMagnetActiveUntilMs=0;
+  sCoinsRun=0;sCombo=0;sBestComboRun=0;sLastEatMs=0;sCoinCell=-1;
+  sPredatorUntilMs=0;sTreasureCell=-1;sRivalUntilMs=0;sBossCell=-1;sBossHp=0;
+  placeSnakeObstacles();
   long nowMs=System.currentTimeMillis();
   sItemNextMs=nowMs+10000;sZoneNextMs=nowMs+18000;
   placeFood();}
@@ -5693,14 +6001,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // after 3-4 normal foods the next food is the SPECIAL golden egg
   sFoodSpecial=sSinceSpecial>=sNextSpecialIn;
   sFoodKind=sFoodSpecial?2:r.nextInt(4); // frog / mouse / egg / grasshopper
-  do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}while(snake.contains(food));
+  do{food=new Point(r.nextInt(GRID),r.nextInt(GRID));}
+  while(snake.contains(food)||snakeCellBlocked(food.x,food.y));
   // A living prey announces itself soon after appearing, then only
   // occasionally (see maybePlaySnakeAmbientSounds).
   if(sRunning&&!sPaused&&!sOver&&sFoodKind!=2)
    sNextPreyCallAtMs=Math.min(sNextPreyCallAtMs==0?Long.MAX_VALUE:sNextPreyCallAtMs,
     System.currentTimeMillis()+1000+sSoundRandom.nextInt(1200));}
  boolean snakeBlocked(int x,int y){
-  if(x<0||y<0||x>=GRID||y>=GRID)return true;
+  if(x<0||y<0||x>=GRID||y>=GRID)return !snakeWrapOn();
+  if(snakeCellBlocked(x,y))return true;
   List<Point> body=new ArrayList<>(snake);
   if(sGrowPending<=0&&!body.isEmpty())body.remove(body.size()-1);
   return body.contains(new Point(x,y));}
@@ -5715,11 +6025,44 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
 
  Point freeSnakeCell(){Random r=new Random();
   for(int i=0;i<80;i++){Point c=new Point(r.nextInt(GRID),r.nextInt(GRID));
-   if(!snake.contains(c)&&!c.equals(food)&&!c.equals(sItem)
+   if(!snake.contains(c)&&!snakeCellBlocked(c.x,c.y)&&!c.equals(food)&&!c.equals(sItem)
      &&!c.equals(sPortalA)&&!c.equals(sPortalB))return c;}
   return new Point(-1,-1);}
  void maybeSpawnSnakeItems(){
   long now=System.currentTimeMillis();
+  // coin pickup + brief events (predator/rival max ~5s, never always)
+  if(sCoinCell>=0&&now>sCoinCellUntilMs)sCoinCell=-1;
+  if(sCoinCell<0&&sFoodEaten>=2&&new Random().nextInt(90)==0){
+   Point c=freeSnakeCell();if(c.x>=0){sCoinCell=c.y*GRID+c.x;
+    sCoinCellUntilMs=(int)(now+12000);}}
+  boolean eventsOn=sp().getBoolean("event_snake",true);
+  if(eventsOn&&sRunning&&!sPaused&&!sOver){
+   if(sPredatorUntilMs>0&&now>sPredatorUntilMs){sPredatorUntilMs=0;
+    sScore=Math.max(0,sScore-10);
+    toast(t("🦅 ঈগল Score কমিয়ে পালালো −১০ (মৃত্যু নয়)",
+     "🦅 The eagle took 10 score and left (no death)"));}
+   if(sRivalUntilMs>0&&now>sRivalUntilMs){sRivalUntilMs=0;
+    toast(t("🐍 Rival Snake চলে গেছে","🐍 Rival snake left"));}
+   if(sTreasureCell>=0&&now>sTreasureUntilMs)sTreasureCell=-1;
+   if(sBossCell>=0&&now>sBossUntilMs){sBossCell=-1;sBossHp=0;}
+   int roll=new Random().nextInt(700);
+   if(sFoodEaten>=4&&now>sPredatorCoolUntilMs&&roll==0){
+    sPredatorUntilMs=(int)(now+4500);sPredatorCoolUntilMs=(int)(now+60000);
+    toast(t("🦅 ঈগল তাড়া করছে! ৪.৫ সেকেন্ডের মধ্যে খাবার খেয়ে পালান +৩০ Coin",
+     "🦅 Eagle chase! Eat food within 4.5s to escape +30 coins"));
+    vibrate(80);}
+   else if(sFoodEaten>=5&&sRivalUntilMs==0&&roll==1){
+    sRivalUntilMs=(int)(now+5000);sRivalTarget=sFoodEaten+2;
+    toast(t("🐍 Rival Snake মাত্র ৫ সেকেন্ড! ২টি খাবার খেলেই +৪০ Coin",
+     "🐍 Rival snake for only 5s! Eat 2 foods for +40 coins"));}
+   else if(sFoodEaten>=3&&sTreasureCell<0&&roll==2){
+    Point c=freeSnakeCell();if(c.x>=0){sTreasureCell=c.y*GRID+c.x;
+     sTreasureUntilMs=(int)(now+10000);
+     toast(t("💎 Treasure এসেছে — নিলে +৫০ Coin","💎 Treasure! Collect for +50 coins"));}}
+   else if(sFoodEaten>=8&&sBossCell<0&&roll==3){
+    Point c=freeSnakeCell();if(c.x>=0){sBossCell=c.y*GRID+c.x;sBossHp=3;
+     sBossUntilMs=(int)(now+25000);
+     toast(t("👑 Boss Food! ৩ বার খেলেই +৮০ Coin","👑 Boss food! Eat 3 times for +80 coins"));}}}
   if(sZoneX>=0&&now>sZoneUntilMs)sZoneX=-1;
   if(sZoneX<0&&now>=sZoneNextMs){
    sZoneX=new Random().nextInt(GRID-4);sZoneY=new Random().nextInt(GRID-4);
@@ -5752,7 +6095,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   long now=System.currentTimeMillis();String fx="";
   if(kind==7)kind=new Random().nextInt(7); // mystery = surprise
   switch(kind){
-   case 0:sScore+=50;sGrowPending+=2;fx="🌟 +"+num(50);break;
+   case 0:sScore+=50;sGrowPending+=2;fx="🌟 +"+num(50);
+    addSnakeCoins(15,"🌟");break;
    case 1:fx="🌀 Portal!";break; // teleport handled by caller
    case 2:sScore=Math.max(0,sScore-20);
     for(int i=0;i<3&&snake.size()>4;i++)snake.removeLast();
@@ -5760,7 +6104,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    case 3:sMagnetActiveUntilMs=now+10000;fx="🧲 Magnet!";break;
    case 4:sFreezeUntilMs=now+8000;fx="❄️ Freeze!";break;
    case 5:sDoubleUntilMs=now+15000;fx="✖️2 Double!";break;
-   case 6:sShield=true;fx="🛡️ Shield!";break;}
+   case 6:sShield=true;fx="🛡️ Shield!";break;
+   default:addSnakeCoins(10,"❓");fx="❓ +"+num(10)+" 🪙";break;}
   feedbackEvent(kind==2?"gameover":"star",kind!=2);
   snakeFx.add(new Fx((nh.x+0.5f)/GRID,(nh.y+0.5f)/GRID,fx,0xFFFFD700,0));
   toast(fx);}
@@ -5782,6 +6127,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(!snake.contains(nf))food=nf;}}
   sNextDir=sDir;Point head=snake.getFirst();int nx=head.x,ny=head.y;
   if(sDir==0)ny--;else if(sDir==1)nx++;else if(sDir==2)ny++;else nx--;
+  if(sWrap){nx=(nx+GRID)%GRID;ny=(ny+GRID)%GRID;}
   Point nh=new Point(nx,ny);
   boolean eat=nh.equals(food);
   // collision: walls, or body (tail cell frees up unless growing)
@@ -5793,6 +6139,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    int sd=snakeSafeDir();if(sd>=0){sDir=sd;sNextDir=sd;}
    sLifeGraceUntilMs=System.currentTimeMillis()+2500;
    if(snakeBoard!=null)snakeBoard.invalidate();return;}
+  if(snakeCellBlocked(nx,ny)){
+   gameOverSnake(t("🪨 পাথরে ধাক্কা লেগেছে","🪨 You hit a rock"),nh);return;}
   if(nx<0||ny<0||nx>=GRID||ny>=GRID){
    gameOverSnake(t("🧱 দেয়ালে ধাক্কা লেগেছে","🧱 You hit the wall"),
     new Point(Math.max(0,Math.min(GRID-1,nx)),Math.max(0,Math.min(GRID-1,ny))));return;}
@@ -5804,6 +6152,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(System.currentTimeMillis()<sDoubleUntilMs)gain*=2;
    if(sZoneX>=0&&nh.x>=sZoneX&&nh.x<sZoneX+4&&nh.y>=sZoneY&&nh.y<sZoneY+4)gain*=2;
    sScore+=gain;sFoodEaten++;
+   {long now2=System.currentTimeMillis();
+    sCombo=now2-sLastEatMs<6000?sCombo+1:1;sLastEatMs=(int)now2;
+    sBestComboRun=Math.max(sBestComboRun,sCombo);
+    addSnakeCoins(special?10:2,special?"⭐":"🍎");
+    if(sCombo>0&&sCombo%5==0)addSnakeCoins(10,"🔥 Combo x"+num(sCombo));
+    if(sPredatorUntilMs>0&&now2<sPredatorUntilMs){sPredatorUntilMs=0;
+     addSnakeCoins(30,"🦅 Escape!");
+     sp().edit().putInt("stat_snake_escape",sp().getInt("stat_snake_escape",0)+1).apply();
+     toast(t("🦅 পালিয়ে গেছেন! +৩০ Coin","🦅 Escaped! +30 coins"));}
+    if(sRivalUntilMs>0&&now2<sRivalUntilMs&&sFoodEaten>=sRivalTarget){
+     sRivalUntilMs=0;addSnakeCoins(40,"🐍 Rival!");
+     sp().edit().putInt("stat_snake_rival",sp().getInt("stat_snake_rival",0)+1).apply();}}
    // normal food grows ONE segment, special golden egg grows TWO
    sGrowPending+=special?2:1;
    if(special){sSinceSpecial=0;sNextSpecialIn=3+new Random().nextInt(2);}
@@ -5824,6 +6184,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    collectSnakeItem(nh);sPortalA.set(-1,-1);sPortalB.set(-1,-1);
    sLifeGraceUntilMs=System.currentTimeMillis()+2000;}
   else if(sItemKind>=0&&nh.equals(sItem))collectSnakeItem(nh);
+  {int cellIdx=nh.y*GRID+nh.x;
+   if(cellIdx==sCoinCell){sCoinCell=-1;addSnakeCoins(15,"🪙");}
+   if(cellIdx==sTreasureCell){sTreasureCell=-1;addSnakeCoins(50,"💎 Treasure");
+    sp().edit().putInt("stat_snake_treasure",sp().getInt("stat_snake_treasure",0)+1).apply();}
+   if(cellIdx==sBossCell&&sBossHp>0){sBossHp--;sGrowPending+=1;
+    if(sBossHp<=0){sBossCell=-1;addSnakeCoins(80,"👑 Boss");
+     sp().edit().putInt("stat_snake_boss",sp().getInt("stat_snake_boss",0)+1).apply();
+     toast(t("👑 Boss Food শেষ! +৮০ Coin","👑 Boss food beaten! +80 coins"));}
+    else{Point c=freeSnakeCell();sBossCell=c.x>=0?c.y*GRID+c.x:-1;
+     toast(t("👑 Boss Food বাকি ","👑 Boss food left ")+num(sBossHp));}}}
   if(sGrowPending>0)sGrowPending--;else snake.removeLast();
   if(snake.size()>=GRID*GRID){ // board completely filled: a win!
    if(snakeScoreTv!=null)snakeScoreTv.setText(snakeScoreText());
@@ -5841,6 +6211,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +(sShield?"  •  🛡️":"")
    +(System.currentTimeMillis()<sDoubleUntilMs?"  •  ✖️2":"")
    +(System.currentTimeMillis()<sFreezeUntilMs?"  •  ❄️":"")
+   +"  •  🪙 "+num(sCoinsRun)+"  •  🔥x"+num(sCombo)
+   +(sPredatorUntilMs>System.currentTimeMillis()?"  •  🦅":"")
+   +(sRivalUntilMs>System.currentTimeMillis()?"  •  🐍 Rival":"")
    +"\n"+foodLabel+(sFoodSpecial?"":t("  •  আর ","  •  ")+num(left)
     +t("টি খাবার পর ⭐ Special"," foods to ⭐ Special"));}
  void gameOverSnake(String reason,Point crashCell){clearSavedGame("snake");sOver=true;sRunning=false;
@@ -5849,7 +6222,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   feedbackEvent(reason.startsWith("🏆")?"win":"gameover",reason.startsWith("🏆"));
   refreshSnakeToggle();if(snakeBoard!=null)snakeBoard.invalidate();
   int earned=0;
-  if(!sRecorded){sRecorded=true;sp().edit().putInt("best_snake_length",Math.max(sp().getInt("best_snake_length",0),snake.size())).putInt("stat_snake_food",sp().getInt("stat_snake_food",0)+sFoodEaten).apply();earned=recordGame("snake",sScore,Math.max(0,sScore/5+(sScore>0?5:0)-sPartialBase));}
+  if(!sRecorded){sRecorded=true;sp().edit().putInt("best_snake_length",Math.max(sp().getInt("best_snake_length",0),snake.size())).putInt("stat_snake_food",sp().getInt("stat_snake_food",0)+sFoodEaten).putInt("stat_snake_best_combo",Math.max(sp().getInt("stat_snake_best_combo",0),sBestComboRun)).apply();earned=recordGame("snake",sScore,Math.max(0,sScore/5+(sScore>0?5:0)-sPartialBase));}
   String missionMsg=checkMission("snake",
    Math.max(0,sFoodEaten-sMissionFood),sScore,snake.size());
   sMissionFood=sFoodEaten;
@@ -5868,6 +6241,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   String msg=sOverReason+"\n"+t("লম্বা: ","Length: ")+num(snake.size())
     +"  •  "+t("খাবার: ","Food eaten: ")+num(sFoodEaten)
     +"\n"+t("আপনার Score: ","Your score: ")+num(sScore)+"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")+"\n"+t("সেরা Score: ","Best score: ")+num(sp().getInt("best_snake",0))
+    +"\n"+t("🪙 এই Game-এ Coin: ","🪙 Coins this game: ")+num(sCoinsRun)
+    +"  •  🔥 "+t("সেরা Combo: ","Best combo: ")+num(sBestComboRun)
     +"\n"+t("মোট Points: ","Total points: ")+num(profilePoints())+" (Level "+num(level())+")"
     +(missionMsg.isEmpty()?"":"\n"+missionMsg)
     +(weeklyMsg.isEmpty()?"":"\n"+weeklyMsg)+tourMsg+levelUpLine();
@@ -6054,6 +6429,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // Extreme: minimax best possible (unbeatable, draw at best),
   // random among equally best moves so rounds differ.
   List<Integer> best=tttBestMoves(me);return best.get(r.nextInt(best.size()));}
+ void maybeTttEvents(){
+  tttTreasureCell=-1;tttChampion=false;tttMysteryPending=false;
+  if(!sp().getBoolean("event_ttt",true))return;
+  java.util.Random r=new java.util.Random();
+  if(r.nextInt(3)==0){int c=r.nextInt(tttCells());
+   tttTreasureCell=c;}
+  int streak=sp().getInt("ttt_streak",0);
+  if(tttMode==0&&(streak>=2||r.nextInt(8)==0))tttChampion=true;
+  if(r.nextInt(4)==0)tttMysteryPending=true;}
  String tttInfoText(){
   String series=t("🏆 সেরা (জয়) ","🏆 Best (Wins) ")+num(sp().getInt("ttt_wins",0))
    +" • "+t("হার ","Losses ")+num(sp().getInt("ttt_losses",0))
@@ -6158,6 +6542,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   tttXSide=starter;
   tttHuman=starter==1?1:2; // vs Computer: human mark (X if human opens, else O)
   tttTurn=1; // X always moves first, whoever holds it
+  maybeTttEvents();
   tttAwaitStart=true; // big Start button in the middle first
  }
  /** Pressing Start (or Next Round) actually begins the round: if the
@@ -6221,8 +6606,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   protected void onDraw(Canvas cv){super.onDraw(cv);
    float W=getWidth(),cell=W/tttSize;Paint p=snakePaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
    long now=System.currentTimeMillis();
-   p.setShader(new LinearGradient(0,0,W,W,
-    new int[]{0xFF0B2A4A,0xFF071A30,0xFF030D1A},null,Shader.TileMode.CLAMP));
+   int ti=tttThemeIdx();
+   int[] tbg=ti==5?new int[]{0xFF92400E,0xFF451A03,0xFF1C0A00}:
+    ti==6?new int[]{0xFF111827,0xFF312E81,0xFF020617}:
+    ti==7?new int[]{0xFF1E1B4B,0xFF0F172A,0xFF020617}:
+    ti==8?new int[]{0xFF831843,0xFF14532D,0xFF052E16}:
+    ti==9?new int[]{0xFF006A4E,0xFF064E3B,0xFF022C22}:
+    new int[]{0xFF0B2A4A,0xFF071A30,0xFF030D1A};
+   p.setShader(new LinearGradient(0,0,W,W,tbg,null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,W,W,dp(22),dp(22),p);p.setShader(null);
    drawAssetCover(cv,"bg_tictactoe.webp",0,0,W,W,150);
    {int season=seasonalKind();
@@ -6269,6 +6660,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.setStyle(Paint.Style.FILL);
      if(animOn())postInvalidateDelayed(33);}
     float cx=x+cell/2f,cy=y+cell/2f;
+    if(i==tttTreasureCell&&ttt[i]==0){p.setTextAlign(Paint.Align.CENTER);
+     p.setTextSize(cell*0.42f);cv.drawText("💎",cx,cy+cell*0.15f,p);}
     float scale=1f;
     if(animOn()&&tttAnim[i]>0){float age=(now-tttAnim[i])/260f;
      if(age<1){scale=0.3f+0.7f*age;postInvalidateDelayed(16);}}
@@ -6291,14 +6684,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
     p.setStrokeWidth(dp(7));p.setColor(0xFFFFD700);cv.drawLine(x1,y1,x2,y2,p);
     p.setStrokeWidth(dp(3));p.setColor(0xFFFFFFFF);cv.drawLine(x1,y1,x2,y2,p);
-    p.setStyle(Paint.Style.FILL);}}}
- int tttThemeColor(int mark){
-  switch(sp().getInt("ttt_theme",0)){
-   case 1:return mark==1?0xFF4ADE80:0xFFF472B6;
-   case 2:return mark==1?0xFFA78BFA:0xFFFACC15;
-   case 3:return mark==1?0xFFF87171:0xFF34D399;
-   case 4:return mark==1?0xFFFFFFFF:0xFFFFD700;
-   default:return mark==1?0xFFFFD700:0xFF38BDF8;}}
+    p.setStyle(Paint.Style.FILL);
+    // theme win celebration: confetti in theme colours
+    if(animOn()){int[] conf={tttThemeColor(1),tttThemeColor(2),0xFFFFD700,0xFFFFFFFF};
+     for(int i=0;i<36;i++){float px2=W*((i*37%100)/100f);
+      float py2=(W*((i*53%100)/100f)+now*0.12f*(1+i%3))%W;
+      p.setColor(conf[i%conf.length]);cv.drawCircle(px2,py2,dp(3),p);}
+     postInvalidateDelayed(50);}}}}
+ int tttThemeColor(int mark){int[] c=tttThemeColorsFor(tttThemeIdx());return mark==1?c[0]:c[1];}
  void tapTtt(int idx){
   if(tttAwaitStart&&!tttOver){ // board tap = Start/Resume, never dead
    playGameSound("start");beginTttRound();return;}
@@ -6306,6 +6699,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(tttMode==0&&tttTurn!=tttHuman)return;
   placeTtt(idx,tttTurn);}
  void placeTtt(int idx,int who){ttt[idx]=who;tttAnim[idx]=System.currentTimeMillis();
+  if(idx==tttTreasureCell){tttTreasureCell=-1;
+   if(tttMode==1||who==tttHuman){int reward=isGold()&&new Random().nextInt(4)==0?60:30;
+    addGarageCoins(reward);
+    sp().edit().putInt("stat_ttt_treasure",sp().getInt("stat_ttt_treasure",0)+1).apply();
+    toast(t("💎 Treasure Cell! +","💎 Treasure cell! +")+num(reward)+" 🪙");
+    playGameSound("sparkle");}}
   tttMoveHistory.add(idx);
   tttHint=-1;feedbackEvent(who==1?"tttX":"tttO",true);
   if(tttBoard!=null)tttBoard.invalidate();
@@ -6375,7 +6774,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      tttTourYou=tttTourComp=tttTourDraw=0;}
     else if(tttTourComp>=3){tttTourYou=tttTourComp=tttTourDraw=0;
      tourMsg+="\n"+t("Tournament শেষ — আবার চেষ্টা করুন","Tournament over — try again");}}
-   String msg=tttInfoText()
+   String eventMsg="";
+   if(firstEnd&&tttMode==0&&w==tttHuman){
+    if(tttChampion){int reward=isGold()?100:60;addGarageCoins(reward);
+     sp().edit().putInt("stat_ttt_champion",sp().getInt("stat_ttt_champion",0)+1).apply();
+     eventMsg+="\n"+t("👑 Champion-কে হারিয়েছেন! +","👑 Beat the Champion! +")+num(reward)+" 🪙";}
+    if(tttMysteryPending){int reward=20+new Random().nextInt(5)*10;
+     if(isGold()&&new Random().nextInt(4)==0)reward*=2;
+     addGarageCoins(reward);
+     sp().edit().putInt("stat_ttt_mystery",sp().getInt("stat_ttt_mystery",0)+1).apply();
+     eventMsg+="\n"+t("❓ Mystery Reward +","❓ Mystery reward +")+num(reward)+" 🪙";}
+    if(tttStreak>=3){addGarageCoins(30);
+     eventMsg+="\n"+t("🔥 Streak Fire Bonus +৩০ 🪙","🔥 Streak fire bonus +30 🪙");}}
+   String msg=tttInfoText()+eventMsg
     +(tttStreak>=2?"\n🔥 "+t("Streak ","Streak ")+num(tttStreak):"")
     +"\n"+t("পেয়েছেন ","Earned ")+num(earned)+t(" Points"," points")
     +"\n"+t("মোট Points: ","Total: ")+num(profilePoints())
@@ -7161,8 +7572,27 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      cv.drawCircle(x+(((hsh>>>(i*4+8))%42)-21)*sc,
       sy-dp(3+((hsh>>>(i*3+12))%9))*sc,Math.max(1.2f,dp(2.8f)*sc),p);}
     break;}
-   default: break; // 10-11: empty breathing room, less eye strain
-  }}
+   case 10: { // roadside animal matching scenery/season, off-road
+    int season=seasonalKind();
+    String animal;
+    if(season==1)animal=new String[]{"🐧","🦌","🦊","🐻‍❄️"}[(int)((hsh>>>16)%4)];
+    else if(rMap==1)animal=new String[]{"🐈","🐕","🐦"}[(int)((hsh>>>16)%3)];
+    else if(rMap==2)animal=new String[]{"🐄","🐐","🐓","🦆"}[(int)((hsh>>>16)%4)];
+    else if(rMap==3)animal=new String[]{"🦆","🐢","🦀"}[(int)((hsh>>>16)%3)];
+    else if(rMap==4)animal=new String[]{"🐐","🦅","🐑"}[(int)((hsh>>>16)%3)];
+    else animal=new String[]{"🦆","🐈","🦋","🐇"}[(int)((hsh>>>16)%4)];
+    p.setTextAlign(Paint.Align.CENTER);
+    p.setTextSize(dp(30)*sc*jitter);
+    float hop=animOn()?Math.abs((float)Math.sin(System.currentTimeMillis()/420.0+seg))*dp(3)*sc:0;
+    cv.drawText(animal,x,sy-hop,p);
+    break;}
+   default: break; // 11: empty breathing room
+  }
+  // occasional birds flying across sky (lightweight, off-road)
+  if(seg%7==0&&sd>0){p.setTextAlign(Paint.Align.CENTER);
+   p.setTextSize(dp(15)*Math.max(0.5f,sc));
+   float bx2=x-dp(60)*sc+((System.currentTimeMillis()/28+seg*37)%Math.max(60,dp(120)*sc));
+   cv.drawText(seasonalKind()==1?"🦉":"🕊️",bx2,sy-dp(120)*sc,p);}}
  String[] raceControlNames(){return new String[]{
   t("◀ ▶ Arrow Button","◀ ▶ Arrow buttons"),
   t("◎ Steering Wheel","◎ Steering wheel"),
@@ -7536,7 +7966,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // top-left minimap + score (below back button). Straight 5-lane
   // map: player arrow sits in the player's real lane near the
   // bottom, traffic/coins ahead above it, behind below it (v4.9).
-  float mx=dp(8),my=dp(58),mw=dp(92),mh=dp(118);
+  boolean land=W>H;
+  float mx=dp(8),my=land?dp(52):dp(58),mw=land?dp(76):dp(92),mh=land?dp(96):dp(118);
   hudPanelPath(cv,p,mx,my,mw,mh,dp(12));
   float mapX=mx+dp(10),mapW=mw-dp(20),mapY=my+dp(8),mapH=mh-dp(48);
   p.setColor(0xFF1F2937);
@@ -7640,15 +8071,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setTextSize(dp(10));p.setColor(0xFFFFD700);
   cv.drawText(t("স্কোর","SCORE"),mx+mw/2,my+mh-dp(8),p);
   // top-centre TIME panel
-  float tw=Math.min(dp(170),W*0.40f),tx=W/2-tw/2,ty=dp(6),th=dp(76);
+  float tw=Math.min(dp(170),W*0.40f),tx=W/2-tw/2,ty=dp(6),th=land?dp(58):dp(76);
   hudPanelPath(cv,p,tx,ty,tw,th,dp(18));
   p.setTextSize(dp(11));p.setColor(0xFFFFD700);
   cv.drawText("TIME",W/2,ty+dp(18),p);
   p.setTextSize(dp(27));p.setColor(0xFFFFFFFF);
-  cv.drawText(raceTimeText(),W/2,ty+dp(48),p);
+  p.setTextSize(land?dp(21):dp(27));
+  cv.drawText(raceTimeText(),W/2,ty+(land?dp(38):dp(48)),p);
   p.setTextSize(dp(11.5f));p.setColor(0xFFFDE68A);
   cv.drawText(t("সেরা ","BEST ")+num(Math.max(rScore,bestRacingCached))
-   +"  •  "+num((int)rDistance)+" m",W/2,ty+dp(67),p);
+   +"  •  "+num((int)rDistance)+" m",W/2,ty+(land?dp(52):dp(67)),p);
   // Current bank truck distance, directly below TIME where it is
   // impossible to miss. Shown from 20 s before the scheduled drop
   // (40 s into the run) for the truck actually approaching.
@@ -7703,7 +8135,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // speedometer directly below the pause button (top-right stack:
   // pause -> speedometer -> coin -> nitro), so the bottom of the
   // road stays free — the horn button lives down there now.
-  float sr=dp(52),scx=W-dp(8)-sr,scy=dp(72)+sr;
+  float sr=land?dp(34):dp(52),scx=W-dp(8)-sr,scy=(land?dp(58):dp(72))+sr;
   p.setShader(new RadialGradient(scx,scy,sr,
    new int[]{0xFF053B2A,0xFF021F16},null,Shader.TileMode.CLAMP));
   cv.drawCircle(scx,scy,sr,p);p.setShader(null);
@@ -7728,18 +8160,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    scy+(float)Math.sin(na)*(sr-dp(16)),p);
   p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFD700);
   cv.drawCircle(scx,scy,dp(5),p);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(24));
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(land?dp(17):dp(24));
   p.setColor(0xFFFFFFFF);
-  cv.drawText(num(raceKmh()),scx,scy+dp(30),p);
+  cv.drawText(num(raceKmh()),scx,scy+(land?dp(21):dp(30)),p);
   p.setTextSize(dp(10));p.setColor(0xFFFFD700);
-  cv.drawText("km/h",scx,scy+dp(43),p);
+  cv.drawText("km/h",scx,scy+(land?dp(31):dp(43)),p);
   // coin pill under the speedometer
-  float cw=dp(92),cx2=W-cw-dp(8),cy2=scy+sr+dp(8);
+  float cw=dp(92),cx2=land?W/2-cw-dp(4):W-cw-dp(8),
+   cy2=land?dp(70):scy+sr+dp(8);
   hudPanelPath(cv,p,cx2,cy2,cw,dp(34),dp(10));
   p.setTextSize(dp(16));p.setColor(0xFFFFFFFF);
   cv.drawText("🪙 "+num(rCoins),cx2+cw/2,cy2+dp(23),p);
   // NITRO / speed bar under the coin pill
-  float nw=dp(150),nx=W-nw-dp(8),ny=cy2+dp(42);
+  float nw=land?dp(132):dp(150),nx=land?W/2+dp(4):W-nw-dp(8),
+   ny=land?dp(70):cy2+dp(42);
   hudPanelPath(cv,p,nx,ny,nw,dp(26),dp(9));
   p.setTextSize(dp(11));p.setColor(0xFF7DD3FC);p.setTextAlign(Paint.Align.LEFT);
   cv.drawText("⚡ NITRO",nx+dp(8),ny+dp(17),p);
@@ -7763,7 +8197,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      (a,b)->Float.compare(rivalGapM(b),rivalGapM(a)));
     boolean compact=H<dp(600);
     float rowH=compact?dp(14):dp(16);
-    float pw2=dp(118),px2=W-pw2-dp(6),py2=ny+dp(32);
+    float pw2=dp(118),px2=W-pw2-dp(6),py2=land?scy+sr+dp(6):ny+dp(32);
     float ph2=dp(20)+rowH*(rivalSorted.size()+1)+dp(4);
     hudPanelPath(cv,p,px2,py2,pw2,ph2,dp(12));
     p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -7818,9 +8252,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // The bar runs top-to-bottom: full = green at the top, draining
   // down through yellow to flashing red near empty.
   {
-   float fpw=dp(54),fph=dp(170);
+   float fpw=land?dp(118):dp(54),fph=land?dp(36):dp(170);
    float fpx=dp(8);
-   float fpy=Math.max(dp(302),Math.min(H*0.553f-fph/2,H-dp(92)-fph));
+   float fpy=land?dp(154):Math.max(dp(302),Math.min(H*0.553f-fph/2,H-dp(92)-fph));
    boolean low=rFuel<=FUEL_LOW;
    boolean flash=low&&animOn()&&((rElapsedMs/320)%2==0);
    hudPanelPath(cv,p,fpx,fpy,fpw,fph,dp(14));
@@ -7829,6 +8263,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     cv.drawRoundRect(fpx+dp(2),fpy+dp(2),fpx+fpw-dp(2),fpy+fph-dp(2),dp(12),dp(12),p);
     p.setStyle(Paint.Style.FILL);}
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextAlign(Paint.Align.CENTER);
+   if(land){ // horizontal fuel: icon + bar + % in one row, no overlap
+    p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(14));
+    p.setColor(0xFFFFFFFF);cv.drawText("⛽",fpx+dp(6),fpy+dp(24),p);
+    float bx3=fpx+dp(30),bw3=dp(52);
+    p.setColor(0xFF1F2937);
+    cv.drawRoundRect(bx3,fpy+dp(11),bx3+bw3,fpy+dp(25),dp(6),dp(6),p);
+    float fr2=Math.max(0f,Math.min(1f,rFuel/FUEL_MAX));
+    p.setColor(rFuel>50f?0xFF22C55E:rFuel>FUEL_LOW?0xFFFACC15:0xFFEF4444);
+    if(fr2>0.01f)cv.drawRoundRect(bx3,fpy+dp(11),bx3+bw3*fr2,fpy+dp(25),dp(6),dp(6),p);
+    p.setTextSize(dp(12));p.setColor(low?0xFFF87171:0xFFFFFFFF);
+    cv.drawText(num(Math.round(rFuel))+"%",bx3+bw3+dp(4),fpy+dp(24),p);
+    p.setTextAlign(Paint.Align.CENTER);
+   }else{
    p.setTextSize(dp(16));p.setColor(0xFFFFFFFF);
    cv.drawText("⛽",fpx+fpw/2,fpy+dp(21),p);
    p.setTextSize(dp(9.5f));p.setColor(low?0xFFF87171:0xFFFFD700);
@@ -7858,6 +8305,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setTextAlign(Paint.Align.CENTER);
    p.setTextSize(dp(13));p.setColor(low?0xFFF87171:0xFFFFFFFF);
    cv.drawText(num(Math.round(rFuel))+"%",fpx+fpw/2,fpy+fph-dp(9),p);
+   }
   }
   p.setTypeface(Typeface.DEFAULT);}
  void showRacing(){stopTimers();screen="racing";backTo=()->showGames();palette();
@@ -8157,6 +8605,22 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setTextSize(cw2*0.42f);p.setColor(0xFFB91C1C);
       cv.drawText("⛽",sx,sy+cw2*0.15f,p);
       p.setTypeface(Typeface.DEFAULT);
+     }else if(it.ramp){ // clearly marked jump ramp on the road
+      float rw=Math.max(dp(34),dp(74)*sc),rh=Math.max(dp(20),dp(44)*sc);
+      Path wedge=racePath;wedge.reset();
+      wedge.moveTo(sx-rw/2,sy+rh/2);wedge.lineTo(sx+rw/2,sy+rh/2);
+      wedge.lineTo(sx+rw/2,sy-rh/2);wedge.close();
+      p.setColor(0xFF334155);cv.drawPath(wedge,p);
+      cv.save();cv.clipPath(wedge);
+      for(int i=0;i<5;i++){p.setColor(i%2==0?0xFFFFD700:0xFF111827);
+       float xx=sx-rw/2+i*rw/5f;
+       cv.drawRect(xx,sy-rh/2,xx+rw/10f,sy+rh/2,p);}
+      cv.restore();
+      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.5f,dp(2.5f)*sc));
+      p.setColor(0xFFFFFFFF);cv.drawPath(wedge,p);p.setStyle(Paint.Style.FILL);
+      p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
+      p.setTextSize(Math.max(dp(11),dp(17)*sc));p.setColor(0xFF38BDF8);
+      cv.drawText("⤴️ JUMP",sx,sy-rh*0.72f,p);p.setTypeface(Typeface.DEFAULT);
      }else if(it.coin&&isPickup(it)){
       float r=Math.max(dp(11),dp(24)*sc);
       float pulse=animOn()?1f+0.14f*(float)Math.sin(now/150.0):1f;
@@ -8410,7 +8874,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     // the same depth (traffic ~0.185W there) so the road ahead and
     // the passable gap stay clearly visible ----
     float px=perspX(carX,0.84f,W),py=perspY(0.84f,H);
-    float pw=W*0.118f;
+    float pw=W*0.118f*vehicleWidthFrac();
     float tilt=Math.max(-dp(8),Math.min(dp(8),carVelX*dp(9)));
     if(rRunning&&!rPaused&&rSpeedFrac>0.25f){
      for(int i=0;i<5;i++){float age=((now/90+i*37)%100)/100f;
@@ -8418,11 +8882,37 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setColor(Color.argb((int)(80*(1-age)),210,220,230));
       cv.drawCircle(ex,py+pw*0.36f+age*dp(40),
        dp(3+9*age)*(0.6f+rSpeedFrac*0.6f),p);}}
-    float jumpLift=0f;
-    if(rAirborne){float jt=1f-Math.max(0f,(rJumpUntilMs-rElapsedMs))/1200f;
-     jumpLift=(float)Math.sin(Math.min(1f,jt)*Math.PI)*dp(54);
-     p.setColor(0x55000000);cv.save();cv.scale(1f,0.30f,px,py+pw*0.42f);
-     cv.drawCircle(px,py+pw*0.42f,pw*0.42f,p);cv.restore();}
+    float jumpLift=0f,jumpScale=1f,jumpTilt=0f;
+    if(rAirborne){float jt=Math.max(0f,Math.min(1f,
+      1f-Math.max(0f,(rJumpUntilMs-rElapsedMs))/1500f));
+     float arc=(float)Math.sin(jt*Math.PI);
+     jumpLift=arc*dp(92);jumpScale=1f+arc*0.22f;
+     jumpTilt=(jt<0.5f?-7f:7f)*arc;
+     // shadow stays on road, separates and shrinks as car rises
+     p.setColor(Color.argb((int)(150-90*arc),0,0,0));
+     cv.save();cv.scale(1f,0.30f,px,py+pw*0.46f);
+     cv.drawCircle(px,py+pw*0.46f,pw*(0.48f-0.20f*arc),p);cv.restore();
+     // air streaks + banner
+     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+     p.setStrokeWidth(dp(3));p.setColor(0xAA7DD3FC);
+     for(int i=-1;i<=1;i++)cv.drawLine(px+i*pw*0.55f,py-jumpLift+pw*0.45f,
+      px+i*pw*0.55f,py-jumpLift+pw*0.85f,p);
+     p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(19));
+     String jb="⤴️ JUMP!";
+     float jbw=p.measureText(jb)+dp(28);
+     p.setColor(0xE6043B2A);
+     cv.drawRoundRect(W/2-jbw/2,dp(74),W/2+jbw/2,dp(74)+dp(34),dp(17),dp(17),p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xFFFFD700);
+     cv.drawRoundRect(W/2-jbw/2,dp(74),W/2+jbw/2,dp(74)+dp(34),dp(17),dp(17),p);
+     p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFF8E7);
+     cv.drawText(jb,W/2,dp(74)+dp(24),p);p.setTypeface(Typeface.DEFAULT);}
+    else if(rElapsedMs-rLandAtMs<420&&rLandAtMs>0){
+     float lt=(rElapsedMs-rLandAtMs)/420f;
+     jumpLift=-(float)Math.sin(lt*Math.PI)*dp(7); // landing bounce
+     p.setColor(Color.argb((int)(130*(1-lt)),214,200,170));
+     for(int i=-2;i<=2;i++)cv.drawCircle(px+i*pw*0.28f,py+pw*0.48f,
+      dp(4+10*lt),p);} // landing dust
     if(night){ // headlight beam
      p.setShader(new LinearGradient(px,py-pw*0.4f,px,py-dp(230),
       new int[]{0x55FEF9C3,0x00FEF9C3},null,Shader.TileMode.CLAMP));
@@ -8438,8 +8928,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       cv.drawArc(px-pw*(0.75f+i*0.10f),py-jumpLift-pw*(0.75f+i*0.10f),
        px+pw*(0.75f+i*0.10f),py-jumpLift+pw*(0.75f+i*0.10f),200,140,false,p);}
      p.setStyle(Paint.Style.FILL);}
-    cv.save();cv.rotate(Math.max(-4f,Math.min(4f,carVelX*4f)),px,py-jumpLift);
-    try{drawRearVehicle(cv,px+tilt,py-jumpLift,pw,garageColor(),true,0,garageTypeIdx(),0,false);}
+    cv.save();cv.rotate(Math.max(-4f,Math.min(4f,carVelX*4f))+jumpTilt,px,py-jumpLift);
+    cv.scale(jumpScale,jumpScale,px,py-jumpLift);
+    try{int vt=garageTypeIdx();
+     if(vt>=6)Views.GameArt.drawCar(cv,px+tilt,py-jumpLift,pw,garageColor(),vt,
+      garageDesignIdx(),garageStickerIdx());
+     else drawRearVehicle(cv,px+tilt,py-jumpLift,pw,garageColor(),true,0,vt,0,false);}
     catch(Throwable ignored){}
     cv.restore();
     {int design=garageDesignIdx();
@@ -8450,11 +8944,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        px+tilt+pw*0.085f,py-jumpLift+pw*0.20f,p);}
      else if(design>1){p.setTextAlign(Paint.Align.CENTER);
       p.setTextSize(pw*0.34f);
-      cv.drawText(design==2?"🔥":design==3?"⭐":"👑",
+      cv.drawText(design==2?"🔥":design==3?"⭐":design==4?"👑":design==5?"🌌":design==6?"🇧🇩":"💡",
        px+tilt,py-jumpLift-pw*0.05f,p);}
-     String[] stickers={"⭐","🔥","🌙","🏆","🦁","🌈"};
+     String[] stickers={"⭐","🔥","🌙","🏆","🦁","🌈","⚡","🐯","🦅","💎"};
      p.setTextAlign(Paint.Align.CENTER);p.setTextSize(pw*0.30f);
-     cv.drawText(stickers[Math.max(0,Math.min(5,sp().getInt("garage_sticker",0)))],
+     cv.drawText(stickers[garageStickerIdx()],
       px+tilt+pw*0.34f,py-jumpLift-pw*0.34f,p);
      // number plate with the player's name
      String plate=carPlateName();
@@ -8556,6 +9050,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   FrameLayout.LayoutParams blp=new FrameLayout.LayoutParams(dp(44),dp(44),
    Gravity.TOP|Gravity.START);
   blp.setMargins(dp(8),dp(8),0,0);back.setLayoutParams(blp);
+  if(isLandscape()){blp.width=dp(40);blp.height=dp(40);compactBtn(back,40,16);}
   compactBtn(back,44,18);back.setElevation(dp(23));
   back.setContentDescription(t("ফিরে যান — সব গেম","Go back — all games"));
   back.setOnClickListener(v->{collectPartialPoints();stopTimers();showGames();});
@@ -8598,14 +9093,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   boardWrap.addOnLayoutChangeListener((v,left,top,right,bottom,
    oLeft,oTop,oRight,oBottom)->{
    int h=bottom-top;if(h<=0||h==oBottom-oTop)return;
-   int camTop=Math.max(dp(184),(int)(h*0.553f)-dp(205));
+   int camTop=isLandscape()?dp(8):Math.max(dp(184),(int)(h*0.553f)-dp(205));
    FrameLayout.LayoutParams c2=(FrameLayout.LayoutParams)cam.getLayoutParams();
    FrameLayout.LayoutParams r2=(FrameLayout.LayoutParams)rst.getLayoutParams();
+   if(isLandscape()){ // cam/restart in top row beside back, clear of fuel/minimap
+    c2.leftMargin=dp(54);c2.topMargin=dp(8);c2.width=dp(40);c2.height=dp(40);
+    r2.leftMargin=dp(100);r2.topMargin=dp(8);r2.width=dp(40);r2.height=dp(40);
+    cam.setLayoutParams(c2);rst.setLayoutParams(r2);return;}
    if(c2.topMargin!=camTop){c2.topMargin=camTop;cam.setLayoutParams(c2);}
    if(r2.topMargin!=camTop+dp(60)){r2.topMargin=camTop+dp(60);rst.setLayoutParams(r2);}});
   // ---- bottom controls overlay ----
   LinearLayout controls=row();
   controls.setGravity(Gravity.BOTTOM);
+  if(isLandscape()&&sp().getBoolean("landscape_swap",false))
+   controls.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); // steering right, pedals left
   controls.setMotionEventSplittingEnabled(true);
   FrameLayout.LayoutParams ctlp=new FrameLayout.LayoutParams(-1,-2,
    Gravity.BOTTOM);
@@ -8642,7 +9143,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.setColor(0xFF22C55E);
      cv.drawRect(cx-dp(3),cy-r+dp(1),cx+dp(3),cy-r+dp(15),p);
      cv.restore();}};
-   wheel.setLayoutParams(new LinearLayout.LayoutParams(dp(150),dp(150)));
+   int wsz=isLandscape()?dp(112):dp(150);
+   wheel.setLayoutParams(new LinearLayout.LayoutParams(wsz,wsz));
    wheel.setContentDescription(t("Steering Wheel — ঘুরিয়ে গাড়ি চালান",
     "Steering wheel — drag to steer"));
    final float[] lastAng={0};
@@ -8680,7 +9182,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    // two arrow steering buttons, left side as before
    Button left=btn("◀",false);Button right=btn("▶",false);
    for(Button b:new Button[]{left,right}){
-    b.setLayoutParams(new LinearLayout.LayoutParams(dp(72),dp(72)));
+    int bs=isLandscape()?dp(58):dp(72);
+    b.setLayoutParams(new LinearLayout.LayoutParams(bs,bs));
     compactBtn(b,72,28);b.setPadding(0,0,0,dp(3));
     b.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
     b.setTextColor(0xFFFFF3C4);}
@@ -8699,8 +9202,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // right pedals: BRAKE (red) + GAS/Speed (green), tall like visualization
   Button brake=btn(t("⬢\nBRAKE","⬢\nBRAKE"),false);
   Button speed=btn(t("≫\nGAS","≫\nGAS"),true);
-  brake.setLayoutParams(new LinearLayout.LayoutParams(dp(78),dp(104)));
-  speed.setLayoutParams(new LinearLayout.LayoutParams(dp(78),dp(118)));
+  brake.setLayoutParams(new LinearLayout.LayoutParams(dp(78),isLandscape()?dp(76):dp(104)));
+  speed.setLayoutParams(new LinearLayout.LayoutParams(dp(78),isLandscape()?dp(88):dp(118)));
   compactBtn(brake,104,16);compactBtn(speed,118,17);
   brake.setBackground(ripple(modernGrad(0xFF7F1D1D,0xFF450A0A,20,2,0xFFFFD700),0x66FFFFFF));
   brake.setTextColor(0xFFFFFFFF);
@@ -8721,9 +9224,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // its right margin is 47-29=18dp; GAS top is 8+118=126dp from
   // the bottom, horn sits just above it with a 10dp gap)
   Button horn=btn("📯",true);
+  boolean swapCtl=isLandscape()&&sp().getBoolean("landscape_swap",false);
   FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(58),dp(58),
-   Gravity.BOTTOM|Gravity.END);
-  hlp.setMargins(0,0,dp(18),dp(136));horn.setLayoutParams(hlp);
+   Gravity.BOTTOM|(swapCtl?Gravity.START:Gravity.END));
+  hlp.setMargins(swapCtl?dp(18):0,0,swapCtl?0:dp(18),isLandscape()?dp(102):dp(136));horn.setLayoutParams(hlp);
+  if(isLandscape()){hlp.width=dp(50);hlp.height=dp(50);compactBtn(horn,50,21);}
   compactBtn(horn,58,24);horn.setPadding(0,0,0,dp(2));
   horn.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   horn.setElevation(dp(23));
@@ -8852,9 +9357,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rCombo=0;rBonusScore=0;rPickupMs=12000;rPickupCycle=racingRandom.nextInt(11);
   rTurboUntilMs=rMagnetUntilMs=rShieldUntilMs=rFreezeUntilMs=rDoubleUntilMs=rSlowUntilMs=0;
   rPoliceSpeedMs=0;rPoliceCoolUntilMs=0;rPoliceSlowMs=0;rAirborne=false;rRaceFinished=false;rFinishPos=0;rPrizeCoins=0;rPrizeBonus=0;rEndCounted=false;rCoinsBanked=0;rMissionOvertaken=0;rMissionCoins=0;rMissionDist=0;
-  rWeather=Math.max(0,Math.min(3,sp().getInt("racing_weather",0)));
-  rMap=Math.max(0,Math.min(4,sp().getInt("racing_map",0)));
-  rRaceMode=sp().getBoolean("racing_race_mode",false);
+  rWeather=isGold()?Math.max(0,Math.min(3,sp().getInt("racing_weather",0))):0;
+  rMap=isGold()?Math.max(0,Math.min(4,sp().getInt("racing_map",0))):0;
+  rRaceMode=sp().getBoolean("racing_race_mode",false)&&isGold();
   if(rRaceMode){int[] rl={0,1,3,4};
    int[] rc={0xFF2563EB,0xFFB91C1C,0xFF7C3AED,0xFFEA580C};
    for(int i=0;i<4;i++){TrafficCar rv=new TrafficCar(RACE_LANES[rl[i]],
@@ -9091,9 +9596,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   targetFrac*=1f-scrub;
   float accel=targetFrac>rSpeedFrac?0.15f:0.34f; // smooth settle, no abrupt drop
   if(rElapsedMs<rTurboUntilMs){targetFrac=1f;accel=0.55f;}
-  else if(rThrottle>0){targetFrac=1f-scrub*0.25f;accel=0.26f;} // -> mode max km/h, builds smoothly
+  else if(rThrottle>0){targetFrac=1f-scrub*0.25f;
+   accel=0.26f*vehicleAccelMul()*(1f+upgradeLevel("engine")*0.10f);}
   else if(rThrottle<0){targetFrac=25f/RACE_MAX_KMH[rMode];
-   accel=(90f/RACE_MAX_KMH[rMode])*((rWeather==1||rWeather==3)?0.55f:1f); // rain: slippery braking // ~90 km/h per second, firm but smooth
+   accel=(90f/RACE_MAX_KMH[rMode])*((rWeather==1||rWeather==3)?0.55f:1f)
+    *(1f+upgradeLevel("brake")*0.12f);
    if(rSpeedFrac>0.45f)playGameSound("steer");} // tyre squeal under braking
   if(rSpeedFrac<targetFrac)rSpeedFrac=Math.min(targetFrac,rSpeedFrac+accel*dt);
   else rSpeedFrac=Math.max(targetFrac,rSpeedFrac-accel*dt);
@@ -9123,7 +9630,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(rFuelMs<=0)rFuelMs=spawnFuelCan()?nextFuelCanDelayMs():1000;
   rPickupMs-=dtMs;
   if(rPickupMs<=0)rPickupMs=spawnPickup()?14000+racingRandom.nextInt(7000):1200;
-  rAirborne=rElapsedMs<rJumpUntilMs;
+  boolean wasAir=rAirborne;rAirborne=rElapsedMs<rJumpUntilMs;
+  if(wasAir&&!rAirborne){rLandAtMs=rElapsedMs;vibrate(45);playGameSound("coin");
+   if(animOn())racingFx.add(new Fx(carX,0.80f,"💨 LANDING!",0xFFBAE6FD,0));}
   // v7.5 Police/Wanted/Escape + occasional robbery & robber-catch.
   // Escape is genuinely possible: distance/speed fills Escape meter;
   // only sustained close contact catches the player.
@@ -9232,7 +9741,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    // friction damps it (inertia — no instant direction change),
    // counter-steering brakes lateral motion harder.
    float err=carTargetX-carX;
-   float grip=(rWeather==1||rWeather==3)?0.60f:1f; // rain: slippery steering
+   float grip=((rWeather==1||rWeather==3)?0.60f:1f)*vehicleGripMul()*(1f+upgradeLevel("grip")*0.06f);
    float desiredVel=Math.max(-1.55f,Math.min(1.55f,err*8.5f*grip));
    boolean counterSteer=carVelX*desiredVel<0;
    float latAccel=(counterSteer?13f:8.5f)*grip;
@@ -9817,6 +10326,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   switchRow(c,t("🚨 ডাকাত ধরা Event","🚨 Robber-Catch Event"),
    t("মাঝে মাঝে ডাকাত পালাবে, ধরলে ১,০০০ Coin","A robber flees sometimes; catch for 1,000 coins"),
    eventOn("robber"),v->sp().edit().putBoolean("event_robber",v).apply());
+  switchRow(c,t("🦅 Snake Event (ঈগল/Rival/Treasure/Boss)","🦅 Snake Events (eagle/rival/treasure/boss)"),
+   t("ঈগল/Rival মাত্র ৪–৫ সেকেন্ড আসে","Eagle/rival appear for only 4-5 seconds"),
+   sp().getBoolean("event_snake",true),
+   v->sp().edit().putBoolean("event_snake",v).apply());
+  switchRow(c,t("💎 Tic Tac Toe Event (Treasure/Champion/Mystery)","💎 Tic Tac Toe Events (treasure/champion/mystery)"),
+   t("মাঝে মাঝে Treasure Cell ও Champion Match","Occasional treasure cell and champion match"),
+   sp().getBoolean("event_ttt",true),
+   v->sp().edit().putBoolean("event_ttt",v).apply());
   switchRow(c,t("📱 Landscape Control বদল","📱 Swap Landscape Controls"),
    t("Landscape-এ Steering ডানে, Gas/Brake বামে","Steering right, Gas/Brake left in landscape"),
    sp().getBoolean("landscape_swap",false),
@@ -9836,7 +10353,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +num(sp().getInt("stat_police_caught",0))+"\n"
    +t("💰 ডাকাতি: ","💰 Robberies: ")+num(sp().getInt("stat_robberies",0))
    +t("  •  🚨 ডাকাত ধরেছেন: ","  •  🚨 Robbers caught: ")
-   +num(sp().getInt("stat_robbers_caught",0)),13.5f,TEXT,true);
+   +num(sp().getInt("stat_robbers_caught",0))+"\n"
+   +t("🐍 Snake Coin মোট: ","🐍 Snake coins total: ")+num(sp().getInt("snake_coins_total",0))
+   +t("  •  🔥 সেরা Combo: ","  •  🔥 Best combo: ")+num(sp().getInt("stat_snake_best_combo",0))
+   +t("  •  🦅 পালানো: ","  •  🦅 Escapes: ")+num(sp().getInt("stat_snake_escape",0))+"\n"
+   +t("💎 TTT Treasure: ","💎 TTT treasure: ")+num(sp().getInt("stat_ttt_treasure",0))
+   +t("  •  👑 Champion জয়: ","  •  👑 Champion wins: ")+num(sp().getInt("stat_ttt_champion",0))
+   +t("  •  ❓ Mystery: ","  •  ❓ Mystery: ")+num(sp().getInt("stat_ttt_mystery",0)),13.5f,TEXT,true);
   st.setSingleLine(false);l.addView(st);
   scaffold(l,"settings");}
  String themeLabel(){if("system".equals(Prefs.themeRaw(this)))return "System";
@@ -10213,11 +10736,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   "badge_goldquiz","points_split_v1","fruit_points_migration_v1","racing_migration_v1","badge_rewards_v15","notif_perm_asked",
   "animation","racing_played_repair_v1","ttt_alt_default_v25",
   "racing_race_mode","snake_tournament","ttt_tournament","weekly_claimed",
+  "snake_wrap","seasonal_skin_auto","event_police","event_robbery","event_robber",
+  "event_snake","event_ttt","event_sound","event_vibration","landscape_swap",
+  "landscape_racing","landscape_snake","landscape_tictactoe",
   "mission_claimed_racing","mission_claimed_snake","mission_claimed_tictactoe"));
  static final Set<String> BACKUP_STRING_KEYS=new HashSet<>(Arrays.asList(
   "theme","username","profile_name","profile_bio","profile_dob","member_id","history","streak_last",
   "hint_day","sound_style","bg_music","rewarded_badges",
-  "garage_colors_owned","garage_designs_owned","garage_types_owned","car_plate_name",
+  "garage_colors_owned","garage_designs_owned","garage_types_owned","garage_horns_owned","car_plate_name",
   "spin_day","login_claim_day","mission_day","weekly_key"));
  boolean backupBoolKey(String k){return BACKUP_BOOL_KEYS.contains(k)
   ||k.matches("^(garage_sticker|snake_skin|ttt_theme)_[0-9]+$");}
@@ -10226,7 +10752,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(k.equals("save_puzzle"))return false;
   if(k.startsWith("hint_day_")||k.startsWith("save_"))return true;
   if(k.matches("^ttt_(wins|losses|draws|hard_wins|2p_games|mode|diff|first|size|theme|weather|best_streak|streak|champion)$"))return true;
-  if(k.matches("^(garage_coins|garage_color|garage_design|garage_type|garage_sticker|snake_skin|snake_weather|racing_weather|racing_map|login_day|weekly_games|last_level_seen)$"))return true;
+  if(k.matches("^(garage_coins|garage_color|garage_design|garage_type|garage_sticker|garage_horn|favourite_vehicle|snake_skin|snake_weather|snake_map|snake_obstacles|snake_coins_total|racing_weather|racing_map|login_day|weekly_games|last_level_seen)$"))return true;
+  if(k.matches("^upgrade_(engine|brake|grip)$"))return true;
   if(k.matches("^dm_(racing_overtake|racing_coins|racing_dist|snake_food|snake_score|snake_len|ttt_wins|ttt_games|ttt_beat)$"))return true;
   if(k.equals("accent")||k.equals("text_scale")||k.equals("auto_lock_min")||k.equals("racing_mode")
    ||k.equals("quiz_question_count")||k.equals("effect_volume")||k.equals("music_volume")
@@ -10253,8 +10780,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(k.equals("username")){String u=Gold.normalizeUsername(String.valueOf(v));if(Gold.validUsername(u))clean.put(k,u);continue;}
    if(k.equals("auto_lock_min")){if(v instanceof Number&&Arrays.asList(-1,0,1,5,15,30).contains(((Number)v).intValue()))clean.put(k,((Number)v).intValue());continue;}
    if(k.equals("racing_mode")){if(v instanceof Number)clean.put(k,Math.max(0,Math.min(3,((Number)v).intValue())));continue;}
-   if(k.matches("^(garage_color|garage_design|garage_type|garage_sticker|snake_skin|snake_weather|racing_weather|racing_map|ttt_theme|ttt_weather)$")){
-    if(v instanceof Number)clean.put(k,Math.max(0,Math.min(7,((Number)v).intValue())));continue;}
+   if(k.matches("^(garage_color|garage_design|garage_type|garage_sticker|garage_horn|favourite_vehicle|snake_skin|snake_weather|snake_map|snake_obstacles|racing_weather|racing_map|ttt_theme|ttt_weather|upgrade_engine|upgrade_brake|upgrade_grip)$")){
+    if(v instanceof Number){int max=k.equals("garage_type")||k.equals("favourite_vehicle")?31:
+      k.equals("garage_color")?15:k.equals("snake_skin")?11:k.equals("ttt_theme")?9:
+      k.equals("garage_sticker")?9:k.equals("garage_design")?7:
+      k.startsWith("upgrade_")?5:7;
+     clean.put(k,Math.max(0,Math.min(max,((Number)v).intValue())));}continue;}
    if(k.equals("ttt_size")){if(v instanceof Number)clean.put(k,((Number)v).intValue()==5?5:3);continue;}
    if(k.equals("quiz_question_count")){if(v instanceof Number&&Arrays.asList(5,10,15,20,30).contains(((Number)v).intValue()))clean.put(k,((Number)v).intValue());continue;}
    if(k.equals("effect_volume")||k.equals("music_volume")){
@@ -10470,7 +11001,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      getContentResolver(),bakUri);}catch(Exception ignored){}}
    sp().edit().putLong("last_auto_backup",System.currentTimeMillis()).apply();return true;
   }catch(Exception e){return false;}}
- void maybeAutoBackup(){if(!sp().getString("backup_folder_uri","").isEmpty())
+ void maybeAutoBackup(){if(isGold()&&!sp().getString("backup_folder_uri","").isEmpty())
   new Thread(()->writeAutoBackup()).start();}
  // ---------- update ----------
  Runnable updateTick=new Runnable(){public void run(){
