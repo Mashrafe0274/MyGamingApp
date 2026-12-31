@@ -42,7 +42,15 @@ public class MainActivity extends Activity{
  final Paint racePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
  final Paint hudPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
  final Paint vehPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
- final Path racePath=new Path(),racePath2=new Path();
+ final Path racePath=new Path(),racePath2=new Path(),hudPath=new Path();
+ int seasonalCache=-1;long seasonalCacheAtMs=0;float[] snakeDrawX=new float[64],snakeDrawY=new float[64];
+ static final int[] SCENERY_GREENS={0xFF3F6B4F,0xFF4A7A58,0xFF557F5E,0xFF2F5D46,0xFF6B8F71};
+ static final int[] SCENERY_GREENS_WINTER={0xFF9DB8A6,0xFFB7C9BC,0xFF8AA695,0xFFC7D6CC,0xFFA9BFAE};
+ static final int[][] SNAKE_MAP_COLS={{0xFF06301F,0xFF04231A,0xFF02140C},{0xFF713F12,0xFF451A03,0xFF1C0A00},{0xFF164E63,0xFF083344,0xFF02141C},{0xFF1E1B4B,0xFF111827,0xFF020617},{0xFF334155,0xFF1E293B,0xFF0F172A}};
+ static final int[] SNAKE_RAINBOW={0xFFEF4444,0xFFF59E0B,0xFFFACC15,0xFF22C55E,0xFF3B82F6,0xFF8B5CF6};
+ static final int[] SNAKE_FIRE={0xFFFDE68A,0xFFF59E0B,0xFFF97316,0xFFDC2626,0xFF7F1D1D};
+ static final int[] SNAKE_ICE={0xFFFFFFFF,0xFFBAE6FD,0xFF7DD3FC,0xFF0284C7};
+ static final int[] SNAKE_GALAXY={0xFF2E1065,0xFF4C1D95,0xFF7C3AED,0xFF1E1B4B};
  int raceFrameErrors=0,raceDrawErrors=0;int bestRacingCached=0;
  long lastTurnSoundMs=0,lastSteerSoundMs=0,lastSnakeHissSoundMs=0,lastPreySoundMs=0;
  boolean suppressCelebrateSound=false;LinkedList<Point> prevSnake=new LinkedList<>();long sLastStepMs=0;
@@ -1080,6 +1088,10 @@ public class MainActivity extends Activity{
  // ---------- v6.2 seasonal / events / leaderboard / story ----------
  /** 0 normal,1 winter,2 summer,3 monsoon,4 Ramadan,5 Eid,6 Friday */
  int seasonalKind(){
+  long nowMs=System.currentTimeMillis();
+  if(seasonalCache>=0&&nowMs-seasonalCacheAtMs<60000)return seasonalCache;
+  int result=computeSeasonalKind();seasonalCache=result;seasonalCacheAtMs=nowMs;return result;}
+ int computeSeasonalKind(){
   try{android.icu.util.IslamicCalendar ic=new android.icu.util.IslamicCalendar();
    int hm=ic.get(android.icu.util.Calendar.MONTH); //0-based: Ramadan=8, Shawwal=9, Dhu al-Hijjah=11
    int hd=ic.get(android.icu.util.Calendar.DAY_OF_MONTH);
@@ -2119,10 +2131,14 @@ public class MainActivity extends Activity{
      double env=Math.min(1,u*9)*(1-u*0.45);
      v=(Math.sin(phase)*0.62+Math.sin(phase*2)*0.34+Math.sin(phase*3)*0.18
        +lp*0.35)*env;break;}
-    case "horn":{ // dual-tone car horn
-     double env=Math.min(1,u*12)*Math.min(1,(1-u)*8);
-     v=(Math.sin(2*Math.PI*400*pitch*t)*0.42+Math.sin(2*Math.PI*500*pitch*t)*0.38
-      +Math.sin(2*Math.PI*800*pitch*t)*0.16)*env;break;}
+    case "horn":{ // dual-tone horn: two reeds + harmonics + breath
+     double env=Math.min(1,u*18)*Math.min(1,(1-u)*7);
+     lp+=0.28*(white-lp);
+     v=(Math.sin(2*Math.PI*392*pitch*t)*0.40
+      +Math.sin(2*Math.PI*494*pitch*t)*0.36
+      +Math.sin(2*Math.PI*784*pitch*t)*0.17
+      +Math.sin(2*Math.PI*988*pitch*t)*0.11
+      +Math.sin(2*Math.PI*1470*pitch*t)*0.045+lp*0.055)*env;break;}
     case "steer":{ // tyre squeak on hard steering
      double f=(1250+350*Math.sin(u*40))*pitch;
      phase+=2*Math.PI*f/rate;
@@ -2236,21 +2252,21 @@ public class MainActivity extends Activity{
   try{
    double kmh=raceKmh();
    double spd=Math.min(1,Math.max(0,kmh/240.0));
-   float vol=(float)((0.38+0.62*spd)*(effectVolume()/100.0));
+   float vol=(float)((0.30+0.55*spd+(rThrottle>0?0.08:0))*(effectVolume()/100.0));
    // pitch follows actual road speed; throttle adds a small lift
    float vehPitch=GARAGE_TYPE_CAT[garageTypeIdx()]==1?1.25f:
     GARAGE_TYPE_CAT[garageTypeIdx()]==2?0.72f:garageTypeIdx()==3?1.12f:1f;
-   float rate=(float)((0.58+1.05*spd+(rThrottle>0?0.07:rThrottle<0?-0.04:0))*vehPitch);
+   float rate=(float)((0.66+0.78*spd+(rThrottle>0?0.09:rThrottle<0?-0.07:0))*vehPitch);
    if(engineStreamId!=0){
     if(now-engineLastAdjustMs>=90){engineLastAdjustMs=now;
      premiumPool.setVolume(engineStreamId,vol,vol);
-     premiumPool.setRate(engineStreamId,Math.max(0.5f,Math.min(2f,rate)));}
+     premiumPool.setRate(engineStreamId,Math.max(0.55f,Math.min(1.65f,rate)));}
     return;}
    if(now-engineLastTryMs<450)return;engineLastTryMs=now;
    int id=premiumSoundId("engine_loop.wav");
    if(id==0||!premiumLoaded.contains(id))return; // retry next frames
    engineStreamId=premiumPool.play(id,vol,vol,2,-1,
-    Math.max(0.5f,Math.min(2f,rate)));
+    Math.max(0.55f,Math.min(1.65f,rate)));
    engineLastAdjustMs=now;
   }catch(Throwable e){engineStreamId=0;}}
  void stopEngineSound(){
@@ -2842,7 +2858,7 @@ public class MainActivity extends Activity{
   // open and its dismiss listener resumes it unchanged.
   pauseRow(box,holderDialog(holder),"▶","RESUME",
    t("খেলায় ফিরুন","Back to game"),"▶",true,()->{});
-  pauseSection(box,t("🎮 গেমের অপশন — বদলালে মনে থাকবে","🎮 Game options — changes are remembered"));
+  pauseSection(box,t("🎮 খেলার অপশন","🎮 Game options"));
   if("snake".equals(game)){
    String[] names={t("🐢 ধীর (Easy)","🐢 Slow (Easy)"),t("⚡ সাধারণ (Normal)","⚡ Normal"),t("🔥 দ্রুত (Hard)","🔥 Fast (Hard)"),t("💀 Extreme","💀 Extreme")};
    pauseRow(box,holderDialog(holder),"🎮","MODE",names[sSpeed],"▼",false,
@@ -3006,7 +3022,7 @@ public class MainActivity extends Activity{
         if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());
         showGameOptions(game);},()->showGameOptions(game)},true);});}
   }
-  pauseSection(box,t("📱 Display ও Sound","📱 Display & sound"));
+  pauseSection(box,t("📱 Screen ও Sound","📱 Screen & sound"));
   {boolean land=sp().getBoolean("landscape_"+game,false);
    pauseRow(box,holderDialog(holder),"📱","LANDSCAPE",
     land?t("চালু আছে ✅","On ✅"):t("বন্ধ আছে","Off"),land?"ON":"OFF",false,
@@ -5405,9 +5421,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   protected void onDraw(Canvas cv){super.onDraw(cv);float cell=(float)getWidth()/GRID;Paint p=snakePaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);cv.drawColor(0xFF02140C);
    // Dark premium arena in EVERY mode: top rows, food and snake stay
    // clearly visible; no pale background can wash them out.
-   int[][] mapCols={{0xFF06301F,0xFF04231A,0xFF02140C},
-    {0xFF713F12,0xFF451A03,0xFF1C0A00},{0xFF164E63,0xFF083344,0xFF02141C},
-    {0xFF1E1B4B,0xFF111827,0xFF020617},{0xFF334155,0xFF1E293B,0xFF0F172A}};
+int[][] mapCols=SNAKE_MAP_COLS;
    p.setShader(new LinearGradient(0,0,getWidth(),getHeight(),
     mapCols[Math.max(0,Math.min(4,sMap))],null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,getWidth(),getHeight(),dp(20),dp(20),p);p.setShader(null);
@@ -5549,7 +5563,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    float sFrac=(!animOn()||sPaused||sOver||!sRunning||prevSnake.isEmpty())?1f
     :Math.max(0f,Math.min(1f,(now-sLastStepMs)/(float)snakeIntervalMs()));
    int nSeg=snake.size();
-   float[] sx=new float[Math.max(1,nSeg)],sy=new float[Math.max(1,nSeg)];
+   if(snakeDrawX.length<nSeg){snakeDrawX=new float[nSeg+32];snakeDrawY=new float[nSeg+32];}float[] sx=snakeDrawX,sy=snakeDrawY;
    for(int i=0;i<nSeg;i++){Point cur=snake.get(i);
     Point pv=prevSnake.isEmpty()?cur:(i<prevSnake.size()?prevSnake.get(i):prevSnake.getLast());
     sx[i]=(pv.x+(cur.x-pv.x)*sFrac+0.5f)*cell;
@@ -5573,14 +5587,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      float wdt=cell*(0.88f-0.54f*t);
      int skinIdx=snakeSkinIdx();
      if(skinIdx==7)p.setColor(i%2==0?0xFF111827:0xFFF8FAFC);
-     else if(skinIdx==8){int[] rb={0xFFEF4444,0xFFF59E0B,0xFFFACC15,0xFF22C55E,0xFF3B82F6,0xFF8B5CF6};
-      p.setColor(rb[i%rb.length]);}
-     else if(skinIdx==9){int[] fire={0xFFFDE68A,0xFFF59E0B,0xFFF97316,0xFFDC2626,0xFF7F1D1D};
-      p.setColor(fire[i%fire.length]);}
-     else if(skinIdx==10){int[] ice={0xFFFFFFFF,0xFFBAE6FD,0xFF7DD3FC,0xFF0284C7};
-      p.setColor(ice[i%ice.length]);}
-     else if(skinIdx==11){int[] gal={0xFF2E1065,0xFF4C1D95,0xFF7C3AED,0xFF1E1B4B};
-      p.setColor(gal[i%gal.length]);}
+     else if(skinIdx==8){p.setColor(SNAKE_RAINBOW[i%SNAKE_RAINBOW.length]);}
+     else if(skinIdx==9){p.setColor(SNAKE_FIRE[i%SNAKE_FIRE.length]);}
+     else if(skinIdx==10){p.setColor(SNAKE_ICE[i%SNAKE_ICE.length]);}
+     else if(skinIdx==11){p.setColor(SNAKE_GALAXY[i%SNAKE_GALAXY.length]);}
      else if(skinIdx==6)p.setColor(blend(0xFF374151,0xFF05070D,t));
      else p.setColor(blend(skin[0],skin[1],t*0.75f));
      if(skinIdx>=5){p.setShadowLayer(dp(8),0,0,
@@ -5613,8 +5623,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setColor(0x33FFFFFF);
       cv.drawLine(cxp-px*wdt*0.30f,cyp-py*wdt*0.30f,
        cxp+px*wdt*0.30f,cyp+py*wdt*0.30f,p);}
-     p.setStyle(Paint.Style.FILL);p.setColor(0xCCFDE68A);
+     p.setStyle(Paint.Style.FILL);
+     int dSkin=snakeSkinIdx();
+     p.setColor(dSkin==11?0xFFFFFFFF:dSkin==9?0xFFFFF7ED:dSkin==10?0xFF075985:
+      dSkin==6?0xFFF8FAFC:0xCCFDE68A);
      cv.drawCircle((sx[i]+sx[i-1])/2f,(sy[i]+sy[i-1])/2f,Math.max(1.2f,cell*0.055f*(1-t*0.6f)),p);
+     if(dSkin==11&&i%3==0)cv.drawCircle((sx[i]+sx[i-1])/2f+px*wdt*0.22f,
+      (sy[i]+sy[i-1])/2f+py*wdt*0.22f,Math.max(1f,cell*0.035f),p);
      p.setStyle(Paint.Style.STROKE);}
     // head, oriented along neck -> head direction
     float hx=sx[0],hy=sy[0];
@@ -7310,7 +7325,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setStyle(Paint.Style.FILL);}
  void drawCar(Canvas cv,float cx,float cy,float w,float h,int color,boolean player){drawCar(cv,cx,cy,w,h,color,player,0);}
  void drawCar(Canvas cv,float cx,float cy,float w,float h,int color,boolean player,int variant){
-  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  Paint p=vehPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
   vehShadow(cv,p,cx+dp(3),cy+dp(4),w,h);
   // wheels tucked in arches (front pair steers visually with tilt via cx)
   float ww=w*0.17f,wh=h*0.155f;
@@ -7458,7 +7473,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   cv.drawLine(cx-w*0.30f,cy-h*0.44f,cx-w*0.34f,cy+h*0.30f,p);
   p.setStyle(Paint.Style.FILL);}
  void drawTruck(Canvas cv,float cx,float cy,float w,float h,int color){
-  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  Paint p=vehPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
   vehShadow(cv,p,cx+dp(3),cy+dp(4),w,h);
   float ww=w*0.15f,wh=h*0.10f;
   vehWheel(cv,p,cx-w*0.46f,cy-h*0.36f,ww,wh);
@@ -7530,7 +7545,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setColor(shade(color,0.55f));
   cv.drawRoundRect(cx-w*0.49f,cy-h*0.16f,cx+w*0.49f,cy-h*0.10f,dp(4),dp(4),p);}
  void drawMotorcycle(Canvas cv,float cx,float cy,float w,float h,int color){
-  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  Paint p=vehPaint;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
   vehShadow(cv,p,cx+dp(2),cy+dp(3),w,h);
   // tyres with tread + disc
   for(float wy:new float[]{-0.40f,0.40f}){
@@ -7656,12 +7671,22 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   float jitter=0.82f+((hsh>>>20)%40)/100f;      // 0.82..1.21 size variety
   float out=dp(26+((hsh>>>28)%30))*sc;          // varied distance from road
   float x=gx+sd*out;
-  int[] greens=seasonalKind()==1?new int[]{0xFF9DB8A6,0xFFB7C9BC,0xFF8AA695,0xFFC7D6CC,0xFFA9BFAE}:new int[]{0xFF3F6B4F,0xFF4A7A58,0xFF557F5E,0xFF2F5D46,0xFF6B8F71};
+  int[] greens=seasonalKind()==1?SCENERY_GREENS_WINTER:SCENERY_GREENS;
   int green=greens[(int)((hsh>>>34)%greens.length)];
   p.setStyle(Paint.Style.FILL);
   // soft ground shadow
   p.setColor(0x26000000);
   cv.drawOval(x-dp(20)*sc*jitter,sy-dp(4)*sc,x+dp(20)*sc*jitter,sy+dp(3)*sc,p);
+  if(sc>0.35f){ // grass tufts + tiny flowers ground every item
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   p.setStrokeWidth(Math.max(1f,dp(1.6f)*sc));p.setColor(green);
+   for(int gi=-2;gi<=2;gi++){float gx2=x+gi*dp(9)*sc;
+    cv.drawLine(gx2,sy,gx2-dp(3)*sc,sy-dp(9)*sc,p);
+    cv.drawLine(gx2,sy,gx2+dp(3)*sc,sy-dp(11)*sc,p);}
+   p.setStyle(Paint.Style.FILL);
+   if((hsh&3)!=0){p.setColor((hsh&1)==0?0xFFF2D38A:0xFFE8B4C8);
+    cv.drawCircle(x-dp(14)*sc,sy-dp(5)*sc,Math.max(1.2f,dp(2.4f)*sc),p);
+    cv.drawCircle(x+dp(16)*sc,sy-dp(4)*sc,Math.max(1.2f,dp(2.2f)*sc),p);}}
   switch(kind){
    case 0: case 1: { // round tree, varied canopy blobs
     p.setColor(0xFF6B4A2F);
@@ -7716,6 +7741,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     Path roof=new Path();roof.moveTo(x-hw-dp(5)*sc,sy-hh);
     roof.lineTo(x,sy-hh-dp(18)*sc*jitter);
     roof.lineTo(x+hw+dp(5)*sc,sy-hh);roof.close();cv.drawPath(roof,p);
+    p.setColor(0xFF8A6D4B); // chimney + garden path
+    cv.drawRect(x+hw*0.45f,sy-hh-dp(20)*sc,x+hw*0.68f,sy-hh-dp(6)*sc,p);
+    p.setColor(0xFFD6C7A8);
+    cv.drawOval(x-dp(9)*sc,sy-dp(3)*sc,x+dp(9)*sc,sy+dp(5)*sc,p);
     p.setColor(0xFF5D4A36);
     cv.drawRect(x-dp(5)*sc,sy-dp(15)*sc,x+dp(5)*sc,sy,p);
     if(seasonalKind()==1){p.setColor(0xF2FFFFFF);
@@ -8175,7 +8204,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +num(String.format(Locale.US,"%02d",s))+"."
    +num(String.valueOf(ds));} // tenths: no per-frame digit blur
  void hudPanelPath(Canvas cv,Paint p,float x,float y,float w,float h,float cut){
-  Path path=new Path();
+  Path path=hudPath;path.reset();
   path.moveTo(x+cut,y);path.lineTo(x+w-cut,y);path.lineTo(x+w,y+cut);
   path.lineTo(x+w,y+h-cut);path.lineTo(x+w-cut,y+h);path.lineTo(x+cut,y+h);
   path.lineTo(x,y+h-cut);path.lineTo(x,y+cut);path.close();
@@ -8192,7 +8221,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // map: player arrow sits in the player's real lane near the
   // bottom, traffic/coins ahead above it, behind below it (v4.9).
   boolean land=W>H;
-  float mx=dp(6),my=land?dp(50):dp(56),mw=land?dp(64):dp(80),mh=land?dp(88):dp(104);
+  float mx=dp(6),my=land?dp(50):dp(56),mw=land?dp(60):dp(76),mh=land?dp(82):dp(98);
   hudPanelPath(cv,p,mx,my,mw,mh,dp(12));
   float mapX=mx+dp(7),mapW=mw-dp(14),mapY=my+dp(6),mapH=mh-dp(46);
   p.setColor(0xFF1F2937);
@@ -8284,26 +8313,26 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setColor(0xFFFFD700);cv.drawCircle(pax,playerMapY,dp(9),p);
   p.setColor(0xFF047857);cv.drawCircle(pax,playerMapY,dp(7.5f),p);
   p.setColor(0xFFFFFFFF);
-  Path arrow=new Path();
+  Path arrow=racePath2;arrow.reset();
   arrow.moveTo(pax,playerMapY-dp(5.5f));
   arrow.lineTo(pax-dp(4),playerMapY+dp(4));
   arrow.lineTo(pax+dp(4),playerMapY+dp(4));arrow.close();cv.drawPath(arrow,p);
   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(15));
   p.setColor(0xFFFFFFFF);
   cv.drawText(num(rScore),mx+mw/2,my+mh-dp(24),p);
-  p.setTextSize(dp(8.5f));p.setColor(0xFFFFD700);
+  p.setColor(0xFFFFD700);
   String lifeTxt=lifeUnlimited()?"❤️∞":"❤️"+num(Math.max(0,1-rLivesUsed));
   String vehTxt=garageTypeNames()[garageTypeIdx()].replaceAll("^[^ ]+ ","");
-  cv.drawText(lifeTxt+" • "+vehTxt,mx+mw/2,my+mh-dp(10),p);
+  String footTxt=lifeTxt+" • "+vehTxt;float footTs=dp(8.5f);p.setTextSize(footTs);
+  while(footTs>dp(6)&&p.measureText(footTxt)>mw-dp(8)){footTs-=dp(0.5f);p.setTextSize(footTs);}
+  cv.drawText(footTxt,mx+mw/2,my+mh-dp(10),p);
   // top-centre TIME panel
-  float tw=Math.min(land?dp(138):dp(150),W*0.36f),tx=W/2-tw/2,ty=dp(5),th=land?dp(46):dp(62);
-  hudPanelPath(cv,p,tx,ty,tw,th,dp(18));
-  p.setTextSize(dp(9));p.setColor(0xFFFFD700);
-  cv.drawText("TIME",W/2,ty+dp(13),p);
+  float tw=Math.min(land?dp(124):dp(138),W*0.34f),tx=W/2-tw/2,ty=dp(5),th=land?dp(40):dp(54);
+  hudPanelPath(cv,p,tx,ty,tw,th,dp(16));
   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(land?dp(18):dp(22));p.setColor(0xFFFFFFFF);
-  cv.drawText(raceTimeText(),W/2,ty+(land?dp(31):dp(38)),p);
+  cv.drawText(raceTimeText(),W/2,ty+(land?dp(22):dp(28)),p);
   p.setTextSize(dp(9.5f));p.setColor(0xFFFDE68A);
-  cv.drawText(num(Math.max(rScore,bestRacingCached))+"  •  "+num((int)rDistance)+" m",W/2,ty+(land?dp(43):dp(55)),p);
+  cv.drawText(num(Math.max(rScore,bestRacingCached))+"  •  "+num((int)rDistance)+" m",W/2,ty+(land?dp(36):dp(47)),p);
   // Current bank truck distance, directly below TIME where it is
   // impossible to miss. Shown from 20 s before the scheduled drop
   // (40 s into the run) for the truck actually approaching.
@@ -8356,9 +8385,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    hudPanelPath(cv,p,bx2,by2,bw2,dp(34),dp(10));
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(12.5f));
    p.setTextAlign(Paint.Align.CENTER);
-   String line=rWanted>0?t("⭐ Wanted ","⭐ Wanted ")+rWanted
-     +t("  •  পালাতে বাকি ","  •  Escape in ")
-     +num(Math.max(0,(int)Math.ceil((1f-rEscapePct)*9)))+t(" সেকেন্ড","s")
+   String line=rWanted>0?"⭐ "+rWanted+"  •  "
+     +num(Math.max(0,(int)Math.ceil((1f-rEscapePct)*9)))+"s"
     :rRobProgress>0?t("💰 ডাকাতি চলছে…","💰 Robbery in progress…")
     :t("🚨 ডাকাত ধরুন…","🚨 Catch the robber…");
    p.setColor(0xFFFFFFFF);cv.drawText(line,W/2,by2+dp(15),p);
@@ -8374,11 +8402,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    hudPanelPath(cv,p,wx,wy,ww,dp(24),dp(9));
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));
    p.setColor(0xFFF87171);p.setTextAlign(Paint.Align.CENTER);
-   cv.drawText(t("⚠️ ⛽ Fuel কম!","⚠️ ⛽ FUEL LOW!"),W/2,wy+dp(16),p);}
+   cv.drawText(t("⚠️ ⛽ কম!","⚠️ ⛽ LOW!"),W/2,wy+dp(16),p);}
   // speedometer directly below the pause button (top-right stack:
   // pause -> speedometer -> coin -> nitro), so the bottom of the
   // road stays free — the horn button lives down there now.
-  float sr=land?dp(30):dp(44),scx=W-dp(6)-sr,scy=(land?dp(56):dp(64))+sr;
+  float sr=land?dp(28):dp(42),scx=W-dp(6)-sr,scy=(land?dp(56):dp(64))+sr;
   p.setShader(new RadialGradient(scx,scy,sr,
    new int[]{0xFF053B2A,0xFF021F16},null,Shader.TileMode.CLAMP));
   cv.drawCircle(scx,scy,sr,p);p.setShader(null);
@@ -8409,13 +8437,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setTextSize(dp(10));p.setColor(0xFFFFD700);
   cv.drawText("km/h",scx,scy+(land?dp(26):dp(35)),p);
   // coin pill under the speedometer
-  float cw=land?dp(68):dp(78),cx2=W-cw-dp(6),
+  float cw=land?dp(62):dp(72),cx2=W-cw-dp(6),
    cy2=scy+sr+dp(6);
   hudPanelPath(cv,p,cx2,cy2,cw,dp(26),dp(8));
   p.setTextSize(dp(16));p.setColor(0xFFFFFFFF);
   cv.drawText("🪙 "+num(rCoins),cx2+cw/2,cy2+dp(18),p);
   // NITRO / speed bar under the coin pill
-  float nw=land?dp(92):dp(118),nx=W-nw-dp(6),
+  float nw=land?dp(86):dp(108),nx=W-nw-dp(6),
    ny=cy2+dp(30);
   hudPanelPath(cv,p,nx,ny,nw,dp(21),dp(8));
   p.setTextSize(dp(11));p.setColor(0xFF7DD3FC);p.setTextAlign(Paint.Align.LEFT);
@@ -8440,7 +8468,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      (a,b)->Float.compare(rivalGapM(b),rivalGapM(a)));
     boolean compact=H<dp(600);
     float rowH=compact?dp(14):dp(16);
-    float pw2=dp(118),px2=W-pw2-dp(6),py2=ny+dp(25);
+    float pw2=dp(112),px2=land?W-pw2-dp(76):W-pw2-dp(6),py2=ny+dp(25);
     float ph2=dp(20)+rowH*(rivalSorted.size()+1)+dp(4);
     hudPanelPath(cv,p,px2,py2,pw2,ph2,dp(12));
     p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -8509,7 +8537,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(land){ // horizontal fuel: icon + bar + % in one row, no overlap
     p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(14));
     p.setColor(0xFFFFFFFF);cv.drawText("⛽",fpx+dp(6),fpy+dp(24),p);
-    float bx3=fpx+dp(30),bw3=dp(52);
+    float bx3=fpx+dp(28),bw3=dp(40);
     p.setColor(0xFF1F2937);
     cv.drawRoundRect(bx3,fpy+dp(11),bx3+bw3,fpy+dp(25),dp(6),dp(6),p);
     float fr2=Math.max(0f,Math.min(1f,rFuel/FUEL_MAX));
@@ -9454,9 +9482,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // right pedals: BRAKE (red) + GAS/Speed (green), tall like visualization
   Button brake=btn(t("⬢\nBRAKE","⬢\nBRAKE"),false);
   Button speed=btn(t("≫\nGAS","≫\nGAS"),true);
-  brake.setLayoutParams(new LinearLayout.LayoutParams(dp(72),isLandscape()?dp(68):dp(96)));
-  speed.setLayoutParams(new LinearLayout.LayoutParams(dp(72),isLandscape()?dp(78):dp(108)));
-  compactBtn(brake,104,16);compactBtn(speed,118,17);
+  int brakeH=isLandscape()?68:96,gasH=isLandscape()?78:108;
+  brake.setLayoutParams(new LinearLayout.LayoutParams(dp(72),dp(brakeH)));
+  speed.setLayoutParams(new LinearLayout.LayoutParams(dp(72),dp(gasH)));
+  compactBtn(brake,brakeH,16);compactBtn(speed,gasH,17);
   brake.setBackground(ripple(modernGrad(0xFF7F1D1D,0xFF450A0A,20,2,0xFFFFD700),0x66FFFFFF));
   brake.setTextColor(0xFFFFFFFF);
   speed.setBackground(ripple(modernGrad(0xFF059669,0xFF022C22,20,2,0xFFFFD700),0x66FFFFFF));
@@ -9470,18 +9499,22 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   View cg2=new View(this);cg2.setLayoutParams(new LinearLayout.LayoutParams(dp(10),1));
   controls.addView(cg2);controls.addView(speed);
   boardWrap.addView(controls);
-  // horn round button on the RIGHT, centred exactly above the
-  // Speed/GAS button (controls right margin 8 + GAS width 78 ->
-  // GAS centre is 47dp from the right edge; horn is 58 wide, so
-  // its right margin is 47-29=18dp; GAS top is 8+118=126dp from
-  // the bottom, horn sits just above it with a 10dp gap)
+  // Horn: separate round button centred exactly above GAS with a
+  // clear 12dp gap (v8.0 user screenshot: it sat ON the GAS button
+  // because compactBtn min-height made GAS taller than the layout
+  // height used here). Controls bottom margin is 14dp and GAS is
+  // gasH tall, so horn bottom margin = 14+gasH+12. GAS is 72dp
+  // wide with an 8dp edge margin, so its centre is 44dp from the
+  // edge; horn side margin = 44 - hornSize/2 centres it over GAS.
+  // Swapped landscape controls mirror both to the left edge.
   Button horn=btn("📯",true);
   boolean swapCtl=isLandscape()&&sp().getBoolean("landscape_swap",false);
-  FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(58),dp(58),
+  int hornSz=isLandscape()?46:58,hornSide=44-hornSz/2;
+  FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(hornSz),dp(hornSz),
    Gravity.BOTTOM|(swapCtl?Gravity.START:Gravity.END));
-  hlp.setMargins(swapCtl?dp(20):0,0,swapCtl?0:dp(20),isLandscape()?dp(100):dp(130));horn.setLayoutParams(hlp);
-  if(isLandscape()){hlp.width=dp(46);hlp.height=dp(46);compactBtn(horn,46,20);}
-  compactBtn(horn,58,24);horn.setPadding(0,0,0,dp(2));
+  hlp.setMargins(swapCtl?dp(hornSide):0,0,swapCtl?0:dp(hornSide),dp(14+gasH+12));
+  horn.setLayoutParams(hlp);
+  compactBtn(horn,hornSz,isLandscape()?20:24);horn.setPadding(0,0,0,dp(2));
   horn.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   horn.setElevation(dp(23));
   horn.setContentDescription(t("Horn — সামনের গাড়ি ফাঁকা Lane-এর দিকে সরে যাবে",

@@ -127,6 +127,8 @@ public class Views{
 
  /** Code-drawn premium game artwork (no flat stock-like tiles). */
  public static class GameArt extends View{
+  static final Paint ART_PAINT=new Paint(Paint.ANTI_ALIAS_FLAG);
+  static final Path ART_PATH=new Path();
   final String game;final int accent;
   public GameArt(Context c,String game,int accent){super(c);this.game=game;this.accent=accent;
    setContentDescription(game);}
@@ -238,7 +240,7 @@ public class Views{
    else if(type==29)color=0xFF006A4E;
    else if(type==30)color=0xFF0F766E;
    else if(type==31)color=0xFF4C1D95;
-   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   Paint p=ART_PAINT;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG);
    if(type>=14&&type<=19){ // bikes: elongated top/rear view, real proportions
     float h=w*1.02f;
     // shadow
@@ -279,7 +281,7 @@ public class Views{
      cv.drawRoundRect(cx-w*0.20f,cy-h*0.38f,cx+w*0.20f,cy-h*0.05f,w*0.10f,w*0.10f,p);
      cv.drawRoundRect(cx-w*0.26f,cy+h*0.02f,cx+w*0.26f,cy+h*0.34f,w*0.12f,w*0.12f,p);
     }else if(type==14){ // sports: pointed fairing
-     Path fair=new Path();fair.moveTo(cx,cy-h*0.46f);
+     Path fair=ART_PATH;fair.reset();fair.moveTo(cx,cy-h*0.46f);
      fair.quadTo(cx+w*0.30f,cy-h*0.20f,cx+w*0.22f,cy+h*0.10f);
      fair.lineTo(cx-w*0.22f,cy+h*0.10f);
      fair.quadTo(cx-w*0.30f,cy-h*0.20f,cx,cy-h*0.46f);fair.close();
@@ -418,7 +420,7 @@ public class Views{
    cv.drawRoundRect(cx-bodyW*0.58f,mirrorY,cx-bodyW*0.46f,mirrorY+h*0.13f,w*0.035f,w*0.035f,p);
    cv.drawRoundRect(cx+bodyW*0.46f,mirrorY,cx+bodyW*0.58f,mirrorY+h*0.13f,w*0.035f,w*0.035f,p);
    // body silhouette per type
-   Path body=new Path();
+   Path body=ART_PATH;body.reset();
    float roofHalf=bodyW*(type==2?0.40f:type==5?0.38f:type==1?0.37f:type==3?0.30f:type==4?0.34f:0.34f);
    float roofY=cy-h*(type==2?0.52f:type==5?0.50f:type==1?0.48f:type==3?0.42f:0.46f);
    float shoulderY=cy-h*(type==3?0.08f:type==4?0.02f:0.12f);
@@ -449,7 +451,7 @@ public class Views{
     for(int i=-2;i<=2;i++)cv.drawLine(cx+i*bodyW*0.16f,cy-h*0.05f,cx+i*bodyW*0.16f,cy+h*0.17f,p);
     p.setStyle(Paint.Style.FILL);
    }else{
-    Path win=new Path();
+    Path win=ART_PATH;win.reset();
     float winTop=roofY+h*0.07f,winBot=cy-h*(type==1?0.02f:type==2?0.10f:0.08f);
     float winHalf=bodyW*(type==2?0.35f:type==1?0.34f:type==3?0.27f:0.31f);
     win.moveTo(cx-winHalf,winTop);win.lineTo(cx+winHalf,winTop);
@@ -490,10 +492,15 @@ public class Views{
    // distinct vehicle details
    p.setTextAlign(Paint.Align.CENTER);
    if(origType==8){p.setColor(0xFFEF4444);cv.drawCircle(cx-w*0.16f,roofY-h*0.06f,w*0.07f,p);
-    p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.16f,roofY-h*0.06f,w*0.07f,p);}
+    p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.16f,roofY-h*0.06f,w*0.07f,p);
+    p.setColor(0xFF111827);p.setTextSize(w*0.15f);
+    cv.drawText("POLICE",cx,cy+h*0.20f,p);
+    p.setColor(0xFF1D4ED8);cv.drawRect(cx-bodyW*0.46f,cy+h*0.24f,cx+bodyW*0.46f,cy+h*0.30f,p);}
    else if(origType==9){p.setColor(0xFFFFD700);
     cv.drawRoundRect(cx-w*0.16f,roofY-h*0.14f,cx+w*0.16f,roofY-h*0.02f,w*0.03f,w*0.03f,p);
-    p.setColor(0xFF111827);p.setTextSize(w*0.11f);cv.drawText("TAXI",cx,roofY-h*0.045f,p);}
+    p.setColor(0xFF111827);p.setTextSize(w*0.11f);cv.drawText("TAXI",cx,roofY-h*0.045f,p);
+    for(int i=0;i<6;i++)if(i%2==0)cv.drawRect(cx-bodyW*0.45f+i*bodyW*0.15f,
+     cy+h*0.24f,cx-bodyW*0.30f+i*bodyW*0.15f,cy+h*0.32f,p);}
    else if(origType==10){p.setTextSize(w*0.30f);cv.drawText("✚",cx,cy+h*0.10f,p);}
    else if(origType==7){p.setColor(0xFF111827); // convertible open cabin + headrests
     cv.drawRoundRect(cx-bodyW*0.36f,roofY+h*0.04f,cx+bodyW*0.36f,cy-h*0.02f,w*0.05f,w*0.05f,p);
@@ -516,11 +523,6 @@ public class Views{
     cv.drawCircle(cx+bodyW*0.34f,cy+h*0.18f,w*0.035f,p);
     p.setColor(0xFFC0C6CE);cv.drawRoundRect(cx-bodyW*0.48f,cy+h*0.42f,
      cx+bodyW*0.48f,cy+h*0.50f,w*0.03f,w*0.03f,p);}
-   else if(origType==8){p.setColor(0xFF111827);p.setTextSize(w*0.15f);
-    cv.drawText("POLICE",cx,cy+h*0.20f,p);}
-   else if(origType==9){p.setColor(0xFF111827);
-    for(int i=0;i<6;i++)if(i%2==0)cv.drawRect(cx-bodyW*0.45f+i*bodyW*0.15f,
-     cy+h*0.24f,cx-bodyW*0.30f+i*bodyW*0.15f,cy+h*0.32f,p);}
    else if(origType>=26){p.setTextSize(w*0.34f);
     cv.drawText(origType==26?"👑":origType==27?"💡":origType==28?"🌈":
      origType==29?"🇧🇩":origType==30?"🌙":"🕌",cx,cy+h*0.02f,p);
@@ -537,6 +539,15 @@ public class Views{
    if(sticker>0){String[] st={"","🔥","🌙","🏆","🦁","🌈","⚡","🐯","🦅","💎"};
     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.24f);
     cv.drawText(st[Math.max(0,Math.min(9,sticker))],cx+bodyW*0.34f,roofY+h*0.10f,p);}
+   // chrome side trim + rear door seams (real-car detail)
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,w*0.014f));
+   p.setColor(Color.argb(150,255,255,255));
+   cv.drawLine(cx-bodyW*0.47f,cy+h*0.02f,cx-bodyW*0.47f,cy+h*0.34f,p);
+   cv.drawLine(cx+bodyW*0.47f,cy+h*0.02f,cx+bodyW*0.47f,cy+h*0.34f,p);
+   p.setColor(Color.argb(90,0,0,0));
+   cv.drawLine(cx-bodyW*0.38f,cy-h*0.02f,cx-bodyW*0.38f,cy+h*0.34f,p);
+   cv.drawLine(cx+bodyW*0.38f,cy-h*0.02f,cx+bodyW*0.38f,cy+h*0.34f,p);
+   p.setStyle(Paint.Style.FILL);
    // tail lights: shape differs by type
    float lightY=cy+h*(type==5?0.24f:0.13f);
    p.setColor(Color.argb(85,239,68,68));
