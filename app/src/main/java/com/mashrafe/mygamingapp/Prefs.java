@@ -2,8 +2,15 @@ package com.mashrafe.mygamingapp;
 import android.app.*;import android.content.*;import android.content.res.Configuration;import android.os.Build;
 import java.text.SimpleDateFormat;import java.util.*;
 public class Prefs{
- public static SharedPreferences sp(Context c){return c.getSharedPreferences("settings",Context.MODE_PRIVATE);}
- public static boolean bn(Context c){return sp(c).getBoolean("bn",true);}
+ private static SharedPreferences cachedSp;private static boolean cachedBn=true;
+ private static long bnCacheAtMs=0;
+ public static SharedPreferences sp(Context c){
+  if(cachedSp==null)cachedSp=c.getApplicationContext()
+   .getSharedPreferences("settings",Context.MODE_PRIVATE);
+  return cachedSp;}
+ public static boolean bn(Context c){long n=System.currentTimeMillis();
+  if(n-bnCacheAtMs>800){bnCacheAtMs=n;cachedBn=sp(c).getBoolean("bn",true);}
+  return cachedBn;}
  public static String themeRaw(Context c){return sp(c).getString("theme","dark");}
  public static String theme(Context c){String t=themeRaw(c);
   if("system".equals(t)){int night=c.getResources().getConfiguration().uiMode

@@ -73,9 +73,14 @@ public class Gold{
  public static long codeExpiryDays(String username,String code){
   long[] d=decodeCode(username,code,java.time.LocalDate.now().toEpochDay());
   return d==null?-1:d[0];}
- private static String deviceTag(Context c){try{String id=Settings.Secure.getString(c.getContentResolver(),Settings.Secure.ANDROID_ID);
+ private static String cachedDeviceTag=null;
+ private static boolean cachedGold=false;private static long goldCacheAtMs=0;
+ static void invalidateCache(){goldCacheAtMs=0;}
+ private static String deviceTag(Context c){
+  if(cachedDeviceTag!=null)return cachedDeviceTag;
+  try{String id=Settings.Secure.getString(c.getContentResolver(),Settings.Secure.ANDROID_ID);
   if(id==null||id.isEmpty())return "";byte[] h=java.security.MessageDigest.getInstance("SHA-256").digest(("mygamingapp-device:"+id).getBytes(StandardCharsets.UTF_8));
-  StringBuilder sb=new StringBuilder();for(int i=0;i<8;i++)sb.append(String.format("%02x",h[i]));return sb.toString();}catch(Exception e){return "";}}
+  StringBuilder sb=new StringBuilder();for(int i=0;i<8;i++)sb.append(String.format("%02x",h[i]));cachedDeviceTag=sb.toString();return cachedDeviceTag;}catch(Exception e){return "";}}
  private static boolean deviceOk(Context c){String tag=deviceTag(c);if(tag.isEmpty())return true;
   String stored=Prefs.sp(c).getString("gold_device","");if(stored.isEmpty()){Prefs.sp(c).edit().putString("gold_device",tag).apply();return true;}
   return stored.equals(tag);}
@@ -137,7 +142,14 @@ public class Gold{
     .putLong("gold_lock_set_elapsed",SystemClock.elapsedRealtime())
     .putLong("gold_lock_duration_ms",wait);}
   ed.commit();}
- public static boolean isGold(Context c){if(!deviceOk(c))return false;
+ public static boolean isGold(Context c){
+  // v10.4 perf: was ~50 calls/frame, each doing Settings IPC +
+  // SHA-256 + regex — the main hang. Cache 3 s; activate/deactivate
+  // invalidate immediately.
+  long now=System.currentTimeMillis();
+  if(now-goldCacheAtMs<3000)return cachedGold;
+  boolean r=computeIsGold(c);cachedGold=r;goldCacheAtMs=now;return r;}
+ private static boolean computeIsGold(Context c){if(!deviceOk(c))return false;
   migrateLegacy(c);migrateTier(c);
   String u=normalizeUsername(Prefs.sp(c).getString("gold_username",""));
   if(u.isEmpty()||isRevoked(u)||!proofOk(c))return false;
@@ -152,7 +164,7 @@ public class Gold{
  public static long remainingDays(Context c){long e=expiryDays(c);return e<0?Long.MIN_VALUE:e-effectiveToday(c);}
  public static String expiryIso(Context c){long e=expiryDays(c);return e<0?"":java.time.LocalDate.ofEpochDay(e).toString();}
  public static boolean isExpired(Context c){long e=expiryDays(c);return e>=0&&e<effectiveToday(c);}
- public static boolean activateUsername(Context c,String username,String code){
+ public static boolean activateUsername(Context c,String username,String code){invalidateCache();
   if(activationLockMillis(c)>0)return false;String u=normalizeUsername(username);
   migrateLegacy(c);
   // One-time use: a consumed code never activates again on this device.
@@ -176,7 +188,7 @@ public class Gold{
    .putString("gold_proof",activationProof(c,u,exp,tier))
    .putString("gold_consumed_codes",stored).remove("gold_code")
    .putString("gold_device",deviceTag(c)).commit();}
- public static void deactivate(Context c){
+ public static void deactivate(Context c){invalidateCache();
   // Consumed-code hashes stay, so the same one-time code cannot be reused.
   Prefs.sp(c).edit().remove("gold_username").remove("gold_code").remove("gold_device")
    .remove("gold_expiry_days").remove("gold_tier").remove("gold_proof").remove("gold_requested").commit();}

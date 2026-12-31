@@ -129,6 +129,30 @@ public class Views{
  /** Code-drawn premium game artwork (no flat stock-like tiles). */
  public static class GameArt extends View{
   static final Paint ART_PAINT=new Paint(Paint.ANTI_ALIAS_FLAG);
+  // v10.4 perf: unit-space gradients cached per colour, repositioned
+  // with a local matrix — no shader/array allocation per car per frame.
+  static final java.util.HashMap<Long,Shader> SHADER_CACHE=new java.util.HashMap<>();
+  static final Matrix SHADER_MTX=new Matrix();
+  static Shader bodyShader(int color,int kind,float x0,float y0,float sx,float sy){
+   long key=((long)color<<3)|kind;Shader sh=SHADER_CACHE.get(key);
+   if(sh==null){
+    if(kind==0)sh=new LinearGradient(0,0,1,0,
+     new int[]{shade(color,0.45f),blend(color,0xFFFFFFFF,0.45f),color,shade(color,0.4f)},
+     new float[]{0f,0.35f,0.7f,1f},Shader.TileMode.CLAMP);
+    else if(kind==1)sh=new LinearGradient(0,0,0,1,
+     new int[]{blend(color,0xFFFFFFFF,0.25f),shade(color,0.7f)},null,Shader.TileMode.CLAMP);
+    else if(kind==2)sh=new RadialGradient(0,0,1,
+     new int[]{blend(color,0xFFFFFFFF,0.7f),color,shade(color,0.45f)},null,Shader.TileMode.CLAMP);
+    else if(kind==3)sh=new LinearGradient(0,0,1,0,
+     new int[]{shade(color,0.5f),blend(color,0xFFFFFFFF,0.55f),color,shade(color,0.45f)},
+     new float[]{0f,0.35f,0.7f,1f},Shader.TileMode.CLAMP);
+    else sh=new LinearGradient(0,0,1,0,
+     new int[]{shade(color,0.5f),blend(color,0xFFFFFFFF,0.35f),color,shade(color,0.45f)},
+     new float[]{0f,0.3f,0.7f,1f},Shader.TileMode.CLAMP);
+    if(SHADER_CACHE.size()>256)SHADER_CACHE.clear();
+    SHADER_CACHE.put(key,sh);}
+   SHADER_MTX.setScale(sx,sy);SHADER_MTX.postTranslate(x0,y0);
+   sh.setLocalMatrix(SHADER_MTX);return sh;}
   static final Path ART_PATH=new Path();
   final String game;final int accent;
   public GameArt(Context c,String game,int accent){super(c);this.game=game;this.accent=accent;
@@ -307,9 +331,7 @@ public class Views{
     cv.drawRoundRect(cx-barHalf-w*0.01f,barY-h*0.085f,cx-barHalf+w*0.07f,barY-h*0.035f,w*0.02f,w*0.02f,p);
     cv.drawRoundRect(cx+barHalf-w*0.07f,barY-h*0.085f,cx+barHalf+w*0.01f,barY-h*0.035f,w*0.02f,w*0.02f,p);
     // fuel tank / scooter body
-    p.setShader(new LinearGradient(cx-w*0.25f,cy,cx+w*0.25f,cy,
-     new int[]{shade(color,0.45f),blend(color,0xFFFFFFFF,0.45f),color,shade(color,0.4f)},
-     new float[]{0f,0.35f,0.7f,1f},Shader.TileMode.CLAMP));
+    p.setShader(bodyShader(color,0,cx-w*0.25f,cy,w*0.5f,1f));
     if(type==16){ // scooter: leg shield + floorboard + rounded rear
      cv.drawRoundRect(cx-w*0.20f,cy-h*0.38f,cx+w*0.20f,cy-h*0.05f,w*0.10f,w*0.10f,p);
      cv.drawRoundRect(cx-w*0.26f,cy+h*0.02f,cx+w*0.26f,cy+h*0.34f,w*0.12f,w*0.12f,p);
@@ -333,13 +355,11 @@ public class Views{
     cv.drawLine(cx-w*0.12f,cy+h*0.10f,cx-w*0.30f,cy+h*0.30f,p);
     cv.drawLine(cx+w*0.12f,cy+h*0.10f,cx+w*0.30f,cy+h*0.30f,p);
     p.setStyle(Paint.Style.FILL);
-    p.setShader(new LinearGradient(cx,cy-h*0.22f,cx,cy+h*0.16f,
-     new int[]{blend(color,0xFFFFFFFF,0.25f),shade(color,0.7f)},null,Shader.TileMode.CLAMP));
+    p.setShader(bodyShader(color,1,cx,cy-h*0.22f,1f,h*0.38f));
     cv.drawRoundRect(cx-w*0.20f,cy-h*0.20f,cx+w*0.20f,cy+h*0.14f,w*0.10f,w*0.10f,p);
     p.setShader(null);
     // helmet with visor stripe (small, not a chick head)
-    p.setShader(new RadialGradient(cx-w*0.05f,cy-h*0.34f,w*0.20f,
-     new int[]{blend(color,0xFFFFFFFF,0.7f),color,shade(color,0.45f)},null,Shader.TileMode.CLAMP));
+    p.setShader(bodyShader(color,2,cx-w*0.05f,cy-h*0.34f,w*0.20f,w*0.20f));
     cv.drawCircle(cx,cy-h*0.28f,w*0.155f,p);p.setShader(null);
     p.setColor(0xFF0B2237);
     cv.drawRoundRect(cx-w*0.14f,cy-h*0.34f,cx+w*0.14f,cy-h*0.27f,w*0.04f,w*0.04f,p);
@@ -392,16 +412,12 @@ public class Views{
     cv.drawRoundRect(cx-w*0.52f,cy+h*0.22f,cx-w*0.34f,cy+h*0.54f,w*0.05f,w*0.05f,p);
     cv.drawRoundRect(cx+w*0.34f,cy+h*0.22f,cx+w*0.52f,cy+h*0.54f,w*0.05f,w*0.05f,p);
     if(type==21){ // tanker: round tank
-     p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
-      new int[]{shade(color,0.5f),blend(color,0xFFFFFFFF,0.55f),color,shade(color,0.45f)},
-      new float[]{0f,0.35f,0.7f,1f},Shader.TileMode.CLAMP));
+     p.setShader(bodyShader(color,3,cx-w/2,cy,w,1f));
      cv.drawOval(cx-w*0.48f,cy-h*0.48f,cx+w*0.48f,cy+h*0.40f,p);p.setShader(null);
      p.setColor(0xFFFFFFFF);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.24f);
      cv.drawText("⛽",cx,cy+h*0.08f,p);
     }else{
-     p.setShader(new LinearGradient(cx-w/2,cy,cx+w/2,cy,
-      new int[]{shade(color,0.5f),blend(color,0xFFFFFFFF,0.35f),color,shade(color,0.45f)},
-      new float[]{0f,0.3f,0.7f,1f},Shader.TileMode.CLAMP));
+     p.setShader(bodyShader(color,4,cx-w/2,cy,w,1f));
      cv.drawRoundRect(cx-w*0.50f,cy-h*0.50f,cx+w*0.50f,cy+h*0.42f,w*0.05f,w*0.05f,p);
      p.setShader(null);
      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,w*0.018f));
