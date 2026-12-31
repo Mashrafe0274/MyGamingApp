@@ -224,6 +224,8 @@ public class Views{
    cv.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(16),dp(16),p);p.setStyle(Paint.Style.FILL);
   }
   static void drawCar(Canvas cv,float cx,float cy,float w,int color,int type,int design,int sticker){
+   drawCar(cv,cx,cy,w,color,type,design,sticker,"");}
+  static void drawCar(Canvas cv,float cx,float cy,float w,int color,int type,int design,int sticker,String plate){
    int origType=type;
    // identity vehicles keep their real colours
    if(type==8||type==18)color=0xFFF8FAFC;
@@ -317,7 +319,11 @@ public class Views{
     p.setColor(0xFFEF4444);
     cv.drawRoundRect(cx-w*0.11f,cy+h*0.34f,cx+w*0.11f,cy+h*0.42f,w*0.03f,w*0.03f,p);
     p.setColor(0xFFFFFFFF);
-    cv.drawRoundRect(cx-w*0.13f,cy+h*0.44f,cx+w*0.13f,cy+h*0.53f,w*0.02f,w*0.02f,p);
+    cv.drawRoundRect(cx-w*0.16f,cy+h*0.44f,cx+w*0.16f,cy+h*0.53f,w*0.02f,w*0.02f,p);
+    if(plate!=null&&!plate.isEmpty()){p.setColor(0xFF111827);
+     p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
+     p.setTextSize(w*0.075f);cv.drawText(plate,cx,cy+h*0.505f,p);
+     p.setTypeface(Typeface.DEFAULT);}
     // type details
     if(type==15){p.setColor(shade(color,0.6f)); // cruiser saddlebags
      cv.drawRoundRect(cx-w*0.44f,cy+h*0.14f,cx-w*0.24f,cy+h*0.38f,w*0.05f,w*0.05f,p);
@@ -385,6 +391,11 @@ public class Views{
     cv.drawRoundRect(cx-w*0.48f,cy+h*0.32f,cx-w*0.28f,cy+h*0.42f,w*0.03f,w*0.03f,p);
     cv.drawRoundRect(cx+w*0.28f,cy+h*0.32f,cx+w*0.48f,cy+h*0.42f,w*0.03f,w*0.03f,p);
     p.setColor(0xFF111827);cv.drawRect(cx-w*0.50f,cy+h*0.44f,cx+w*0.50f,cy+h*0.52f,p);
+    if(plate!=null&&!plate.isEmpty()){p.setColor(0xFFFFFFFF);
+     cv.drawRoundRect(cx-w*0.17f,cy+h*0.445f,cx+w*0.17f,cy+h*0.515f,w*0.02f,w*0.02f,p);
+     p.setColor(0xFF111827);p.setTextAlign(Paint.Align.CENTER);
+     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(w*0.075f);
+     cv.drawText(plate,cx,cy+h*0.50f,p);p.setTypeface(Typeface.DEFAULT);}
     return;}
    // map new cars onto distinct silhouettes
    type=origType==1?1:origType==2?2:origType==3||origType==12?3:
@@ -448,7 +459,8 @@ public class Views{
     cv.drawPath(win,p);p.setShader(null);
     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
     p.setStrokeWidth(w*0.028f);p.setColor(Color.argb(150,255,255,255));
-    cv.drawLine(cx-winHalf*0.75f,winTop+h*0.05f,cx-winHalf*0.15f,winBot-h*0.04f,p);
+    float goff=((origType*37)%5-2)*w*0.03f;
+    cv.drawLine(cx-winHalf*0.75f+goff,winTop+h*0.05f,cx-winHalf*0.15f+goff,winBot-h*0.04f,p);
     p.setStyle(Paint.Style.FILL);
     if(type==2){p.setColor(0xFF111827); // SUV roof rails + spare-wheel hint
      cv.drawRoundRect(cx-bodyW*0.38f,roofY-h*0.035f,cx-bodyW*0.29f,roofY+h*0.08f,w*0.025f,w*0.025f,p);
@@ -555,6 +567,10 @@ public class Views{
    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,w*0.012f));p.setColor(0xFFFFD700);
    cv.drawRoundRect(cx-w*0.16f,cy+h*0.24f,cx+w*0.16f,cy+h*0.38f,w*0.025f,w*0.025f,p);
    p.setStyle(Paint.Style.FILL);
+   if(plate!=null&&!plate.isEmpty()){p.setColor(0xFFFFF3C4);
+    p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
+    p.setTextSize(w*0.085f);cv.drawText(plate,cx,cy+h*0.345f,p);
+    p.setTypeface(Typeface.DEFAULT);}
   }
  }
  public static class CarPreview extends View{

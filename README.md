@@ -2,10 +2,14 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 7.7 (versionCode 68)
+- **Version:** 7.8 (versionCode 69)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
+
+## v7.8 highlights
+- 📱 Landscape panels/text boxes much smaller in all games (compact HUD, minimap, TIME, speedometer, coin/NITRO, banners, Snake/Tic Tac Toe info) while buttons stay comfortable; no back button in landscape, no overlap, road/board clear in landscape and portrait.
+- 🚗 Car polish: name plate once, realistic traffic motorcycle, no white box outline, small Wanted banner with thin bar, police capped size with siren glow, smaller coins/pickups, horn clear of GAS, steering/pedals not cut, direction-only indicators, brake light, nitro flame, coin/overtake popups, fuel-low warning, Life + vehicle name in minimap panel, varied traffic plates/glass, grounded shadows/wheels, parallax scenery, season-matched roadside, bigger animals.
 
 ## v7.7 highlights
 - 🐛 Big bug-fix + simplification round: only the game screen can be landscape (whole app returns to portrait on exit; setup toggle no longer rotates the setup), landscape HUD/banner/dialog no-overlap stacking, compact wrapped event banners, police visible with fair escape/catch, hitboxes match drawn vehicles (motorcycle narrow, truck/bank big), tilt uses the landscape axis, Snake combo/event deadlines fixed (long timestamps, pause-shifted), placeFood bounded.

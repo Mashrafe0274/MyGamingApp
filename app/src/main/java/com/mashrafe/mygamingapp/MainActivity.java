@@ -6445,7 +6445,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // Slim HUD only — score stays clear (Snake has no Hint).
   LinearLayout scoreCard=hudPanel(8,3);
   ((LinearLayout.LayoutParams)scoreCard.getLayoutParams()).setMargins(0,0,0,dp(4));
-  snakeScoreTv=tv(snakeScoreText(),17,hudAccent(),true);snakeScoreTv.setSingleLine(false);
+  snakeScoreTv=tv(snakeScoreText(),isLandscape()?13:15,hudAccent(),true);snakeScoreTv.setSingleLine(false);
   snakeScoreTv.setEllipsize(null);snakeScoreTv.setMaxLines(2);
   snakeScoreTv.setGravity(Gravity.CENTER);scoreCard.addView(snakeScoreTv);l.addView(scoreCard);
   LinearLayout boardFrame=card();boardFrame.setPadding(dp(4),dp(4),dp(4),dp(4));
@@ -6592,9 +6592,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    ?"🏆 "+(p1.isEmpty()?t("খেলোয়াড় ১","Player 1"):p1)+" "+num(tttTourYou)
     +" : "+num(tttTourComp)+" "+(p2.isEmpty()?t("খেলোয়াড় ২","Player 2"):p2)
     +t("  •  ড্র ","  •  Draws ")+num(tttTourDraw)
-   :t("🏆 সেরা (জয়) ","🏆 Best (Wins) ")+num(sp().getInt("ttt_wins",0))
-   +" • "+t("হার ","Losses ")+num(sp().getInt("ttt_losses",0))
-   +" • "+t("ড্র ","Draws ")+num(sp().getInt("ttt_draws",0));
+   :"🏆 "+num(sp().getInt("ttt_wins",0))+"W • "+num(sp().getInt("ttt_losses",0))
+   +"L • "+num(sp().getInt("ttt_draws",0))+"D";
   if(tttOver){
    if(tttWinner==0)return t("🤝 ড্র!  ","🤝 Draw!  ")+series;
    // Winner label follows who actually held that mark this round:
@@ -6745,7 +6744,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   compactTitle(l,"❌⭕ Tic Tac Toe",()->showGames());
   LinearLayout hud=hudPanel(8,3);
   ((LinearLayout.LayoutParams)hud.getLayoutParams()).setMargins(0,0,0,dp(4));
-  tttInfoTv=tv(tttInfoText(),17,hudAccent(),true);tttInfoTv.setSingleLine(false);
+  tttInfoTv=tv(tttInfoText(),isLandscape()?13:15,hudAccent(),true);tttInfoTv.setSingleLine(false);
   tttInfoTv.setEllipsize(null);tttInfoTv.setMaxLines(2);tttInfoTv.setGravity(Gravity.CENTER);
   hud.addView(tttInfoTv);l.addView(hud);
   LinearLayout boardFrame=card();boardFrame.setPadding(dp(5),dp(5),dp(5),dp(5));
@@ -7702,7 +7701,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   float jitter=0.82f+((hsh>>>20)%40)/100f;      // 0.82..1.21 size variety
   float out=dp(26+((hsh>>>28)%30))*sc;          // varied distance from road
   float x=gx+sd*out;
-  int[] greens={0xFF3F6B4F,0xFF4A7A58,0xFF557F5E,0xFF2F5D46,0xFF6B8F71};
+  int[] greens=seasonalKind()==1?new int[]{0xFF9DB8A6,0xFFB7C9BC,0xFF8AA695,0xFFC7D6CC,0xFFA9BFAE}:new int[]{0xFF3F6B4F,0xFF4A7A58,0xFF557F5E,0xFF2F5D46,0xFF6B8F71};
   int green=greens[(int)((hsh>>>34)%greens.length)];
   p.setStyle(Paint.Style.FILL);
   // soft ground shadow
@@ -7764,9 +7763,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     roof.lineTo(x+hw+dp(5)*sc,sy-hh);roof.close();cv.drawPath(roof,p);
     p.setColor(0xFF5D4A36);
     cv.drawRect(x-dp(5)*sc,sy-dp(15)*sc,x+dp(5)*sc,sy,p);
-    p.setColor(0xCCF2D38A);
-    cv.drawRect(x-hw+dp(6)*sc,sy-hh+dp(6)*sc,x-hw+dp(15)*sc,sy-hh+dp(15)*sc,p);
-    cv.drawRect(x+hw-dp(15)*sc,sy-hh+dp(6)*sc,x+hw-dp(6)*sc,sy-hh+dp(15)*sc,p);
+    if(seasonalKind()==1){p.setColor(0xF2FFFFFF);
+     cv.drawOval(x-hw-dp(6)*sc,sy-hh-dp(20)*sc,x+hw+dp(6)*sc,sy-hh-dp(8)*sc,p);}
+    for(int wi=0;wi<4;wi++){float wx=x-hw+dp(5+wi*13)*sc;
+     p.setColor(((hsh>>>(wi*3+2))%3)==0?0xFF334155:0xCCF2D38A);
+     cv.drawRect(wx,sy-hh+dp(6)*sc,wx+dp(8)*sc,sy-hh+dp(15)*sc,p);
+     p.setColor(0xFF5D4A36);
+     cv.drawRect(wx+dp(3.5f)*sc,sy-hh+dp(6)*sc,wx+dp(4.5f)*sc,sy-hh+dp(15)*sc,p);}
     break;}
    case 6: { // rocks
     p.setColor(0xFF8A9299);
@@ -7817,7 +7820,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     else if(rMap==4)animal=new String[]{"🐐","🦅","🐑"}[(int)((hsh>>>16)%3)];
     else animal=new String[]{"🦆","🐈","🦋","🐇"}[(int)((hsh>>>16)%4)];
     p.setTextAlign(Paint.Align.CENTER);
-    p.setTextSize(dp(30)*sc*jitter);
+    p.setTextSize(Math.max(dp(17),dp(44)*sc*jitter));
     float hop=animOn()?Math.abs((float)Math.sin(System.currentTimeMillis()/420.0+seg))*dp(3)*sc:0;
     cv.drawText(animal,x,sy-hop,p);
     break;}
@@ -7825,7 +7828,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   }
   // occasional birds flying across sky (lightweight, off-road)
   if(seg%7==0&&sd>0){p.setTextAlign(Paint.Align.CENTER);
-   p.setTextSize(dp(15)*Math.max(0.5f,sc));
+   p.setTextSize(dp(18)*Math.max(0.6f,sc));
    float bx2=x-dp(60)*sc+((System.currentTimeMillis()/28+seg*37)%Math.max(60,dp(120)*sc));
    cv.drawText(seasonalKind()==1?"🦉":"🕊️",bx2,sy-dp(120)*sc,p);}}
  String[] raceControlNames(){return new String[]{
@@ -7895,9 +7898,34 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    p.setShader(new RadialGradient(cx-w*0.08f,cy-h*0.34f,w*0.34f,
     new int[]{blend(color,0xFFFFFFFF,0.65f),color,shade(color,0.45f)},
     null,Shader.TileMode.CLAMP));
-   cv.drawCircle(cx,cy-h*0.24f,w*0.27f,p);p.setShader(null);
+   cv.drawCircle(cx,cy-h*0.24f,w*0.21f,p);p.setShader(null);
+   p.setColor(0xFF0B2237);cv.drawRoundRect(cx-w*0.18f,cy-h*0.30f,cx+w*0.18f,cy-h*0.23f,w*0.04f,w*0.04f,p);
+   p.setColor(0xFF05080D); // rear tyre + tread, grounded
+   cv.drawRoundRect(cx-w*0.11f,cy+h*0.28f,cx+w*0.11f,cy+h*0.56f,w*0.09f,w*0.09f,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,w*0.02f));
+   p.setColor(0xFF4B5563);
+   for(int i=0;i<4;i++){float yy=cy+h*(0.34f+i*0.055f);
+    cv.drawLine(cx-w*0.08f,yy,cx+w*0.08f,yy,p);}
+   p.setStyle(Paint.Style.FILL);
+   p.setColor(0xFF111827); // mirrors
+   cv.drawRoundRect(cx-w*0.54f,cy-h*0.20f,cx-w*0.40f,cy-h*0.10f,w*0.03f,w*0.03f,p);
+   cv.drawRoundRect(cx+w*0.40f,cy-h*0.20f,cx+w*0.54f,cy-h*0.10f,w*0.03f,w*0.03f,p);
+   p.setColor(0xFFBAE6FD);
+   cv.drawRoundRect(cx-w*0.51f,cy-h*0.175f,cx-w*0.43f,cy-h*0.125f,w*0.02f,w*0.02f,p);
+   cv.drawRoundRect(cx+w*0.43f,cy-h*0.175f,cx+w*0.51f,cy-h*0.125f,w*0.02f,w*0.02f,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   p.setStrokeWidth(w*0.06f);p.setColor(0xFF9CA3AF); // exhaust
+   cv.drawLine(cx+w*0.16f,cy+h*0.24f,cx+w*0.30f,cy+h*0.44f,p);
+   p.setStyle(Paint.Style.FILL);p.setColor(0xFF111827);
+   cv.drawCircle(cx+w*0.30f,cy+h*0.44f,w*0.045f,p);
    p.setColor(0xFFEF4444);
    cv.drawRoundRect(cx-w*0.13f,cy+h*0.30f,cx+w*0.13f,cy+h*0.40f,w*0.04f,w*0.04f,p);
+   p.setColor(0xFFFFFFFF);
+   cv.drawRoundRect(cx-w*0.15f,cy+h*0.42f,cx+w*0.15f,cy+h*0.52f,w*0.02f,w*0.02f,p);
+   p.setColor(0xFF111827);p.setTextAlign(Paint.Align.CENTER);
+   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(w*0.075f);
+   cv.drawText(trafficPlate(color,variant),cx,cy+h*0.495f,p);
+   p.setTypeface(Typeface.DEFAULT);
    drawRearIndicator(cv,cx,cy,w,h,indDir,indBlink);return;}
   if(type==3){ // BANK truck: unique oversized emerald + gold vault
    // Wide dual rear wheels: no ordinary vehicle has this stance.
@@ -8099,7 +8127,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   win.close();cv.drawPath(win,p);p.setShader(null);
   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
   p.setStrokeWidth(w*0.035f);p.setColor(0x88FFFFFF);
-  cv.drawLine(cx-w*0.24f,cy-h*0.40f,cx-w*0.02f,cy-h*0.22f,p);
+  float goff=((color>>>7)%5-2)*w*0.045f;
+  cv.drawLine(cx-w*0.24f+goff,cy-h*0.40f,cx-w*0.02f+goff,cy-h*0.22f,p);
   p.setStyle(Paint.Style.FILL);
   if(player&&(variant==2||variant==5)){
    // SUV/Pickup: taller cabin hint above the standard rear body
@@ -8160,11 +8189,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   p.setColor(0xFFFFD700);
   cv.drawRoundRect(cx-w*0.17f,cy+h*0.23f,cx+w*0.17f,cy+h*0.385f,w*0.025f,w*0.025f,p);
   p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(w*0.105f);
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(w*0.085f);
   p.setColor(0xFFFFF3C4);
-  cv.drawText(player?carPlateName():"BD",cx,cy+h*0.345f,p);
+  cv.drawText(player?carPlateName():trafficPlate(color,variant),cx,cy+h*0.345f,p);
   p.setTypeface(Typeface.DEFAULT);
   drawRearIndicator(cv,cx,cy,w,h,indDir,indBlink);}
+ String trafficPlate(int color,int variant){
+  String[] pre={"DHAKA","CTG","KHULNA","RAJSHAHI","SYLHET","BARISHAL"};
+  int hsh=Math.abs(color*31+variant*7919);
+  return pre[hsh%pre.length]+"-"+num(10+hsh%89)+"-"+num(1000+hsh%9000);}
  void drawRearIndicator(Canvas cv,float cx,float cy,float w,float h,
   int dir,boolean blink){
   if(dir==0||!blink)return;
@@ -8204,9 +8237,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // map: player arrow sits in the player's real lane near the
   // bottom, traffic/coins ahead above it, behind below it (v4.9).
   boolean land=W>H;
-  float mx=dp(8),my=land?dp(52):dp(58),mw=land?dp(76):dp(92),mh=land?dp(96):dp(118);
+  float mx=dp(6),my=land?dp(50):dp(56),mw=land?dp(64):dp(80),mh=land?dp(88):dp(104);
   hudPanelPath(cv,p,mx,my,mw,mh,dp(12));
-  float mapX=mx+dp(10),mapW=mw-dp(20),mapY=my+dp(8),mapH=mh-dp(48);
+  float mapX=mx+dp(7),mapW=mw-dp(14),mapY=my+dp(6),mapH=mh-dp(46);
   p.setColor(0xFF1F2937);
   cv.drawRoundRect(mapX,mapY,mapX+mapW,mapY+mapH,dp(6),dp(6),p);
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
@@ -8300,54 +8333,52 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   arrow.moveTo(pax,playerMapY-dp(5.5f));
   arrow.lineTo(pax-dp(4),playerMapY+dp(4));
   arrow.lineTo(pax+dp(4),playerMapY+dp(4));arrow.close();cv.drawPath(arrow,p);
-  p.setTextSize(dp(8.5f));p.setColor(0xFFD1FAE5);
-  cv.drawText(t("আপনি","YOU"),pax,mapY+mapH+dp(1),p);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(17));
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(15));
   p.setColor(0xFFFFFFFF);
-  cv.drawText(num(rScore),mx+mw/2,my+mh-dp(22),p);
-  p.setTextSize(dp(10));p.setColor(0xFFFFD700);
-  cv.drawText(t("স্কোর","SCORE"),mx+mw/2,my+mh-dp(8),p);
+  cv.drawText(num(rScore),mx+mw/2,my+mh-dp(24),p);
+  p.setTextSize(dp(8.5f));p.setColor(0xFFFFD700);
+  String lifeTxt=lifeUnlimited()?"❤️∞":"❤️"+num(Math.max(0,1-rLivesUsed));
+  String vehTxt=garageTypeNames()[garageTypeIdx()].replaceAll("^[^ ]+ ","");
+  cv.drawText(lifeTxt+" • "+vehTxt,mx+mw/2,my+mh-dp(10),p);
   // top-centre TIME panel
-  float tw=Math.min(dp(170),W*0.40f),tx=W/2-tw/2,ty=dp(6),th=land?dp(58):dp(76);
+  float tw=Math.min(land?dp(138):dp(150),W*0.36f),tx=W/2-tw/2,ty=dp(5),th=land?dp(46):dp(62);
   hudPanelPath(cv,p,tx,ty,tw,th,dp(18));
-  p.setTextSize(dp(11));p.setColor(0xFFFFD700);
-  cv.drawText("TIME",W/2,ty+dp(18),p);
-  p.setTextSize(dp(27));p.setColor(0xFFFFFFFF);
-  p.setTextSize(land?dp(21):dp(27));
-  cv.drawText(raceTimeText(),W/2,ty+(land?dp(38):dp(48)),p);
-  p.setTextSize(dp(11.5f));p.setColor(0xFFFDE68A);
-  cv.drawText(t("সেরা ","BEST ")+num(Math.max(rScore,bestRacingCached))
-   +"  •  "+num((int)rDistance)+" m",W/2,ty+(land?dp(52):dp(67)),p);
+  p.setTextSize(dp(9));p.setColor(0xFFFFD700);
+  cv.drawText("TIME",W/2,ty+dp(13),p);
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(land?dp(18):dp(22));p.setColor(0xFFFFFFFF);
+  cv.drawText(raceTimeText(),W/2,ty+(land?dp(31):dp(38)),p);
+  p.setTextSize(dp(9.5f));p.setColor(0xFFFDE68A);
+  cv.drawText(num(Math.max(rScore,bestRacingCached))+"  •  "+num((int)rDistance)+" m",W/2,ty+(land?dp(43):dp(55)),p);
   // Current bank truck distance, directly below TIME where it is
   // impossible to miss. Shown from 20 s before the scheduled drop
   // (40 s into the run) for the truck actually approaching.
   int bankDistanceM=bankTruckDistanceAheadM();
-  float hudY=ty+th+dp(7);
+  float hudY=ty+th+dp(5);
   if(bankDistanceM>=0){
-   float bw=Math.min(dp(132),Math.max(dp(96),W-dp(228)));
-   float bx=(dp(104)+(W-dp(116))-bw)/2f,by=hudY;hudY+=dp(47);
-   hudPanelPath(cv,p,bx,by,bw,dp(40),dp(12));
+   float bw=Math.min(dp(108),Math.max(dp(84),W-dp(260)));
+   float bx=W/2-bw/2,by=hudY;hudY+=dp(35);
+   hudPanelPath(cv,p,bx,by,bw,dp(30),dp(10));
    p.setTypeface(Typeface.DEFAULT_BOLD);
-   p.setTextSize(bw<dp(118)?dp(18):dp(21));
+   p.setTextSize(dp(15));
    p.setColor(0xFFFFD700);p.setTextAlign(Paint.Align.CENTER);
-   cv.drawText("🏦 ↑ "+num(bankDistanceM)+" m",bx+bw/2,by+dp(28),p);}
+   cv.drawText("🏦 ↑ "+num(bankDistanceM)+" m",bx+bw/2,by+dp(21),p);}
   // Next fuel bottle distance: small pill at the top, directly
   // below the bank-truck pill when both are showing.
   {
-   float fw=dp(92);
-   float fx=(dp(104)+(W-dp(116))-fw)/2f;
-   float fy=hudY;hudY+=dp(33);
-   hudPanelPath(cv,p,fx,fy,fw,dp(26),dp(9));
+   float fw=dp(76);
+   float fx=W/2-fw/2;
+   float fy=hudY;hudY+=dp(27);
+   hudPanelPath(cv,p,fx,fy,fw,dp(22),dp(8));
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(15));
    p.setColor(rFuel<=FUEL_LOW?0xFFF87171:0xFFFCA5A5);
    p.setTextAlign(Paint.Align.CENTER);
-   cv.drawText("⛽ ↑ "+num(fuelDistanceAheadM())+"m",fx+fw/2,fy+dp(18),p);}
+   cv.drawText("⛽ ↑ "+num(fuelDistanceAheadM())+"m",fx+fw/2,fy+dp(15),p);}
   // v7.5 top-centre event banner (Bank Truck/police/robbery): below
   // HUD, animated, never at the bottom, beautiful in landscape too.
   if(rElapsedMs<rEventBannerUntilMs&&!rEventBanner.isEmpty()){
    p.setTypeface(Typeface.DEFAULT_BOLD);
-   float maxBw=Math.min(W-dp(150),dp(340));
-   float ts=dp(12.5f);p.setTextSize(ts);
+   float maxBw=Math.min(W-dp(220),dp(280));
+   float ts=dp(11f);p.setTextSize(ts);
    String line1=rEventBanner,line2="";
    if(p.measureText(line1)>maxBw-dp(28)){
     int mid=line1.length()/2,sp2=line1.lastIndexOf(' ',mid);
@@ -8357,17 +8388,17 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.measureText(line2))>maxBw-dp(28)){ts-=dp(0.5f);p.setTextSize(ts);}}
    float bw2=Math.min(maxBw,Math.max(p.measureText(line1),
     p.measureText(line2))+dp(32));
-   float bh2=line2.isEmpty()?dp(30):dp(44);
-   float bx2=W/2-bw2/2,by2=hudY;hudY+=bh2+dp(6);
+   float bh2=line2.isEmpty()?dp(24):dp(36);
+   float bx2=W/2-bw2/2,by2=hudY;hudY+=bh2+dp(4);
    hudPanelPath(cv,p,bx2,by2,bw2,bh2,dp(15));
    p.setColor(0xFFFFF3C4);p.setTextAlign(Paint.Align.CENTER);
-   if(line2.isEmpty())cv.drawText(line1,W/2,by2+dp(20),p);
-   else{cv.drawText(line1,W/2,by2+dp(18),p);
-    cv.drawText(line2,W/2,by2+dp(35),p);}}
+   if(line2.isEmpty())cv.drawText(line1,W/2,by2+dp(16),p);
+   else{cv.drawText(line1,W/2,by2+dp(15),p);
+    cv.drawText(line2,W/2,by2+dp(29),p);}}
   if(rWanted>0||rRobProgress>0||rCatchProgress>0){
-   float bw2=Math.min(W-dp(140),dp(320)),bx2=W/2-bw2/2;
+   float bw2=Math.min(W-dp(240),dp(230)),bx2=W/2-bw2/2;
    float by2=hudY;
-   hudPanelPath(cv,p,bx2,by2,bw2,dp(44),dp(12));
+   hudPanelPath(cv,p,bx2,by2,bw2,dp(34),dp(10));
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(12.5f));
    p.setTextAlign(Paint.Align.CENTER);
    String line=rWanted>0?t("⭐ Wanted ","⭐ Wanted ")+rWanted
@@ -8375,18 +8406,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      +num(Math.max(0,(int)Math.ceil((1f-rEscapePct)*9)))+t(" সেকেন্ড","s")
     :rRobProgress>0?t("💰 ডাকাতি চলছে…","💰 Robbery in progress…")
     :t("🚨 ডাকাত ধরুন…","🚨 Catch the robber…");
-   p.setColor(0xFFFFFFFF);cv.drawText(line,W/2,by2+dp(18),p);
+   p.setColor(0xFFFFFFFF);cv.drawText(line,W/2,by2+dp(15),p);
    float pct=rWanted>0?rEscapePct:rRobProgress>0?rRobProgress:rCatchProgress;
    p.setColor(0xFF134E4A);
-   cv.drawRoundRect(bx2+dp(12),by2+dp(26),bx2+bw2-dp(12),by2+dp(36),dp(5),dp(5),p);
+   cv.drawRoundRect(bx2+dp(12),by2+dp(22),bx2+bw2-dp(12),by2+dp(27),dp(3),dp(3),p);
    p.setColor(0xFF22C55E);
-   cv.drawRoundRect(bx2+dp(12),by2+dp(26),
+   cv.drawRoundRect(bx2+dp(12),by2+dp(22),
     bx2+dp(12)+(bw2-dp(24))*Math.max(0.03f,Math.min(1f,pct)),
-    by2+dp(36),dp(5),dp(5),p);}
+    by2+dp(27),dp(3),dp(3),p);}
+  if(rFuel<=FUEL_LOW&&rFuel>0&&((rElapsedMs/450)%2==0)){
+   float ww=dp(118),wx=W/2-ww/2,wy=hudY+dp(38);
+   hudPanelPath(cv,p,wx,wy,ww,dp(24),dp(9));
+   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));
+   p.setColor(0xFFF87171);p.setTextAlign(Paint.Align.CENTER);
+   cv.drawText(t("⚠️ ⛽ Fuel কম!","⚠️ ⛽ FUEL LOW!"),W/2,wy+dp(16),p);}
   // speedometer directly below the pause button (top-right stack:
   // pause -> speedometer -> coin -> nitro), so the bottom of the
   // road stays free — the horn button lives down there now.
-  float sr=land?dp(34):dp(52),scx=W-dp(8)-sr,scy=(land?dp(58):dp(72))+sr;
+  float sr=land?dp(30):dp(44),scx=W-dp(6)-sr,scy=(land?dp(56):dp(64))+sr;
   p.setShader(new RadialGradient(scx,scy,sr,
    new int[]{0xFF053B2A,0xFF021F16},null,Shader.TileMode.CLAMP));
   cv.drawCircle(scx,scy,sr,p);p.setShader(null);
@@ -8411,24 +8448,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    scy+(float)Math.sin(na)*(sr-dp(16)),p);
   p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFD700);
   cv.drawCircle(scx,scy,dp(5),p);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(land?dp(17):dp(24));
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(land?dp(15):dp(20));
   p.setColor(0xFFFFFFFF);
-  cv.drawText(num(raceKmh()),scx,scy+(land?dp(21):dp(30)),p);
+  cv.drawText(num(raceKmh()),scx,scy+(land?dp(17):dp(24)),p);
   p.setTextSize(dp(10));p.setColor(0xFFFFD700);
-  cv.drawText("km/h",scx,scy+(land?dp(31):dp(43)),p);
+  cv.drawText("km/h",scx,scy+(land?dp(26):dp(35)),p);
   // coin pill under the speedometer
-  float cw=land?dp(84):dp(92),cx2=W-cw-dp(8),
+  float cw=land?dp(68):dp(78),cx2=W-cw-dp(6),
    cy2=scy+sr+dp(6);
-  hudPanelPath(cv,p,cx2,cy2,cw,dp(34),dp(10));
+  hudPanelPath(cv,p,cx2,cy2,cw,dp(26),dp(8));
   p.setTextSize(dp(16));p.setColor(0xFFFFFFFF);
-  cv.drawText("🪙 "+num(rCoins),cx2+cw/2,cy2+dp(23),p);
+  cv.drawText("🪙 "+num(rCoins),cx2+cw/2,cy2+dp(18),p);
   // NITRO / speed bar under the coin pill
-  float nw=land?dp(112):dp(150),nx=W-nw-dp(8),
-   ny=cy2+dp(40);
-  hudPanelPath(cv,p,nx,ny,nw,dp(26),dp(9));
+  float nw=land?dp(92):dp(118),nx=W-nw-dp(6),
+   ny=cy2+dp(30);
+  hudPanelPath(cv,p,nx,ny,nw,dp(21),dp(8));
   p.setTextSize(dp(11));p.setColor(0xFF7DD3FC);p.setTextAlign(Paint.Align.LEFT);
   cv.drawText("⚡ NITRO",nx+dp(8),ny+dp(17),p);
-  float barX=nx+dp(66),barW=nw-dp(74);
+  float barX=nx+dp(52),barW=nw-dp(58);
   p.setColor(0xFF134E4A);
   cv.drawRoundRect(barX,ny+dp(7),barX+barW,ny+dp(19),dp(5),dp(5),p);
   p.setShader(new LinearGradient(barX,ny,barX+barW,ny,
@@ -8448,7 +8485,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      (a,b)->Float.compare(rivalGapM(b),rivalGapM(a)));
     boolean compact=H<dp(600);
     float rowH=compact?dp(14):dp(16);
-    float pw2=dp(118),px2=W-pw2-dp(6),py2=land?scy+sr+dp(6):ny+dp(32);
+    float pw2=dp(118),px2=W-pw2-dp(6),py2=ny+dp(25);
     float ph2=dp(20)+rowH*(rivalSorted.size()+1)+dp(4);
     hudPanelPath(cv,p,px2,py2,pw2,ph2,dp(12));
     p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -8503,9 +8540,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // The bar runs top-to-bottom: full = green at the top, draining
   // down through yellow to flashing red near empty.
   {
-   float fpw=land?dp(118):dp(54),fph=land?dp(36):dp(170);
+   float fpw=land?dp(104):dp(50),fph=land?dp(30):dp(150);
    float fpx=dp(8);
-   float fpy=land?dp(154):Math.max(dp(302),Math.min(H*0.553f-fph/2,H-dp(92)-fph));
+   float fpy=land?(my+mh+dp(5)):Math.max(dp(302),Math.min(H*0.553f-fph/2,H-dp(92)-fph));
    boolean low=rFuel<=FUEL_LOW;
    boolean flash=low&&animOn()&&((rElapsedMs/320)%2==0);
    hudPanelPath(cv,p,fpx,fpy,fpw,fph,dp(14));
@@ -8615,14 +8652,15 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        horizon*0.30f+(float)Math.sin(now/500.0+i)*dp(4),p);}
     p.setColor(0xE6FFFFFF);
     for(int i=0;i<7;i++){
-     float cx=W*((i*37%100)/100f)+((roadOffset*6+i*40)%dp(60))-dp(30);
+     float cx=W*((i*37%100)/100f)+((roadOffset*dp(14)+i*40)%dp(90))-dp(45);
      float cy=horizon*(0.16f+0.11f*(i%4));
      float cw=dp(34+14*(i%3));
      cv.drawOval(cx-cw,cy-dp(9),cx+cw,cy+dp(9),p);
      cv.drawOval(cx-cw*0.55f,cy-dp(16),cx+cw*0.55f,cy+dp(6),p);}
     // distant mountains + city skyline + sea (right), hill (left)
     p.setColor(0xFF8FB4C9);
-    Path mtn=new Path();mtn.moveTo(W*0.55f,horizon);
+    float mtnOff=-((roadOffset*dp(3))%dp(30));
+    Path mtn=new Path();mtn.moveTo(W*0.55f+mtnOff,horizon);
     mtn.lineTo(W*0.72f,horizon-dp(42));mtn.lineTo(W*0.84f,horizon-dp(20));
     mtn.lineTo(W*0.94f,horizon-dp(48));mtn.lineTo(W,horizon);mtn.close();
     cv.drawPath(mtn,p);
@@ -8760,7 +8798,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       // drawn raised above its road position, dropping with a
       // small bounce, shadow on the road below, gold sparkles
       // trailing, so the whole drop scene is seen.
-      float r=Math.max(dp(9),dp(26)*sc);
+      float r=Math.max(dp(8),dp(21)*sc);
       long bagAge=it.bornMs>0?rElapsedMs-it.bornMs:9999;
       float fallT=Math.min(1f,bagAge/950f);
       float lift=dp(52)*sc*(1f-fallT*fallT);
@@ -8815,7 +8853,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       // Red jerry can / fuel bottle on the road: handle, cap,
       // white ⛽ marking and a pulsing red glow so it is spotted
       // from far and never confused with a gold coin.
-      float cw2=Math.max(dp(10),dp(30)*sc),ch2=cw2*1.18f;
+      float cw2=Math.max(dp(9),dp(25)*sc),ch2=cw2*1.18f;
       float pulse=animOn()?1f+0.12f*(float)Math.sin(now/150.0):1f;
       p.setColor(0x55EF4444);cv.drawCircle(sx,sy,cw2*0.95f*pulse,p);
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,dp(2.5f)*sc));
@@ -8873,7 +8911,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setTextSize(Math.max(dp(11),dp(17)*sc));p.setColor(0xFF38BDF8);
       cv.drawText("⤴️ JUMP",sx,sy-rh*0.72f,p);p.setTypeface(Typeface.DEFAULT);
      }else if(it.coin&&isPickup(it)){
-      float r=Math.max(dp(11),dp(24)*sc);
+      float r=Math.max(dp(9),dp(19)*sc);
       float pulse=animOn()?1f+0.14f*(float)Math.sin(now/150.0):1f;
       p.setColor(0x55FFD700);cv.drawCircle(sx,sy,r*1.25f*pulse,p);
       p.setColor(0xF204120B);cv.drawCircle(sx,sy,r*pulse,p);
@@ -8883,7 +8921,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setTextSize(r*0.95f);p.setColor(0xFFFFFFFF);
       cv.drawText(pickupIcon(it),sx,sy+r*0.34f,p);
      }else if(it.coin){
-      float r=Math.max(dp(4),dp(17)*sc);
+      float r=Math.max(dp(3.5f),dp(13)*sc);
       float pulse=animOn()?1f+0.12f*(float)Math.sin(now/140.0):1f;
       p.setColor(0x55FFD700);cv.drawCircle(sx,sy,r*1.45f*pulse,p);
       p.setShader(new RadialGradient(sx-r*0.3f,sy-r*0.35f,r*1.2f,
@@ -8892,22 +8930,19 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,dp(2.5f)*sc));
       p.setColor(0xFF92400E);cv.drawCircle(sx,sy,r*pulse,p);
       p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-      p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(r*1.05f);
+      p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(r*0.72f);
       p.setColor(0xFF92400E);cv.drawText("★",sx,sy+r*0.36f,p);
       p.setTypeface(Typeface.DEFAULT);
      }else{
-      float vw=Math.max(dp(26),W*0.132f*sc*vehScaleW(it)/0.96f);
+      float vw=Math.max(dp(15),W*0.132f*sc*vehScaleW(it)/0.96f);
+      if(it.police){vw=Math.min(vw,W*0.125f);sy=Math.min(sy,H-vw*0.62f);}
       // visibility: dark shadow + light outline + tail-light glow,
       // clear in night/rain/every map and landscape
       p.setColor(0x66000000);cv.save();cv.scale(1f,0.30f,sx,sy+vw*0.42f);
       cv.drawCircle(sx,sy+vw*0.42f,vw*0.56f,p);cv.restore();
-      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1.4f,vw*0.035f));
-      p.setColor(0xCCFFFFFF);
-      cv.drawRoundRect(sx-vw*0.54f,sy-vw*0.52f,sx+vw*0.54f,sy+vw*0.46f,vw*0.12f,vw*0.12f,p);
-      p.setStyle(Paint.Style.FILL);
-      p.setColor(0x66EF4444);
-      cv.drawCircle(sx-vw*0.34f,sy+vw*0.24f,vw*0.13f,p);
-      cv.drawCircle(sx+vw*0.34f,sy+vw*0.24f,vw*0.13f,p);
+      p.setColor(0x44EF4444);
+      cv.drawCircle(sx-vw*0.34f,sy+vw*0.24f,vw*0.09f,p);
+      cv.drawCircle(sx+vw*0.34f,sy+vw*0.24f,vw*0.09f,p);
       boolean blink=it.hornUntil>now&&it.hornDir!=0&&((now/180)%2==0);
       float doorOpen=0f;
       if(it.type==3&&it.doorStartMs>0){
@@ -8921,6 +8956,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
        p.setTextSize(Math.max(dp(9),vw*0.20f));
        if(it.police){boolean red=(now/220)%2==0;
+        p.setColor(red?0x55EF4444:0x553B82F6);
+        cv.drawCircle(sx-vw*0.22f,sy-vw*0.52f,vw*0.24f,p);
+        p.setColor(red?0x553B82F6:0x55EF4444);
+        cv.drawCircle(sx+vw*0.22f,sy-vw*0.52f,vw*0.24f,p);
         p.setColor(red?0xFFEF4444:0xFF3B82F6);
         cv.drawCircle(sx-vw*0.22f,sy-vw*0.52f,Math.max(dp(4),vw*0.10f),p);
         p.setColor(red?0xFF3B82F6:0xFFEF4444);
@@ -9190,41 +9229,37 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       cv.drawArc(px-pw*(0.75f+i*0.10f),py-jumpLift-pw*(0.75f+i*0.10f),
        px+pw*(0.75f+i*0.10f),py-jumpLift+pw*(0.75f+i*0.10f),200,140,false,p);}
      p.setStyle(Paint.Style.FILL);}
+    if(!rAirborne){p.setColor(0x66000000);cv.save();cv.scale(1f,0.30f,px,py+pw*0.46f);
+     cv.drawCircle(px,py+pw*0.46f,pw*0.52f,p);cv.restore();}
+    if(rThrottle>0||rElapsedMs<rTurboUntilMs){ // nitro flame
+     for(int sd=-1;sd<=1;sd+=2){float fx2=px+tilt+sd*pw*0.30f;
+      float fl=pw*(0.34f+0.16f*(float)Math.sin(now/45.0+sd));
+      Path flame=racePath;flame.reset();
+      flame.moveTo(fx2-pw*0.09f,py-jumpLift+pw*0.44f);
+      flame.lineTo(fx2+pw*0.09f,py-jumpLift+pw*0.44f);
+      flame.lineTo(fx2,py-jumpLift+pw*0.44f+fl);flame.close();
+      p.setColor(0xCC38BDF8);cv.drawPath(flame,p);
+      p.setColor(0xEEF97316);
+      cv.drawCircle(fx2,py-jumpLift+pw*0.50f,pw*0.07f,p);}}
     cv.save();cv.rotate(Math.max(-4f,Math.min(4f,carVelX*4f))+jumpTilt,px,py-jumpLift);
     cv.scale(jumpScale,jumpScale,px,py-jumpLift);
     try{int vt=garageTypeIdx();
      Views.GameArt.drawCar(cv,px+tilt,py-jumpLift,pw,garageColor(),vt,
-      garageDesignIdx(),garageStickerIdx());}
+      garageDesignIdx(),garageStickerIdx(),carPlateName());}
     catch(Throwable ignored){}
     cv.restore();
-    {int design=garageDesignIdx();
-     if(design==1){p.setColor(0xE6FFD700);
-      cv.drawRect(px+tilt-pw*0.085f,py-jumpLift-pw*0.34f,
-       px+tilt-pw*0.025f,py-jumpLift+pw*0.20f,p);
-      cv.drawRect(px+tilt+pw*0.025f,py-jumpLift-pw*0.34f,
-       px+tilt+pw*0.085f,py-jumpLift+pw*0.20f,p);}
-     else if(design>1){p.setTextAlign(Paint.Align.CENTER);
-      p.setTextSize(pw*0.34f);
-      cv.drawText(design==2?"🔥":design==3?"⭐":design==4?"👑":design==5?"🌌":design==6?"🇧🇩":"💡",
-       px+tilt,py-jumpLift-pw*0.05f,p);}
-     String[] stickers={"⭐","🔥","🌙","🏆","🦁","🌈","⚡","🐯","🦅","💎"};
-     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(pw*0.30f);
-     cv.drawText(stickers[garageStickerIdx()],
-      px+tilt+pw*0.34f,py-jumpLift-pw*0.34f,p);
-     // number plate with the player's name
-     String plate=carPlateName();
-     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(Math.max(dp(9),pw*0.20f));
-     float plateW=Math.max(pw*0.62f,p.measureText(plate)+dp(12));
-     p.setColor(0xFFFFFFFF);
-     cv.drawRoundRect(px+tilt-plateW/2,py-jumpLift+pw*0.30f,
-      px+tilt+plateW/2,py-jumpLift+pw*0.30f+dp(17),dp(4),dp(4),p);
-     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.6f));
-     p.setColor(0xFF111827);
-     cv.drawRoundRect(px+tilt-plateW/2,py-jumpLift+pw*0.30f,
-      px+tilt+plateW/2,py-jumpLift+pw*0.30f+dp(17),dp(4),dp(4),p);
-     p.setStyle(Paint.Style.FILL);p.setColor(0xFF111827);
-     cv.drawText(plate,px+tilt,py-jumpLift+pw*0.30f+dp(13),p);
-     p.setTypeface(Typeface.DEFAULT);}
+    if(rThrottle<0){p.setColor(0x88EF4444);
+     cv.drawCircle(px+tilt-pw*0.34f,py-jumpLift+pw*0.18f,pw*0.13f,p);
+     cv.drawCircle(px+tilt+pw*0.34f,py-jumpLift+pw*0.18f,pw*0.13f,p);
+     p.setColor(0xFFFF3B30);
+     cv.drawCircle(px+tilt-pw*0.34f,py-jumpLift+pw*0.18f,pw*0.07f,p);
+     cv.drawCircle(px+tilt+pw*0.34f,py-jumpLift+pw*0.18f,pw*0.07f,p);}
+    {int ind=rSteerDir!=0?rSteerDir:carVelX<-0.12f?-1:carVelX>0.12f?1:0;
+     if(ind!=0&&(now/200)%2==0){float ix=px+tilt+ind*pw*0.50f;
+      p.setColor(0x66FFB020);cv.drawCircle(ix,py-jumpLift-pw*0.05f,pw*0.11f,p);
+      cv.drawCircle(ix,py-jumpLift+pw*0.20f,pw*0.11f,p);
+      p.setColor(0xFFFFB020);cv.drawCircle(ix,py-jumpLift-pw*0.05f,pw*0.065f,p);
+      cv.drawCircle(ix,py-jumpLift+pw*0.20f,pw*0.065f,p);}}
     if(rElapsedMs<rShieldUntilMs){
      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3.5f));
      p.setColor(0xAA60A5FA);
@@ -9315,12 +9350,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   compactBtn(back,44,18);back.setElevation(dp(23));
   back.setContentDescription(t("ফিরে যান — সব গেম","Go back — all games"));
   back.setOnClickListener(v->{collectPartialPoints();stopTimers();showGames();});
+  back.setVisibility(isLandscape()?View.GONE:View.VISIBLE);
   boardWrap.addView(back);
   // pause icon top-right (visualization position)
   Button pause=addOptionsOverlay(boardWrap,"racing");
   FrameLayout.LayoutParams plp=(FrameLayout.LayoutParams)pause.getLayoutParams();
-  plp.width=dp(56);plp.height=dp(56);plp.setMargins(0,dp(8),dp(8),0);
-  pause.setLayoutParams(plp);compactBtn(pause,56,22);
+  int psz=isLandscape()?dp(44):dp(52);plp.width=psz;plp.height=psz;plp.setMargins(0,dp(6),dp(6),0);
+  pause.setLayoutParams(plp);compactBtn(pause,52,20);
   // camera + restart buttons, left column: restart directly
   // below the camera icon, aligned (v6.1 user screenshot); the
   // fuel bar now sits at restart's old middle-left spot. Tops are
@@ -9358,8 +9394,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    FrameLayout.LayoutParams c2=(FrameLayout.LayoutParams)cam.getLayoutParams();
    FrameLayout.LayoutParams r2=(FrameLayout.LayoutParams)rst.getLayoutParams();
    if(isLandscape()){ // cam/restart in top row beside back, clear of fuel/minimap
-    c2.leftMargin=dp(54);c2.topMargin=dp(8);c2.width=dp(40);c2.height=dp(40);
-    r2.leftMargin=dp(100);r2.topMargin=dp(8);r2.width=dp(40);r2.height=dp(40);
+    c2.leftMargin=dp(6);c2.topMargin=dp(6);c2.width=dp(40);c2.height=dp(40);
+    r2.leftMargin=dp(52);r2.topMargin=dp(6);r2.width=dp(40);r2.height=dp(40);
     cam.setLayoutParams(c2);rst.setLayoutParams(r2);return;}
    if(c2.topMargin!=camTop){c2.topMargin=camTop;cam.setLayoutParams(c2);}
    if(r2.topMargin!=camTop+dp(60)){r2.topMargin=camTop+dp(60);rst.setLayoutParams(r2);}});
@@ -9371,7 +9407,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   controls.setMotionEventSplittingEnabled(true);
   FrameLayout.LayoutParams ctlp=new FrameLayout.LayoutParams(-1,-2,
    Gravity.BOTTOM);
-  ctlp.setMargins(dp(8),0,dp(8),dp(8));controls.setLayoutParams(ctlp);
+  ctlp.setMargins(dp(8),0,dp(8),dp(14));controls.setLayoutParams(ctlp);
   controls.setElevation(dp(22));
   // left: chosen steering control
   if(rControlMode==1){
@@ -9443,7 +9479,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    // two arrow steering buttons, left side as before
    Button left=btn("◀",false);Button right=btn("▶",false);
    for(Button b:new Button[]{left,right}){
-    int bs=isLandscape()?dp(58):dp(72);
+    int bs=isLandscape()?dp(56):dp(70);
     b.setLayoutParams(new LinearLayout.LayoutParams(bs,bs));
     compactBtn(b,72,28);b.setPadding(0,0,0,dp(3));
     b.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
@@ -9463,8 +9499,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // right pedals: BRAKE (red) + GAS/Speed (green), tall like visualization
   Button brake=btn(t("⬢\nBRAKE","⬢\nBRAKE"),false);
   Button speed=btn(t("≫\nGAS","≫\nGAS"),true);
-  brake.setLayoutParams(new LinearLayout.LayoutParams(dp(78),isLandscape()?dp(76):dp(104)));
-  speed.setLayoutParams(new LinearLayout.LayoutParams(dp(78),isLandscape()?dp(88):dp(118)));
+  brake.setLayoutParams(new LinearLayout.LayoutParams(dp(72),isLandscape()?dp(68):dp(96)));
+  speed.setLayoutParams(new LinearLayout.LayoutParams(dp(72),isLandscape()?dp(78):dp(108)));
   compactBtn(brake,104,16);compactBtn(speed,118,17);
   brake.setBackground(ripple(modernGrad(0xFF7F1D1D,0xFF450A0A,20,2,0xFFFFD700),0x66FFFFFF));
   brake.setTextColor(0xFFFFFFFF);
@@ -9488,8 +9524,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   boolean swapCtl=isLandscape()&&sp().getBoolean("landscape_swap",false);
   FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(58),dp(58),
    Gravity.BOTTOM|(swapCtl?Gravity.START:Gravity.END));
-  hlp.setMargins(swapCtl?dp(18):0,0,swapCtl?0:dp(18),isLandscape()?dp(102):dp(136));horn.setLayoutParams(hlp);
-  if(isLandscape()){hlp.width=dp(50);hlp.height=dp(50);compactBtn(horn,50,21);}
+  hlp.setMargins(swapCtl?dp(20):0,0,swapCtl?0:dp(20),isLandscape()?dp(100):dp(130));horn.setLayoutParams(hlp);
+  if(isLandscape()){hlp.width=dp(46);hlp.height=dp(46);compactBtn(horn,46,20);}
   compactBtn(horn,58,24);horn.setPadding(0,0,0,dp(2));
   horn.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   horn.setElevation(dp(23));
@@ -10181,7 +10217,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        toast(t("💰 Bank Bag! +৫০০ Coin","💰 Bank Bag! +500 coins"));
        if(animOn())racingFx.add(new Fx(car.x,playerY-0.08f,
         "+"+num(500)+" 🪙 BANK BAG",0xFFFFD700,0));}
-      else if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+"+num(gain)+" 🪙 Coin",0xFFFFD700,0));
+      else if(animOn())racingFx.add(new Fx(car.x,playerY-0.06f,"+"+num(gain)+" 🪙",0xFFFFD700,0));
       continue;}
      if(car.y>1.45f){it.remove();continue;} // fully below board
     }else{
@@ -10212,7 +10248,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       feedbackEvent("overtake",true);
       if(firstPass){if(rElapsedMs<rComboUntilMs)rCombo++;else rCombo=1;
        rComboUntilMs=rElapsedMs+4000;}
-      int bonus=0;String fx="+"+num(1)+" Overtake";
+      int bonus=0;String fx="+"+num(1)+" 💨";
       if(rCombo>=2){bonus+=rCombo*2;fx="🔥 COMBO x"+num(rCombo)+" +"+num(bonus);}
       if(Math.abs(car.x-carX)<0.155f&&!car.police){
        bonus+=10;fx="😱 NEAR MISS +"+num(10);}
