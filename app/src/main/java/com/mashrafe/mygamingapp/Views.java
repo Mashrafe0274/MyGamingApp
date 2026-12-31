@@ -143,8 +143,8 @@ public class Views{
   protected void onDraw(Canvas cv){super.onDraw(cv);
    float w=getWidth(),h=getHeight();if(w<4||h<4)return;
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   int base="snake".equals(game)?0xFF064E3B:"tictactoe".equals(game)?0xFF123B63:0xFF3B1D05;
-   int glow="snake".equals(game)?0xFF34D399:"tictactoe".equals(game)?0xFF38BDF8:0xFFFFB020;
+   int base="snake".equals(game)?0xFF064E3B:"tictactoe".equals(game)?0xFF123B63:"memory".equals(game)?0xFF3B0764:0xFF3B1D05;
+   int glow="snake".equals(game)?0xFF34D399:"tictactoe".equals(game)?0xFF38BDF8:"memory".equals(game)?0xFFC084FC:0xFFFFB020;
    p.setShader(new LinearGradient(0,0,w,h,new int[]{shade(base,1.35f),base,0xFF020A06},null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,w,h,dp(16),dp(16),p);p.setShader(null);
    // subtle diagonal light bands + sparkles
@@ -199,6 +199,38 @@ public class Views{
     p.setShader(new RadialGradient(ex-h*0.04f,ey-h*0.06f,h*0.17f,
      new int[]{0xFFFFF3C4,0xFFFFD700,0xFFB45309},null,Shader.TileMode.CLAMP));
     cv.drawOval(ex-h*0.11f,ey-h*0.15f,ex+h*0.11f,ey+h*0.15f,p);p.setShader(null);
+   }else if("memory".equals(game)){
+    // Memory Match: fanned pair cards, one face-down one matched pair
+    String[] faces={"\u2605","\u2764","\u2600","\u2666"};
+    int[] cols={0xFF7C3AED,0xFFDB2777,0xFFF59E0B,0xFF0284C7};
+    float cw=w*0.30f,ch=h*0.62f;
+    for(int i=0;i<4;i++){
+     float cx=w*(0.20f+i*0.20f),cy=h*0.52f+(i%2==0?-h*0.05f:h*0.05f);
+     cv.save();cv.rotate(-14+i*9,cx,cy);
+     p.setColor(Color.argb(120,0,0,0));
+     cv.drawRoundRect(cx-cw/2+dp(3),cy-ch/2+dp(4),cx+cw/2+dp(3),cy+ch/2+dp(4),dp(9),dp(9),p);
+     boolean faceUp=i==1||i==2;
+     p.setShader(new LinearGradient(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,
+      faceUp?new int[]{0xFFFFFBEB,0xFFFDE68A}:new int[]{cols[i],shade(cols[i],0.45f)},
+      null,Shader.TileMode.CLAMP));
+     cv.drawRoundRect(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,dp(9),dp(9),p);p.setShader(null);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));
+     p.setColor(faceUp?0xFFD4AF37:0xFFFFD700);
+     cv.drawRoundRect(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,dp(9),dp(9),p);
+     p.setStrokeWidth(dp(1));p.setColor(Color.argb(150,255,255,255));
+     cv.drawRoundRect(cx-cw/2+dp(4),cy-ch/2+dp(4),cx+cw/2-dp(4),cy+ch/2-dp(4),dp(6),dp(6),p);
+     p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+     p.setTypeface(Typeface.DEFAULT_BOLD);
+     if(faceUp){p.setColor(0xFFB45309);p.setTextSize(ch*0.44f);
+      cv.drawText(faces[0],cx,cy+ch*0.16f,p);}
+     else{p.setColor(0xFFFFF8E7);p.setTextSize(ch*0.40f);
+      cv.drawText("?",cx,cy+ch*0.15f,p);}
+     cv.restore();}
+    // match glow ring around the revealed pair
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2.4f));
+    p.setColor(Color.argb(200,255,215,0));
+    cv.drawRoundRect(w*0.24f,h*0.10f,w*0.76f,h*0.92f,dp(18),dp(18),p);
+    p.setStyle(Paint.Style.FILL);
    }else{
     float m=Math.min(w,h)*0.10f,bw=w-2*m,bh=h-2*m;
     p.setColor(Color.argb(55,56,189,248));
@@ -688,4 +720,34 @@ public class Views{
    cv.drawLine(x2-u,y2-u,x2+u,y2+u,p);cv.drawLine(x2+u,y2-u,x2-u,y2+u,p);
    p.setStrokeWidth(dp(1.2f));p.setColor(Color.argb(170,255,215,0));
    cv.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(12),dp(12),p);p.setStyle(Paint.Style.FILL);}}
+
+ public static class MemoryPreview extends View{
+  final int c1,c2,idx;
+  public MemoryPreview(Context c,int c1,int c2,int idx){super(c);this.c1=c1;this.c2=c2;this.idx=idx;}
+  int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+  protected void onDraw(Canvas cv){super.onDraw(cv);float w=getWidth(),h=getHeight();
+   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   p.setShader(new LinearGradient(0,0,w,h,new int[]{GameArt.shade(c1,0.55f),0xFF0B1020},null,Shader.TileMode.CLAMP));
+   cv.drawRoundRect(0,0,w,h,dp(12),dp(12),p);p.setShader(null);
+   String[] faces={"\u2605","\u2764","\u2600"};
+   float cw=w*0.24f,ch=h*0.66f;
+   for(int i=0;i<3;i++){float cx=w*(0.24f+i*0.26f),cy=h*0.52f;
+    cv.save();cv.rotate(-10+i*10,cx,cy);
+    boolean up=i!=1;
+    p.setShader(new LinearGradient(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,
+     up?new int[]{0xFFFFFBEB,0xFFFDE68A}:new int[]{c2,GameArt.shade(c2,0.5f)},null,Shader.TileMode.CLAMP));
+    cv.drawRoundRect(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,dp(8),dp(8),p);p.setShader(null);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.8f));p.setColor(0xFFFFD700);
+    cv.drawRoundRect(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,dp(8),dp(8),p);
+    p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(ch*0.42f);
+    p.setColor(up?0xFFB45309:0xFFFFF8E7);
+    cv.drawText(up?faces[0]:"?",cx,cy+ch*0.15f,p);cv.restore();}
+   if(idx==4){p.setColor(0xFFF42A41);cv.drawCircle(w*0.86f,h*0.20f,dp(7),p);}
+   if(idx==7){p.setColor(0xFFFFFFFF);for(int i=0;i<14;i++)
+    cv.drawCircle((i*37%100)/100f*w,(i*53%100)/100f*h,dp(1.4f),p);}
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));
+   p.setColor(Color.argb(170,255,215,0));
+   cv.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(12),dp(12),p);
+   p.setStyle(Paint.Style.FILL);}}
 }

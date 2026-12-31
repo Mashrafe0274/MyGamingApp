@@ -1,11 +1,18 @@
 # My Gaming App
 
-৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
+৪টি Offline গেম এক অ্যাপে — Car Racing, Snake, Tic Tac Toe আর Memory Match, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 9.3 (versionCode 76)
+- **Version:** 9.5 (versionCode 78)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
+
+## v9.5 highlights
+
+- 🧠 Memory Match is now a full game like the others: correct Memory card artwork (no longer the Car Racing image), Classic/Time Attack/Moves/Daily Puzzle modes, 4 board sizes (3×4–5×6), 4 difficulties with card peek, 3D card-flip animation, match glow/pop, Combo Fire, Golden/Treasure pair events, Hint (Normal 3/day, Premium unlimited), Life (Normal 1, Premium unlimited), Daily Mission, 8 new badges, statistics, grade (S/A/B/C) coin prizes and celebration summary.
+- 🎨 Garage gets a Memory tab with 10 card themes (low prices, Yes/No confirmation, Premium/Gold 50% off); setup shows Mode/Board/Theme, secondary options (difficulty/events/theme) live in Pause; landscape/portrait both fit one screen. Home/Stats/Collection/Feature/Gold pages include Memory Match everywhere.
+- 🧠 Memory ideas 1–10: Level progression, 👹 Boss mode (Premium, 3× prize), Daily Challenge, Theme Pack (10 themes), ⚡ Power Card (peek all + freeze timer; Normal 1, Premium unlimited), 👥 Friend 2-player mode, 🏆 Tournament (5 wins = 300 coins), 🎵 Sound Packs (Classic/Arcade/Soft), 🃏 icon Collection, 🍂 Seasonal Board. Normal vs Premium division enforced everywhere (Life/Hint/Power/themes/boards/Boss/price/coins/seasonal/sound/collection) and listed on Feature/Gold pages.
+- 🏎️ Car Racing: road stays visible behind translucent Brake/Gas controls; all front objects (coins, pickups, traffic, bag) have clear glow/white outline without being oversized; electric vehicles (Electric Car/Scooter/Neon) use 🔋 BATTERY label, blue charging pack pickup and charging sound instead of fuel; 🚓 real police siren while Wanted and robber/target alert sound + premium small event banner (gold accent, glow) that never covers HUD/controls, portrait and landscape.
 
 ## v9.3 highlights
 
