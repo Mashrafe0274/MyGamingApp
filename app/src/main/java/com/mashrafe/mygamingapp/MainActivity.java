@@ -3005,7 +3005,7 @@ public class MainActivity extends Activity{
   final Dialog[] holder=new Dialog[1];
   // Size rows to the screen so every option fits without scrolling:
   // units = row count (Control panel counts ~1.9 rows).
-  float units="racing".equals(game)?13.9f:"tictactoe".equals(game)?16.5f:"memory".equals(game)?15f:14f; // +1: Exit to Setup AND Exit to Home
+  float units="racing".equals(game)?13.9f:"tictactoe".equals(game)?16.5f:"memory".equals(game)?16f:14f; // +1: Exit to Setup AND Exit to Home
   float screenDp=getResources().getDisplayMetrics().heightPixels
    /getResources().getDisplayMetrics().density;
   pauseRowH=(int)Math.max(isLandscape()?34:44,Math.min(54,(screenDp*0.90f-112f)/units-6f));
@@ -3066,7 +3066,11 @@ public class MainActivity extends Activity{
       sp().edit().putBoolean("memory_seasonal",idx==1).apply();
       showMemoryGame(false);return true;}));
    pauseRow(box,holderDialog(holder),"↻","RESTART",
-    t("আবার শুরু","Start again"),"›",false,()->startMemoryGame());
+    t("নতুন খেলা","New game"),"›",false,()->startMemoryGame());
+   pauseRow(box,holderDialog(holder),"⚡","POWER",
+    t("সব Card ১ সেকেন্ড + Timer Freeze","Peek all cards 1s + freeze timer")
+     +(isGold()?"  ∞":"  "+num(Math.max(0,1-memPowerUsed))),"›",false,
+    ()->memoryPower(null));
   }else if("racing".equals(game)){
    String[] names={t("😊 সহজ (Easy)","😊 Easy"),t("⚡ সাধারণ (Normal)","⚡ Normal"),
     t("🔥 কঠিন (Hard)","🔥 Hard"),t("💀 Extreme ⭐","💀 Extreme ⭐")};
@@ -5528,11 +5532,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   back.setOnClickListener(v->{saveCurrentGame();
    handler.removeCallbacks(memTick);memRunning=false;
    showGameSetup("memory");});
-  hr.addView(back);addHGap(hr,6);
-  Views.GameArt art=new Views.GameArt(this,"memory",ACCENT);
-  art.setLayoutParams(new LinearLayout.LayoutParams(
-   dp(land?46:48),dp(land?38:40)));
-  hr.addView(art);addHGap(hr,7);
+  hr.addView(back);addHGap(hr,8);
   LinearLayout ht=col();ht.setLayoutParams(weight());
   TextView title=tv("🧠 Memory Match",18,0xFFFFF8E7,true);
   memoryOneLine(title,12,19);ht.addView(title);
@@ -5545,13 +5545,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   compactBtn(pause,44,15);
   pause.setContentDescription(t("Pause / Option","Pause / options"));
   pause.setOnClickListener(v->showGameOptions("memory"));hr.addView(pause);
-  addHGap(hr,6);
-  Button hint=memoryActionBtn(hintShortLabel("memory"),
-   0xFF0F766E,0xFF2DD4BF,0xFFFFFFFF);
-  hint.setLayoutParams(new LinearLayout.LayoutParams(dp(58),dp(44)));
-  compactBtn(hint,44,13);memoryOneLine(hint,10,13);
-  hint.setContentDescription(t("Hint — এক জোড়া দেখুন","Hint — peek one pair"));
-  hint.setOnClickListener(v->memoryHint(hint));hr.addView(hint);
   hero.addView(hr);
   LinearLayout hudRow=row();hudRow.setPadding(0,dp(6),0,0);
   memPointsTv=memoryPill(0xFF451A03,0xFFFFD700,0xFFFFD54A);
@@ -5607,6 +5600,17 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   legend.setSingleLine(false);legend.setEllipsize(null);
   missionText.addView(legend);missionCard.addView(missionText);
   l.addView(missionCard);
+  // Hint: one wide, easy-tap button right above the board (never a
+  // small corner button nobody taps). New game/Garage/Power live in
+  // Pause, so the play screen carries no unnecessary buttons.
+  Button hint=memoryActionBtn("💡 "+t("Hint — এক জোড়া দেখুন","Hint — peek one pair")
+   +"   "+hintShortLabel("memory").substring(2),
+   0xFF0F766E,0xFF2DD4BF,0xFFFFFFFF);
+  LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,dp(land?42:50));
+  hintLp.setMargins(0,0,0,dp(6));hint.setLayoutParams(hintLp);
+  compactBtn(hint,land?42:50,15);memoryOneLine(hint,11,15);
+  hint.setContentDescription(t("Hint — এক জোড়া দেখুন","Hint — peek one pair"));
+  hint.setOnClickListener(v->memoryHint(hint));l.addView(hint);
   // ---- Board fills all remaining height (weighted rows/cells);
   // min cell height keeps the scroll fallback usable on small screens
   // or large text, in both portrait and landscape ----
@@ -5629,33 +5633,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     rowL.addView(b);if(c<cols-1)addHGap(rowL,6);}
    board.addView(rowL);if(r<rows-1)addGap(board,6);}
   l.addView(board);addGap(l,7);
-  // ---- Bottom premium actions, icon + label, distinct colours ----
-  LinearLayout act=row();
-  int actH=land?44:48;
-  Button restart=memoryActionBtn("↻ "+t("নতুন খেলা","New game"),
-   0xFF1D4ED8,0xFF60A5FA,0xFFFFFFFF);
-  restart.setLayoutParams(weight());compactBtn(restart,actH,13.5f);
-  memoryOneLine(restart,10,13);
-  restart.setContentDescription(t("↻ নতুন খেলা শুরু করুন","↻ Start a new game"));
-  restart.setOnClickListener(v->startMemoryGame());act.addView(restart);
-  addHGap(act,7);
-  Button garage=memoryActionBtn(t("🛠️ Garage","🛠️ Garage"),
-   0xFF6D28D9,0xFFA78BFA,0xFFFFFFFF);
-  garage.setLayoutParams(weight());compactBtn(garage,actH,13.5f);
-  memoryOneLine(garage,10,13);
-  garage.setContentDescription(t("🛠️ Garage — Card Theme কিনুন/বদলান",
-   "🛠️ Garage — buy/change card themes"));
-  garage.setOnClickListener(v->{saveCurrentGame();showGarageFor("memory");});
-  act.addView(garage);addHGap(act,7);
-  Button power=memoryActionBtn("⚡ "+t("Power","Power")
-   +(isGold()?" ∞":" "+num(Math.max(0,1-memPowerUsed))),
-   0xFFB45309,0xFFFFD700,0xFF2A1503);
-  power.setLayoutParams(weight());compactBtn(power,actH,13.5f);
-  memoryOneLine(power,10,13);
-  power.setContentDescription(t("Power Card — সব Card ১ সেকেন্ড দেখুন, Timer ১০ সেকেন্ড Freeze",
-   "Power card — peek all cards 1s, freeze timer 10s"));
-  power.setOnClickListener(v->memoryPower(power));act.addView(power);
-  l.addView(act);
   scaffold(l,"games",true);
   for(int i=0;i<memCells.length;i++)paintMemoryCell(i);
   updateMemoryHud();
@@ -5675,7 +5652,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(!isGold()&&memPowerUsed>=1){
    premiumLockGate(t("⚡ Power Card (Normal-এ ১ বার)","⚡ Power card (1 for Normal)"));return;}
   memPowerUsed++;memFreezeSec=10;playGameSound("star");vibrate(60);
-  powerBtn.setText("⚡ "+t("Power","Power")+(isGold()?" ∞":" "+num(Math.max(0,1-memPowerUsed))));
+  if(powerBtn!=null)powerBtn.setText("⚡ "+t("Power","Power")+(isGold()?" ∞":" "+num(Math.max(0,1-memPowerUsed))));
   memPeek=true;memBusy=true;
   for(int i=0;i<memCells.length;i++)paintMemoryCell(i);
   toast(t("⚡ Power! সব Card দেখুন + Timer Freeze ১০ সেকেন্ড",
@@ -6872,6 +6849,106 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     cv.drawText("?",cx,cy+r*0.54f,p);p.setTypeface(Typeface.DEFAULT);break;}
   }
  }
+
+ // Realistic map effects ON and around the snake (user idea):
+ // pond = moving ripples + wet glistening body + droplets; desert =
+ // blowing sand + grains stuck on the body + dust trail; snow =
+ // snow resting on the back + frost sparkle + breath puff; jungle =
+ // falling leaves + light rain + droplets; field = drifting pollen
+ // + dew sparkle. Subtle and translucent — the snake stays clear.
+ void drawSnakeMapEffects(Canvas cv,Paint p,float[] sx,float[] sy,
+   int nSeg,float cell,long now,float W,float H){
+  if(nSeg==0)return;boolean anim=animOn();
+  p.setStyle(Paint.Style.FILL);
+  if(sMap==2){ // pond: ripples from the body, wet sheen, droplets
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   for(int i=0;i<nSeg;i+=3){float ph=anim?((now/1500f)+i*0.31f)%1f:0.5f;
+    float r=cell*(0.42f+ph*0.75f);
+    p.setStrokeWidth(Math.max(1.1f,cell*0.05f));
+    p.setColor(Color.argb((int)(150*(1-ph)),186,230,253));
+    cv.drawOval(sx[i]-r,sy[i]-r*0.42f,sx[i]+r,sy[i]+r*0.42f,p);}
+   for(int i=nSeg-1;i>0;i--){float t=(float)i/Math.max(1,nSeg-1);
+    float wdt=cell*(0.88f-0.54f*t);
+    p.setColor(0x4DBFEFFF);p.setStrokeWidth(wdt*0.52f);
+    cv.drawLine(sx[i],sy[i]-wdt*0.16f,sx[i-1],sy[i-1]-wdt*0.16f,p);}
+   p.setStyle(Paint.Style.FILL);
+   for(int i=0;i<nSeg;i+=2){float ph=anim?((now/900f)+i*0.47f)%1f:0.4f;
+    float dx=sx[i]+(sHash(i,7,61)-0.5f)*cell*0.5f;
+    float dy=sy[i]-cell*0.30f+ph*cell*0.55f;
+    p.setColor(Color.argb((int)(190*(1-ph)),224,242,254));
+    cv.drawOval(dx-cell*0.045f,dy-cell*0.075f,dx+cell*0.045f,dy+cell*0.075f,p);}
+  }else if(sMap==1){ // desert: blowing sand, grains on body, dust
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   for(int i=0;i<26;i++){float ph=anim?((now/2400f)*(0.7f+sHash(i,11,62))
+      +sHash(i,13,63))%1f:sHash(i,13,63);
+    float x=ph*(W+cell*2)-cell;
+    float y=H*sHash(i,17,64)+(anim?(float)Math.sin(now/700.0+i)*cell*0.12f:0);
+    float len=cell*(0.7f+sHash(i,19,65)*1.1f);
+    p.setStrokeWidth(Math.max(1f,cell*0.045f));
+    p.setColor(Color.argb((int)(90+70*sHash(i,23,66)),246,196,83));
+    cv.drawLine(x,y,x+len,y-len*0.16f,p);}
+   p.setStyle(Paint.Style.FILL);
+   for(int i=0;i<nSeg;i++)for(int k=0;k<3;k++){
+    float gx=sx[i]+(sHash(i*3+k,29,67)-0.5f)*cell*0.55f;
+    float gy=sy[i]+(sHash(i*3+k,31,68)-0.5f)*cell*0.45f;
+    p.setColor(k==0?0xCCF6C453:0x99D9A45B);
+    cv.drawCircle(gx,gy,Math.max(1f,cell*0.045f),p);}
+   for(int i=0;i<7;i++){float ph=anim?((now/1100f)+i*0.29f)%1f:0.5f;
+    float tx=sx[nSeg-1]-ph*cell*1.5f,ty=sy[nSeg-1]+ph*cell*0.35f;
+    p.setColor(Color.argb((int)(95*(1-ph)),217,164,91));
+    cv.drawCircle(tx,ty,cell*(0.16f+ph*0.30f),p);}
+  }else if(sMap==4){ // snow: snow on the back, frost, breath puff
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   for(int i=nSeg-1;i>0;i--){float t=(float)i/Math.max(1,nSeg-1);
+    float wdt=cell*(0.88f-0.54f*t);
+    p.setColor(0xD9F8FAFC);p.setStrokeWidth(wdt*0.34f);
+    cv.drawLine(sx[i],sy[i]-wdt*0.30f,sx[i-1],sy[i-1]-wdt*0.30f,p);}
+   p.setStyle(Paint.Style.FILL);
+   for(int i=0;i<nSeg;i+=2){float tw=anim?0.4f+0.6f*(float)Math.abs(
+      Math.sin(now/420.0+i*1.6)):0.8f;
+    float fx=sx[i]+(sHash(i,37,69)-0.5f)*cell*0.5f;
+    float fy=sy[i]-cell*0.34f;
+    p.setColor(Color.argb((int)(220*tw),255,255,255));
+    float r=cell*0.09f*tw;
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,cell*0.035f));
+    cv.drawLine(fx-r,fy,fx+r,fy,p);cv.drawLine(fx,fy-r,fx,fy+r,p);
+    p.setStyle(Paint.Style.FILL);}
+   float ph=anim?((now/1800f))%1f:0.5f;
+   p.setColor(Color.argb((int)(110*(1-ph)),240,249,255));
+   cv.drawCircle(sx[0]+cell*(0.55f+ph*0.6f),sy[0]-cell*0.18f,
+    cell*(0.14f+ph*0.22f),p);
+  }else if(sMap==3){ // jungle: falling leaves, light rain, droplets
+   for(int i=0;i<12;i++){float ph=anim?((now/5200f)*(0.6f+sHash(i,41,70))
+      +sHash(i,43,71))%1f:sHash(i,43,71);
+    float x=W*sHash(i,47,72)+(anim?(float)Math.sin(now/900.0+i*2.1)*cell*0.5f:0);
+    float y=ph*(H+cell)-cell*0.5f;
+    sLeaf(cv,p,x,y,cell*0.42f,(anim?now/14f+i*47:i*47)%360,
+     i%3==0?0xCC2E8B57:i%3==1?0xCC57A773:0xCC8FBC5A);}
+   p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+   for(int i=0;i<24;i++){float x=W*sHash(i,53,73);
+    float y=(H*sHash(i,59,74)+(anim?now*0.30f*(1+i%3):0))%H;
+    p.setStrokeWidth(Math.max(1f,cell*0.035f));p.setColor(0x6693C5FD);
+    cv.drawLine(x,y,x-cell*0.08f,y+cell*0.30f,p);}
+   p.setStyle(Paint.Style.FILL);
+   for(int i=0;i<nSeg;i+=2){float ph=anim?((now/1200f)+i*0.53f)%1f:0.4f;
+    p.setColor(Color.argb((int)(170*(1-ph)),186,230,253));
+    cv.drawCircle(sx[i]+(sHash(i,61,75)-0.5f)*cell*0.45f,
+     sy[i]-cell*0.28f+ph*cell*0.45f,Math.max(1.1f,cell*0.05f),p);}
+  }else{ // field: drifting pollen, dew sparkle on the body
+   for(int i=0;i<18;i++){float ph=anim?((now/7000f)*(0.5f+sHash(i,67,76))
+      +sHash(i,71,77))%1f:sHash(i,71,77);
+    float x=ph*(W+cell)-cell*0.5f;
+    float y=H*sHash(i,73,78)+(anim?(float)Math.sin(now/1100.0+i*1.8)*cell*0.3f:0);
+    p.setColor(0x99FEF9C3);cv.drawCircle(x,y,Math.max(1f,cell*0.045f),p);}
+   for(int i=0;i<nSeg;i+=2){float tw=anim?0.35f+0.65f*(float)Math.abs(
+      Math.sin(now/520.0+i*1.9)):0.75f;
+    float fx=sx[i]+(sHash(i,79,79)-0.5f)*cell*0.5f,fy=sy[i]-cell*0.30f;
+    float r=cell*0.10f*tw;
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,cell*0.035f));
+    p.setColor(Color.argb((int)(210*tw),254,249,195));
+    cv.drawLine(fx-r,fy,fx+r,fy,p);cv.drawLine(fx,fy-r,fx,fy+r,p);
+    p.setStyle(Paint.Style.FILL);}}
+  p.setStyle(Paint.Style.FILL);}
  class SnakeMapPreview extends View{
   SnakeMapPreview(Context c){super(c);}
   protected void onDraw(Canvas cv){super.onDraw(cv);
@@ -7237,7 +7314,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      cv.drawLine(cell*0.42f+tl,0,cell*0.42f+tl+cell*0.24f,cell*0.16f,p);
      p.setStyle(Paint.Style.FILL);}
     cv.restore();
-    p.setStyle(Paint.Style.FILL);}
+    p.setStyle(Paint.Style.FILL);
+    drawSnakeMapEffects(cv,p,sx,sy,nSeg,cell,now,getWidth(),getHeight());}
    // queued-turn preview arrow at the head
    if(!sDirQueue.isEmpty()&&nSeg>0&&!sOver){
     int qd=sDirQueue.peekFirst();
@@ -8458,16 +8536,30 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.setTextSize(dp(17));String[] lant={"🏮","🌙","⭐","🏮","🌙"};
      for(int i=0;i<lant.length;i++)
       cv.drawText(lant[i],W*(0.10f+i*0.20f),dp(22),p);}
-    else if(season==1){p.setColor(0xCCFFFFFF);
-     for(int i=0;i<30;i++)cv.drawCircle(W*((i*61%100)/100f),
-      W*((i*37%100)/100f+now*0.00004f*(1+i%3))%W,dp(2),p);}
+    else if(season==1){ // six-arm snowflakes settling on the board
+     p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+     p.setColor(0xD9F2F8FF);p.setStrokeWidth(dp(1.3f));
+     for(int i=0;i<22;i++){float fx2=W*((i*61%100)/100f)
+       +(animOn()?(float)Math.sin(now/1300.0+i)*dp(6):0);
+      float fy2=(W*((i*37%100)/100f)+(animOn()?now*0.028f*(1+i%3):0))%W;
+      float r=dp(4)+(i%3)*dp(1.6f);
+      for(int arm=0;arm<6;arm++){double a=arm*Math.PI/3+(animOn()?now/3400.0+i:0);
+       cv.drawLine(fx2,fy2,fx2+(float)Math.cos(a)*r,
+        fy2+(float)Math.sin(a)*r,p);}}
+     p.setStyle(Paint.Style.FILL);p.setColor(0x33FFFFFF);
+     cv.drawRoundRect(0,W-dp(16),W,W,dp(10),dp(10),p);}
     if(sp().getInt("ttt_weather",0)>=1){p.setColor(0x440B1026);
      cv.drawRect(0,0,W,W,p);}
     if(sp().getInt("ttt_weather",0)>=2){p.setStyle(Paint.Style.STROKE);
      p.setStrokeWidth(dp(1.5f));p.setColor(0x8893C5FD);
      for(int i=0;i<36;i++){float rx=W*((i*61%100)/100f);
       float ry=(W*((i*37%100)/100f)+now*0.4f*(1+i%3))%W;
-      cv.drawLine(rx,ry,rx-dp(4),ry+dp(11),p);}
+      cv.drawLine(rx,ry,rx-dp(4),ry+dp(11),p);
+      float sph=animOn()?((now/650f)+i*0.37f)%1f:0.5f;
+      p.setColor(Color.argb((int)(120*(1-sph)),147,197,253));
+      float sr=dp(2)+sph*dp(7);
+      cv.drawOval(rx-sr,ry+dp(12)-sr*0.32f,rx+sr,ry+dp(12)+sr*0.32f,p);
+      p.setColor(0x8893C5FD);}
      p.setStyle(Paint.Style.FILL);}}
    for(int i=0;i<tttCells();i++){float x=(i%tttSize)*cell,y=(i/tttSize)*cell,in=dp(5);
     boolean hinted=i==tttHint&&now<tttHintUntil;
@@ -10468,14 +10560,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setShader(new LinearGradient(0,horizon,0,H,groundCols,null,Shader.TileMode.CLAMP));
     cv.drawRect(0,horizon,W,H,p);p.setShader(null);
     // ---- road trapezoid ----
-    float topHalf=roadWAt(-0.20f,W)/2f,botHalf=roadWAt(1.10f,W)/2f;
+    float topHalf=roadWAt(-0.20f,W)/2f,botHalf=roadWAt(1.46f,W)/2f;
     // Road polygon follows the same nonlinear projection as the
     // vehicles, so edge lanes/motorcycles sit ON the drawn road.
     Path road=new Path();
-    for(int i=0;i<=24;i++){float yy=-0.20f+i*(1.30f/24f);
+    for(int i=0;i<=28;i++){float yy=-0.20f+i*(1.66f/28f);
      float ex=perspX(RACE_ROAD_L,yy,W),ey=perspY(yy,H);
      if(i==0)road.moveTo(ex,ey);else road.lineTo(ex,ey);}
-    for(int i=24;i>=0;i--){float yy=-0.20f+i*(1.30f/24f);
+    for(int i=28;i>=0;i--){float yy=-0.20f+i*(1.66f/28f);
      road.lineTo(perspX(RACE_ROAD_R,yy,W),perspY(yy,H));}
     road.close();
     p.setShader(new LinearGradient(0,horizon,0,H,
@@ -10489,7 +10581,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     // two patterns drifted in/out of alignment, reading as flicker.
     for(int i=0;i<22;i++){
      float d0=((i/22f)+roadOffset*0.55f)%1f;
-     float y0=-0.20f+d0*1.34f,y1=y0+1.34f/22f;
+     float y0=-0.20f+d0*1.66f,y1=y0+1.66f/22f;
      if(i%2==0){p.setColor(0x0E000000);
       float sy0=perspY(y0,H),sy1=perspY(y1,H);
       cv.drawRect(0,Math.min(sy0,sy1),W,Math.max(sy0,sy1)+dp(2),p);}}
@@ -10507,7 +10599,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      float lx=RACE_ROAD_L+(RACE_ROAD_R-RACE_ROAD_L)*ln/5f;
      for(int i=0;i<11;i++){
       float d=((i/11f)+roadOffset*0.55f)%1f;
-      float y0=-0.20f+d*1.34f,y1=y0+0.070f;
+      float y0=-0.20f+d*1.66f,y1=y0+0.070f;
       float fade=Math.max(0f,Math.min(1f,(perspScale(y0)-0.02f)/0.34f));
       int alpha=(int)(255f*fade);
       if(alpha<12)continue;
@@ -10541,13 +10633,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
      p.setColor(0x99A8B4C0);
      float gx0=W/2+sd*(topHalf+dp(6)),gx1=W/2+sd*(botHalf+dp(26));
-     cv.drawLine(gx0,horizon-dp(4),gx1,H-dp(70),p);
-     cv.drawLine(gx0,horizon+dp(2),gx1,H-dp(38),p);
+     cv.drawLine(gx0,horizon-dp(4),gx1,H+dp(10),p);
+     cv.drawLine(gx0,horizon+dp(2),gx1,H+dp(10),p);
      p.setStyle(Paint.Style.FILL);
      for(int i=0;i<12;i++){
       float cyc=roadOffset*0.55f;
       float d=((i/12f)+cyc)%1f;
-      float y=-0.20f+d*1.34f;
+      float y=-0.20f+d*1.66f;
       float sy=perspY(y,H),sc=perspScale(y);
       float gx=W/2+sd*(roadWAt(y,W)/2f+dp(8)*sc+dp(4));
       // guardrail post (soft grey, not bright)
@@ -11128,6 +11220,23 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      boolean hb=(now/220)%2==0;
      p.setColor(hb?0xFFEF4444:0xFF3B82F6);
      cv.drawCircle(hx2,hy2-dp(30),dp(4),p);}
+    if((rain||season==1||season==3)&&rRunning&&!rPaused&&!rOver){
+     // spray kicked up behind the wheels + wet-road sheen (rain)
+     // or powder snow (winter), speed-scaled, never covering the car
+     float spray=Math.min(1f,rSpeedFrac*1.6f);
+     if(spray>0.08f){p.setStyle(Paint.Style.FILL);
+      for(int sd=-1;sd<=1;sd+=2)for(int i=0;i<9;i++){
+       float ph=((now/520f)+i*0.37f+(sd>0?0.19f:0f))%1f;
+       float sxp=px+sd*pw*(0.34f+0.30f*ph);
+       float syp=py+pw*0.30f+ph*pw*0.85f;
+       float sr=pw*(0.05f+0.13f*ph)*spray;
+       p.setColor(season==1&&!rain
+        ?Color.argb((int)(150*(1-ph)*spray),248,250,252)
+        :Color.argb((int)(130*(1-ph)*spray),186,230,253));
+       cv.drawCircle(sxp,syp,sr,p);}
+      if(rain||season==3){p.setColor(0x2EBAE6FD);
+       cv.save();cv.scale(1f,0.30f,px,py+pw*0.42f);
+       cv.drawCircle(px,py+pw*0.42f,pw*0.72f,p);cv.restore();}}}
     if(rain||season==1||season==3){ // rain / snow: faint dots only.
      // v6.9: the old short white streak lines clustered into ugly
      // "///" groups on the road (user report) — removed entirely.
