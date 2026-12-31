@@ -11,6 +11,7 @@
 - 📱 Landscape play option for all 3 games (landscape-only layout, portrait unchanged), compact setup with defaults, all options in Pause, professional Rewards/Missions, Pause and Continue screens.
 - 🚓 Wanted/Escape police chase (escape possible), occasional 💰 robbery target and 🚨 robber-catch (1,000 coins), event on/off settings, badges and statistics.
 - 🏦 Bank Truck top-centre banner, lifetime Total Points never decreases (Swap Balance separate).
+- ☁️ Google Drive Backup: choose a Drive folder once via Android folder picker (no Google login in app), auto-backup + Backup Now + Restore from Drive after reinstall.
 
 ## Games
 

@@ -9794,7 +9794,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    ()->showGameEvents());
   menuRow(l,"🔔",t("Notification","Notifications"),sp().getBoolean("notifications",true)?t("চালু","On"):t("বন্ধ","Off"),()->showNotifications());
   menuRow(l,"🔒",t("নিরাপত্তা (App Lock)","Security (App Lock)"),hasLock()?t("Lock চালু আছে","Lock is on"):t("Lock নেই","No lock"),()->showSecurity());
-  menuRow(l,"💾",t("Backup ও Restore","Backup & Restore"),t("Export / Import JSON, Auto Backup Folder","Export / Import JSON, auto-backup folder"),()->showBackup());
+  menuRow(l,"☁️",t("Google Drive Backup","Google Drive Backup"),t("Drive Folder-এ Auto Backup ও Restore","Auto-backup & restore via Drive folder"),()->showBackup());
   menuRow(l,"⬆️",t("App Update","App Update"),"v"+UpdateChecker.currentVersion(this)
    +(UpdateChecker.pendingVersion(this).isEmpty()?"":t(" • নতুন v"," • New v")+UpdateChecker.pendingVersion(this)+t(" এসেছে!"," available!")),()->showUpdate());
   menuRow(l,"✨",t("সব Feature","All Features"),t("এই App-এ যা যা আছে","Everything in this app"),()->showFeatures());
@@ -10331,6 +10331,31 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   menuRow(l,"📥",t("Backup Import / Restore করুন","Import / Restore Backup"),t("আগের Backup JSON ফাইল বাছুন","Choose a previous backup JSON"),()->{
    try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");externalLaunch=true;
     startActivityForResult(i,103);}catch(Exception e){toast(t("Import খোলা যায়নি","Could not open import"));}});
+  section(l,t("☁️ Google Drive Backup","☁️ Google Drive Backup"));
+  {LinearLayout dc=card();
+   dc.addView(tv(t("Uninstall/Reinstall-এর পরেও তথ্য ফিরে পেতে: একবার Google Drive-এর একটি Folder বেছে দিন (Android-এর Folder Picker থেকে Drive বাছুন)। App-এর ভেতরে Google Password/Login লাগবে না। তারপর Points, Coin, Profile, Badge, Settings, Garage ও Progress নিজে থেকে ওই Folder-এ Backup হবে। নতুন করে Install করে একই Folder বেছে Restore চাপলেই তথ্য ফিরে আসবে।",
+    "To get your data back after uninstall/reinstall: choose a Google Drive folder once (pick Drive in Android's folder picker). No Google password/login inside the app. Points, coins, profile, badges, settings, garage and progress then auto-backup to that folder. After reinstalling, choose the same folder and tap Restore."),
+    13.5f,TEXT));
+   String df=sp().getString("backup_folder_uri","");
+   TextView dst=tv(df.isEmpty()?t("এখনো Drive Folder বাছা হয়নি।","No Drive folder chosen yet.")
+    :t("Drive Folder বাছা আছে ✅  শেষ Backup: ","Drive folder chosen ✅  Last backup: ")
+     +Prefs.timeLabel(this,sp().getLong("last_auto_backup",0)),13,ACCENT,true);
+   dst.setSingleLine(false);dc.addView(dst);addGap(dc,8);
+   Button choose=btn(t("☁️ Google Drive Folder বাছুন","☁️ Choose Google Drive Folder"),true);
+   choose.setOnClickListener(v->pickBackupFolder());dc.addView(choose);addGap(dc,8);
+   Button now=btn(t("⬆️ এখনই Backup করুন (Backup Now)","⬆️ Backup Now"),false);
+   now.setOnClickListener(v->{if(sp().getString("backup_folder_uri","").isEmpty()){
+     pickBackupFolder();return;}
+    now.setEnabled(false);
+    new Thread(()->{boolean ok=writeAutoBackup();runOnUiThread(()->{
+     if(isFinishing()||isDestroyed())return;
+     toast(ok?t("Drive-এ Backup হয়ে গেছে ✅","Backed up to Drive ✅")
+      :t("Backup করা যায়নি — Folder আবার বাছুন","Backup failed — choose folder again"));
+     showBackup();});}).start();});
+   dc.addView(now);addGap(dc,8);
+   Button restore=btn(t("⬇️ Drive থেকে Restore করুন","⬇️ Restore from Drive"),false);
+   restore.setOnClickListener(v->restoreFromBackupFolder());dc.addView(restore);
+   l.addView(dc);}
   section(l,"Auto Backup");
   LinearLayout c=card();
   String folder=sp().getString("backup_folder_uri","");
@@ -10350,6 +10375,48 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   change.setOnClickListener(v->pickBackupFolder());c.addView(change);
   l.addView(c);
   scaffold(l,"settings");}
+ void restoreFromBackupFolder(){
+  String uriStr=sp().getString("backup_folder_uri","");
+  if(uriStr.isEmpty()){toast(t("আগে Google Drive Folder বাছুন",
+   "Choose your Google Drive folder first"));pickBackupFolder();return;}
+  new Thread(()->{JSONObject root=null;String err=null;
+   try{Uri tree=Uri.parse(uriStr);
+    String docId=DocumentsContract.getTreeDocumentId(tree);
+    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
+    String fileId=null;
+    try(Cursor cur=getContentResolver().query(children,
+      new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+       DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
+     if(cur!=null)while(cur.moveToNext())
+      if("MyGamingApp-backup.json".equals(cur.getString(1)))fileId=cur.getString(0);}
+    if(fileId==null)throw new Exception("no backup file");
+    Uri fileUri=DocumentsContract.buildDocumentUriUsingTree(tree,fileId);
+    StringBuilder sb=new StringBuilder();
+    try(BufferedReader br=new BufferedReader(new InputStreamReader(
+      getContentResolver().openInputStream(fileUri),"UTF-8"))){
+     char[] buf=new char[8192];int n;
+     while((n=br.read(buf))!=-1){sb.append(buf,0,n);
+      if(sb.length()>6000000)throw new Exception("too big");}}
+    root=new JSONObject(sb.toString());
+    if(!"MyGamingApp".equals(root.optString("app"))
+     ||root.optJSONObject("prefs")==null)throw new Exception("bad backup");
+   }catch(Exception e){err=e.getMessage();}
+   final JSONObject fRoot=root;
+   runOnUiThread(()->{if(isFinishing()||isDestroyed())return;
+    if(fRoot==null){alert(t("Restore হয়নি","Restore failed"),
+     t("Drive Folder-এ সঠিক Backup পাওয়া যায়নি। বর্তমান Data অপরিবর্তিত আছে।",
+      "No valid backup found in the Drive folder. Your current data is unchanged."));
+     return;}
+    confirm(t("Drive থেকে Restore করবেন?","Restore from Drive?"),
+     t("বর্তমান Score/Profile/Settings Drive Backup-এর Data দিয়ে বদলে যাবে। Password ও Gold Membership থাকবে।",
+      "Current scores/profile/settings will be replaced by the Drive backup. Password and Gold stay."),
+     ()->{try{restoreBackup(fRoot);feedback(true);
+       toast(t("Drive থেকে Restore হয়ে গেছে ✅","Restored from Drive ✅"));
+       palette();showSettings();}
+      catch(Exception e){alert(t("Restore হয়নি","Restore failed"),
+       t("Backup ফাইলটি নষ্ট। বর্তমান Data অপরিবর্তিত রাখা হয়েছে।",
+        "Backup file is corrupt. Your current data was kept unchanged."));}});});
+  }).start();}
  void pickBackupFolder(){externalLaunch=true;try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
   startActivityForResult(i,104);}catch(Exception e){externalLaunch=false;toast(t("Folder বাছা যায়নি","Could not choose folder"));}}
