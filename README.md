@@ -426,5 +426,5 @@ Streak ৭৩০ দিন, Level ৭৫, মোট ৩,০০০ গেম, স
 
 **v7.4:** 📱 Developer Info পেজে **আমার অন্য App** Promotion — Serial অনুযায়ী My Strength Builder, My Step Counter, My Expense, My Social Tracker ও My GK Master (My Gaming App নিজে বাদ)। প্রতিটিতে Screenshot-style Dark-green Card-এ Rounded Logo, নাম, English line ও **Open Now** বোতাম; Card বা বোতামে চাপলেই GitHub `releases/latest/download` Link খুলে সর্বশেষ Version Download হবে, Link খুলতে না পারলে Toast আসবে। সব Theme-এ (Dark/Mid/Light/Royal/Ocean) Card-এর লেখা স্পষ্ট পড়া যাবে।
 
-## v9.0 Major Update
-Memory Match, Career Level Map, Season Pass, Daily Event, Collection Book, Achievement Wall, Friend Challenge/Clan, Lucky Box, Mission Story, Showroom/Test Drive/Repair, Tutorial, Profile Frame/Title, Pro Settings (graphics/battery/voice/accessibility), Update News. Original design inspired by popular-game patterns: simple controls, quick play, career/daily rewards, customization, events, collection.
+## v9.1 Cleanup + HUD fix
+Removed unnecessary Season Pass, Daily Event, Mission Story, Clan, Friend Challenge, Update News, Profile Frame/Title, Voice Guide, Battery/Data Saver, Colourblind/Big Button and non-working Pro Settings toggles. Lucky Box stays. Core games, Garage, Career, Collection, Achievement and Premium/Gold stay. Landscape game screens now fit one screen so steering/Brake/Gas are not cut off; speedometer, pause, Nitro, minimap spacing and distant motorcycles are clearer.

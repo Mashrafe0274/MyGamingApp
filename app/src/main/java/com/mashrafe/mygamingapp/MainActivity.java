@@ -3143,8 +3143,8 @@ public class MainActivity extends Activity{
     {t("🔄 Coin Shop — Points ⇄ Coin Swap","🔄 Coin Shop — Points ⇄ Coins swap"),
      t("১০ Points = ১ Coin, ১ Coin = ৫ Points — দুই দিকেই Swap, আগে Yes/No Confirmation","10 points = 1 coin, 1 coin = 5 points — swap both ways, Yes/No confirmation first"),
      t("👑 Premium/Gold-এ ভালো Rate: ৮ Points = ১ Coin, ১ Coin = ৬ Points","👑 Better Premium/Gold rate: 8 points = 1 coin, 1 coin = 6 points")},
-    {t("🛠️ Garage ও Story Mode","🛠️ Garage & Story Mode"),
-     t("Coin দিয়ে গাড়ির Type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), রং, Design, Sticker, নামের Plate, Snake Skin ও Tic Tac Toe Theme — Preview ও দামসহ, কেনার আগে Yes/No; Story Chapter দূরত্বে এগোয়","Spend coins on car type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), colour, design, stickers, name plate, Snake skins and Tic Tac Toe themes — preview + price, Yes/No before buying; Story chapters advance with distance"),
+    {t("🛠️ Garage","🛠️ Garage"),
+     t("Coin দিয়ে গাড়ির Type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), রং, Design, Sticker, নামের Plate, Snake Skin ও Tic Tac Toe Theme — Preview ও দামসহ, কেনার আগে Yes/No","Spend coins on car type (Sedan/Hatchback/SUV/Sports/Muscle/Pickup), colour, design, stickers, name plate, Snake skins and Tic Tac Toe themes — preview + price, Yes/No before buying"),
      t("👑 Premium/Gold-এ Garage-এর সব কেনাকাটায় ৫০% ছাড়","👑 50% off all Garage purchases for Premium/Gold")}},
    {{t("🐍  Snake ও Tic Tac Toe","🐍  Snake & Tic Tac Toe")},
     {t("Snake-এর খাবার ও শব্দ","Snake food & sounds"),
@@ -4170,7 +4170,7 @@ public class MainActivity extends Activity{
   float dens=getResources().getDisplayMetrics().density;
   int hDp=(int)(getResources().getDisplayMetrics().heightPixels/dens);
   int wDp=(int)(getResources().getDisplayMetrics().widthPixels/dens);
-  boolean fitEffective=fitScreen&&hDp>=560&&wDp<hDp&&sp().getFloat("text_scale",1f)<=1.15f;
+  boolean fitEffective=fitScreen&&sp().getFloat("text_scale",1f)<=1.15f&&(hDp>=560&&wDp<hDp||wDp>hDp&&isGameScreen());
   // v3.6 full-screen games: entering any game (or its setup) shows ONLY
   // the game interface — app top bar + bottom nav hidden, system bars
   // immersive — so the board gets the whole screen. The in-game back
@@ -4814,7 +4814,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   bp.setMargins(0,dp(6),0,dp(6));bigPlay.setLayoutParams(bp);
   bigPlay.setOnClickListener(v->{feedback(true);showGames();});l.addView(bigPlay);
   menuRow(l,"🌟",t("Major Update Hub","Major Update Hub"),
-   t("Career, Season Pass, Collection, Lucky Box","Career, season pass, collection, lucky box"),
+   t("Career, Collection, Lucky Box","Career, collection, lucky box"),
    ()->showMajorHub());
   section(l,t("🎮 গেমস","🎮 Games"));addGameCards(l);
   // Gold card
@@ -4900,9 +4900,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void majorBtn(LinearLayout l,String label,Runnable act){Button b=btn(label,false);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(4),0,dp(4));
   b.setLayoutParams(lp);b.setOnClickListener(v->{feedback(true);act.run();});l.addView(b);}
- void majorToggle(LinearLayout l,String label,String key,boolean def){
-  boolean on=sp().getBoolean(key,def);
-  majorBtn(l,(on?"✅ ":"⬜ ")+label,()->{sp().edit().putBoolean(key,!on).apply();showMajorPage("pro");});}
  void shareMajor(String text){try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
   i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"Share"));}
   catch(Exception e){toast(text);}}
@@ -4913,25 +4910,18 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   toast(t("Reward পেয়েছেন: ","Reward: ")+num(coins)+" Coin, "+num(pts)+" Points 🎉");return true;}
  void showMajorHub(){stopTimers();screen="major";backTo=()->showHome();palette();
   LinearLayout l=col();pageTitle(l,t("🌟 Major Update Hub","🌟 Major Update Hub"),()->showHome());
-  LinearLayout hero=card();hero.addView(tv(t("🏆 Career, Season, Collection — সব এক জায়গায়",
-   "🏆 Career, season & collection — all in one place"),16,TEXT,true));
+  LinearLayout hero=card();hero.addView(tv(t("🏆 Career, Collection, Lucky Box — সব এক জায়গায়",
+   "🏆 Career, collection & Lucky Box — all in one place"),16,TEXT,true));
   hero.addView(tv(t("সহজভাবে সাজানো। যেটা দরকার সেটাতেই চাপ দিন।",
    "Simply organised. Tap only what you need."),12.5f,MUTED));l.addView(hero);
   String[][] rows={
    {"🗺️","Career Level Map","30 stage, boss stage, reward","career"},
-   {"🎟️","Season Pass","খেললেই tier unlock, reward claim","season"},
-   {"🎉","Daily Event ও Tournament","প্রতিদিনের challenge","event"},
    {"🧠","Memory Match (নতুন গেম)","জোড়া মেলান, combo করুন","memory"},
    {"📚","Collection Book","Vehicle/skin/theme সংগ্রহ","collection"},
    {"🏅","Achievement Wall","Badge দেয়াল ও share card","wall"},
-   {"🤝","Friend Challenge ও Clan","Local challenge, clan নাম","social"},
    {"🎁","Lucky Box ও Reward Calendar","প্রতিদিনের reward","lucky"},
-   {"📖","Mission Story","অধ্যায় ধরে reward","story"},
    {"🚗","Showroom, Test Drive ও Repair","Vehicle দেখুন, damage মেরামত","showroom"},
-   {"🎓","Tutorial","সব গেম শেখা","tutorial"},
-   {"👤","Profile Frame ও Title","নিজের style বেছে নিন","frame"},
-   {"⚙️","Pro Settings","Graphics, battery, voice, accessibility","pro"},
-   {"📰","Update News v9.0","নতুন যা যা এসেছে","news"}};
+   {"🎓","Tutorial","সব গেম শেখা","tutorial"}};
   for(String[] r:rows)menuRow(l,r[0],r[1],r[2],()->showMajorPage(r[3]));
   scaffold(l,"home");}
  void showMajorPage(String page){stopTimers();screen="major_"+page;
@@ -4946,20 +4936,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     majorBtn(l,(boss?"👹 Boss ":"⭐ ")+"Stage "+num(i)+(open?"":" 🔒 Level "+num(1+(i-1)/3)),
      ()->{if(!open){toast(t("আগে Level বাড়ান","Level up first"));return;}
       if(claimOnce("career_stage_"+st,boss?200:50,boss?300:80))showMajorPage("career");});}}
-  else if(page.equals("season")){
-   int tier=Math.min(30,playedTotal()/5+1);
-   l.addView(tv(t("🎟️ Season Pass — আপনার Tier: ","🎟️ Season Pass — your tier: ")+num(tier)+"/30",15,TEXT,true));
-   for(int i=1;i<=30;i++){final int ti=i;
-    majorBtn(l,"Tier "+num(i)+(i<=tier?" 🎁":" 🔒"),()->{
-     if(ti>tier){toast(t("আরও খেলুন","Play more"));return;}
-     if(claimOnce("season_tier_"+ti,30+ti*5,50))showMajorPage("season");});}}
-  else if(page.equals("event")){
-   l.addView(tv(t("🎉 আজকের Event: যেকোনো গেম খেলুন, Tournament reward নিন।",
-    "🎉 Today's event: play any game, claim tournament reward."),14,TEXT,true));
-   majorBtn(l,t("🏆 Daily Tournament Reward","🏆 Daily Tournament Reward"),
-    ()->{if(claimOnce("daily_event_"+todayKey(),120,150))showMajorPage("event");});
-   majorBtn(l,t("⚡ Mode of the Day — Memory Match","⚡ Mode of the Day — Memory Match"),
-    ()->showMajorPage("memory"));}
   else if(page.equals("collection")){
    int[] counts=new int[4];int[] totals={GARAGE_TYPE_COST.length,GARAGE_COLOR_COST.length,
     SNAKE_SKIN_COST.length,TTT_THEME_COST.length};
@@ -4979,24 +4955,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    c.addView(tv(sb.length()==0?"—":sb.toString(),20,TEXT));l.addView(c);
    majorBtn(l,t("📤 Share Card পাঠান","📤 Share card"),()->shareMajor(
     "My Gaming App 🏆 Level "+level()+" • "+totalPoints()+" Points • "+n+" Badges!"));}
-  else if(page.equals("social")){
-   final EditText target=new EditText(this);target.setHint(t("Friend-এর জন্য target score","Target score for friend"));
-   target.setText(sp().getString("friend_target","1000"));l.addView(target);
-   majorBtn(l,t("🤝 Challenge পাঠান","🤝 Send challenge"),()->{
-    sp().edit().putString("friend_target",target.getText().toString()).apply();
-    shareMajor("My Gaming App Challenge! আমার score হারাতে পারবে? Target: "
-     +target.getText().toString()+" 🏆");});
-   final EditText clan=new EditText(this);clan.setHint(t("Clan-এর নাম","Clan name"));
-   clan.setText(sp().getString("clan_name",""));l.addView(clan);
-   final EditText member=new EditText(this);member.setHint(t("Member-এর নাম যোগ করুন","Add member name"));
-   l.addView(member);
-   l.addView(tv(t("👥 Members: ","👥 Members: ")+sp().getString("clan_members","—"),13,TEXT,true));
-   majorBtn(l,t("💾 Clan Save করুন","💾 Save clan"),()->{
-    String m=sp().getString("clan_members","");
-    if(member.getText().toString().trim().length()>0)
-     m=m.isEmpty()?member.getText().toString().trim():m+", "+member.getText().toString().trim();
-    sp().edit().putString("clan_name",clan.getText().toString())
-     .putString("clan_members",m).apply();showMajorPage("social");});}
   else if(page.equals("lucky")){
    majorBtn(l,t("🎁 আজকের Lucky Box খুলুন","🎁 Open today's Lucky Box"),()->{
     if(sp().getString("lucky_day","").equals(todayKey())){
@@ -5009,12 +4967,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    StringBuilder cal=new StringBuilder();
    for(int i=1;i<=30;i++)cal.append(i<=sp().getInt("login_day",1)?"✅":"⬜").append(i).append("  ");
    l.addView(tv(cal.toString(),13,TEXT));}
-  else if(page.equals("story")){
-   String[] ch={"🌱 শুরু","🏎️ প্রথম রেস","🐍 সাপের রাজ্য","❌⭕ বুদ্ধির লড়াই","👹 Boss-এর মুখোমুখি","👑 Champion"};
-   for(int i=0;i<ch.length;i++){final int ci=i;
-    majorBtn(l,ch[i]+" — "+num((i+1)*10)+t(" গেম"," games"),()->{
-     if(playedTotal()<(ci+1)*10){toast(t("আরও খেলুন","Play more"));return;}
-     if(claimOnce("story_ch_"+ci,100+ci*50,200))showMajorPage("story");});}}
   else if(page.equals("showroom")){
    int idx=Math.max(0,Math.min(GARAGE_TYPE_COST.length-1,sp().getInt("showroom_idx",0)));
    LinearLayout c=card();c.addView(tv(t("🚗 Showroom Vehicle #","🚗 Showroom vehicle #")+num(idx+1)
@@ -5044,45 +4996,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    majorBtn(l,"🐍 Snake",()->showGameHelp("snake"));
    majorBtn(l,"❌⭕ Tic Tac Toe",()->showGameHelp("tictactoe"));
    majorBtn(l,"🧠 Memory Match",()->showMajorPage("memory"));}
-  else if(page.equals("frame")){
-   String[] frames={"🟡 Gold","🟢 Emerald","🔵 Sky","🟣 Violet","🔴 Ruby"};
-   for(String f:frames)majorBtn(l,(f.equals(sp().getString("profile_frame",""))?"✅ ":"")+f,
-    ()->{sp().edit().putString("profile_frame",f).apply();showMajorPage("frame");});
-   String[] titles={"🌱 Rookie","🏎️ Racer","🐍 Snake Master","🧠 Brain Master","👑 Champion"};
-   for(String ti:titles)majorBtn(l,(ti.equals(sp().getString("profile_title",""))?"✅ ":"")+ti,
-    ()->{sp().edit().putString("profile_title",ti).apply();showMajorPage("frame");});}
-  else if(page.equals("pro")){
-   l.addView(tv(t("⚙️ Pro Settings — সব Default ঠিক আছে, চাইলে বদলান",
-    "⚙️ Pro settings — defaults are fine, change if you like"),14,TEXT,true));
-   majorToggle(l,t("🌦️ Weather Effect (বৃষ্টি/কুয়াশা)","🌦️ Weather effects"),"pro_weather",true);
-   majorToggle(l,t("🌅 Day-Night Cycle","🌅 Day-night cycle"),"pro_daynight",false);
-   majorToggle(l,t("🔊 Bangla Voice Guide","🔊 Bangla voice guide"),"pro_voice",false);
-   majorToggle(l,t("🔋 Battery Saver","🔋 Battery saver"),"pro_battery",false);
-   majorToggle(l,t("📴 Data Saver (Offline)","📴 Data saver"),"pro_data",true);
-   majorToggle(l,t("♿ বড় Button (Accessibility)","♿ Big buttons"),"pro_bigbtn",false);
-   majorToggle(l,t("🎨 Colourblind Mode","🎨 Colourblind mode"),"pro_colorblind",false);
-   String[] gfx={"Low","Medium","High"};
-   for(String g:gfx)majorBtn(l,(g.equals(sp().getString("pro_graphics","Medium"))?"✅ ":"")
-    +t("Graphics: ","Graphics: ")+g,
-    ()->{sp().edit().putString("pro_graphics",g).apply();showMajorPage("pro");});
-   String[] vib={"Soft","Strong","Pattern"};
-   for(String g:vib)majorBtn(l,(g.equals(sp().getString("pro_vibration","Soft"))?"✅ ":"")
-    +"Vibration: "+g,()->{sp().edit().putString("pro_vibration",g).apply();showMajorPage("pro");});
-   majorBtn(l,t("🔊 Voice Guide শুনুন","🔊 Hear voice guide"),()->speakGuide(
-    "সামনে পুলিশ! সাবধানে চালান।"));}
-  else if(page.equals("news")){
-   LinearLayout c=card();
-   c.addView(tv("📰 My Gaming App v9.0",16,TEXT,true));
-   c.addView(tv(t("🧠 নতুন Memory Match গেম\n🗺️ Career Level Map ও Boss Stage\n🎟️ Season Pass, Daily Event, Lucky Box\n📚 Collection Book, Achievement Wall\n🤝 Friend Challenge ও Clan\n🚗 Showroom, Test Drive, Damage/Repair\n⚙️ Pro Settings: Graphics, Battery, Voice, Accessibility\n🎨 Profile Frame ও Title",
-    "🧠 New Memory Match game\n🗺️ Career map & boss stages\n🎟️ Season pass, daily event, lucky box\n📚 Collection book, achievement wall\n🤝 Friend challenge & clan\n🚗 Showroom, test drive, damage/repair\n⚙️ Pro settings\n🎨 Profile frame & title"),13.5f,TEXT));
-   l.addView(c);}
   scaffold(l,"home");}
- void speakGuide(String msg){
-  try{android.speech.tts.TextToSpeech tts=new android.speech.tts.TextToSpeech(this,st->{});
-   handler.postDelayed(()->{try{tts.setLanguage(new Locale("bn","BD"));
-    tts.speak(msg,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"guide");}
-    catch(Exception e){toast(msg);}},600);}
-  catch(Exception e){toast(msg);}}
  void showMemoryInto(LinearLayout l){
   l.addView(tv(t("🧠 Memory Match — একই জোড়া মেলান! Combo হলে বেশি Points",
    "🧠 Memory Match — match the pairs! Combos earn more"),15,TEXT,true));
@@ -5101,7 +5015,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   for(int rowI=0;rowI<4;rowI++){LinearLayout r=row();
    for(int colI=0;colI<4;colI++){final int idx=rowI*4+colI;
     Button b=btn("❓",false);b.setLayoutParams(weight());
-    b.setMinHeight(dp(sp().getBoolean("pro_bigbtn",false)?72:60));
+    b.setMinHeight(dp(60));
     cells[idx]=b;
     b.setOnClickListener(v->{if(done[idx]||open[idx])return;
      open[idx]=true;b.setText(deck.get(idx));playGameSound("turn");
@@ -8461,9 +8375,9 @@ int[][] mapCols=SNAKE_MAP_COLS;
   // map: player arrow sits in the player's real lane near the
   // bottom, traffic/coins ahead above it, behind below it (v4.9).
   boolean land=W>H;
-  float mx=dp(6),my=land?dp(50):dp(56),mw=land?dp(60):dp(76),mh=land?dp(82):dp(98);
+  float mx=dp(6),my=land?dp(50):dp(56),mw=land?dp(68):dp(76),mh=land?dp(90):dp(98);
   hudPanelPath(cv,p,mx,my,mw,mh,dp(12));
-  float mapX=mx+dp(7),mapW=mw-dp(14),mapY=my+dp(6),mapH=mh-dp(46);
+  float mapX=mx+dp(7),mapW=mw-dp(14),mapY=my+dp(6),mapH=mh-dp(52);
   p.setColor(0xFF1F2937);
   cv.drawRoundRect(mapX,mapY,mapX+mapW,mapY+mapH,dp(6),dp(6),p);
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
@@ -8559,13 +8473,13 @@ int[][] mapCols=SNAKE_MAP_COLS;
   arrow.lineTo(pax+dp(4),playerMapY+dp(4));arrow.close();cv.drawPath(arrow,p);
   p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(15));
   p.setColor(0xFFFFFFFF);
-  cv.drawText(num(rScore),mx+mw/2,my+mh-dp(24),p);
+  cv.drawText(num(rScore),mx+mw/2,my+mh-dp(28),p);
   p.setColor(0xFFFFD700);
   String lifeTxt=lifeUnlimited()?"❤️∞":"❤️"+num(Math.max(0,1-rLivesUsed));
   String vehTxt=garageTypeNames()[garageTypeIdx()].replaceAll("^[^ ]+ ","");
-  String footTxt=lifeTxt+" • "+vehTxt;float footTs=dp(8.5f);p.setTextSize(footTs);
-  while(footTs>dp(6)&&p.measureText(footTxt)>mw-dp(8)){footTs-=dp(0.5f);p.setTextSize(footTs);}
-  cv.drawText(footTxt,mx+mw/2,my+mh-dp(10),p);
+  String footTxt=lifeTxt+" • "+vehTxt;float footTs=dp(9.5f);p.setTextSize(footTs);
+  while(footTs>dp(7)&&p.measureText(footTxt)>mw-dp(6)){footTs-=dp(0.5f);p.setTextSize(footTs);}
+  cv.drawText(footTxt,mx+mw/2,my+mh-dp(11),p);
   // top-centre TIME panel
   float tw=Math.min(land?dp(124):dp(138),W*0.34f),tx=W/2-tw/2,ty=dp(5),th=land?dp(40):dp(54);
   hudPanelPath(cv,p,tx,ty,tw,th,dp(16));
@@ -8648,7 +8562,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
   // speedometer directly below the pause button (top-right stack:
   // pause -> speedometer -> coin -> nitro), so the bottom of the
   // road stays free — the horn button lives down there now.
-  float sr=land?dp(28):dp(42),scx=W-dp(6)-sr,scy=(land?dp(56):dp(64))+sr;
+  float sr=land?dp(34):dp(42),scx=W-dp(6)-sr,scy=(land?dp(56):dp(64))+sr;
   p.setShader(new RadialGradient(scx,scy,sr,
    new int[]{0xFF053B2A,0xFF021F16},null,Shader.TileMode.CLAMP));
   cv.drawCircle(scx,scy,sr,p);p.setShader(null);
@@ -8657,27 +8571,27 @@ int[][] mapCols=SNAKE_MAP_COLS;
   float a0=135f,sweep=270f;
   for(int v=0;v<=240;v+=20){
    double a=Math.toRadians(a0+sweep*v/240f);
-   float r1=sr-dp(10),r2=sr-dp(4);
+   float r1=sr-dp(9),r2=sr-dp(4);
    p.setStrokeWidth(dp(v%60==0?2.5f:1.5f));
    p.setColor(v>=180?0xFFF59E0B:0xFFD1FAE5);
    cv.drawLine(scx+(float)Math.cos(a)*r1,scy+(float)Math.sin(a)*r1,
     scx+(float)Math.cos(a)*r2,scy+(float)Math.sin(a)*r2,p);
-   if(v%40==0){p.setStyle(Paint.Style.FILL);p.setTextSize(dp(8));
+   if(v%80==0){p.setStyle(Paint.Style.FILL);p.setTextSize(land?dp(7.5f):dp(8.5f));
     p.setColor(0xFFD1FAE5);
-    cv.drawText(num(v),scx+(float)Math.cos(a)*(sr-dp(19)),
-     scy+(float)Math.sin(a)*(sr-dp(19))+dp(3),p);
+    cv.drawText(num(v),scx+(float)Math.cos(a)*(sr-dp(16)),
+     scy+(float)Math.sin(a)*(sr-dp(16))+dp(3),p);
     p.setStyle(Paint.Style.STROKE);}}
   double na=Math.toRadians(a0+sweep*Math.min(240,raceKmh())/240f);
   p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeWidth(dp(4));p.setColor(0xFFFFD700);
-  cv.drawLine(scx,scy,scx+(float)Math.cos(na)*(sr-dp(16)),
-   scy+(float)Math.sin(na)*(sr-dp(16)),p);
+  cv.drawLine(scx,scy,scx+(float)Math.cos(na)*(sr-dp(20)),
+   scy+(float)Math.sin(na)*(sr-dp(20)),p);
   p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFD700);
   cv.drawCircle(scx,scy,dp(5),p);
-  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(land?dp(15):dp(20));
+  p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(land?dp(14):dp(20));
   p.setColor(0xFFFFFFFF);
-  cv.drawText(num(raceKmh()),scx,scy+(land?dp(17):dp(24)),p);
-  p.setTextSize(dp(10));p.setColor(0xFFFFD700);
-  cv.drawText("km/h",scx,scy+(land?dp(26):dp(35)),p);
+  cv.drawText(num(raceKmh()),scx,scy+(land?dp(18):dp(24)),p);
+  p.setTextSize(land?dp(8.5f):dp(10));p.setColor(0xFFFFD700);
+  cv.drawText("km/h",scx,scy+(land?dp(28):dp(35)),p);
   // coin pill under the speedometer
   float cw=land?dp(62):dp(72),cx2=W-cw-dp(6),
    cy2=scy+sr+dp(6);
@@ -8685,12 +8599,12 @@ int[][] mapCols=SNAKE_MAP_COLS;
   p.setTextSize(dp(16));p.setColor(0xFFFFFFFF);
   cv.drawText("🪙 "+num(rCoins),cx2+cw/2,cy2+dp(18),p);
   // NITRO / speed bar under the coin pill
-  float nw=land?dp(86):dp(108),nx=W-nw-dp(6),
+  float nw=land?dp(98):dp(108),nx=W-nw-dp(6),
    ny=cy2+dp(30);
   hudPanelPath(cv,p,nx,ny,nw,dp(21),dp(8));
-  p.setTextSize(dp(11));p.setColor(0xFF7DD3FC);p.setTextAlign(Paint.Align.LEFT);
-  cv.drawText("⚡ NITRO",nx+dp(8),ny+dp(17),p);
-  float barX=nx+dp(52),barW=nw-dp(58);
+  p.setTextSize(dp(10));p.setColor(0xFF7DD3FC);p.setTextAlign(Paint.Align.LEFT);
+  cv.drawText("⚡ NITRO",nx+dp(7),ny+dp(16),p);
+  float barX=nx+dp(60),barW=nw-dp(66);
   p.setColor(0xFF134E4A);
   cv.drawRoundRect(barX,ny+dp(7),barX+barW,ny+dp(19),dp(5),dp(5),p);
   p.setShader(new LinearGradient(barX,ny,barX+barW,ny,
@@ -9159,12 +9073,13 @@ int[][] mapCols=SNAKE_MAP_COLS;
       p.setColor(0xFF92400E);cv.drawText("★",sx,sy+r*0.36f,p);
       p.setTypeface(Typeface.DEFAULT);
      }else{
-      float vw=Math.max(dp(15),W*0.132f*sc*vehScaleW(it)/0.96f);
+      float vw=Math.max(it.type==2?dp(26):dp(15),W*0.132f*sc*vehScaleW(it)/0.96f);
       if(it.police){vw=Math.min(vw,W*0.125f);sy=Math.min(sy,H-vw*0.62f);}
       // visibility: dark shadow + light outline + tail-light glow,
       // clear in night/rain/every map and landscape
       p.setColor(0x66000000);cv.save();cv.scale(1f,0.30f,sx,sy+vw*0.42f);
       cv.drawCircle(sx,sy+vw*0.42f,vw*0.56f,p);cv.restore();
+      if(it.type==2){p.setColor(0x38FFFFFF);cv.drawCircle(sx,sy,vw*0.62f,p);}
       p.setColor(0x44EF4444);
       cv.drawCircle(sx-vw*0.34f,sy+vw*0.24f,vw*0.09f,p);
       cv.drawCircle(sx+vw*0.34f,sy+vw*0.24f,vw*0.09f,p);
@@ -9571,8 +9486,8 @@ int[][] mapCols=SNAKE_MAP_COLS;
   FrameLayout.LayoutParams blp=new FrameLayout.LayoutParams(dp(44),dp(44),
    Gravity.TOP|Gravity.START);
   blp.setMargins(dp(8),dp(8),0,0);back.setLayoutParams(blp);
-  if(isLandscape()){blp.width=dp(40);blp.height=dp(40);compactBtn(back,40,16);}
-  compactBtn(back,44,18);back.setElevation(dp(23));
+  if(isLandscape()){blp.width=dp(40);blp.height=dp(40);}
+  compactBtn(back,isLandscape()?40:44,isLandscape()?16:18);back.setElevation(dp(23));
   back.setContentDescription(t("ফিরে যান — সব গেম","Go back — all games"));
   back.setOnClickListener(v->{collectPartialPoints();stopTimers();showGames();});
   back.setVisibility(isLandscape()?View.GONE:View.VISIBLE);
@@ -9581,7 +9496,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
   Button pause=addOptionsOverlay(boardWrap,"racing");
   FrameLayout.LayoutParams plp=(FrameLayout.LayoutParams)pause.getLayoutParams();
   int psz=isLandscape()?dp(44):dp(52);plp.width=psz;plp.height=psz;plp.setMargins(0,dp(6),dp(6),0);
-  pause.setLayoutParams(plp);compactBtn(pause,52,20);
+  pause.setLayoutParams(plp);compactBtn(pause,isLandscape()?44:52,20);pause.setElevation(dp(24));
   // camera + restart buttons, left column: restart directly
   // below the camera icon, aligned (v6.1 user screenshot); the
   // fuel bar now sits at restart's old middle-left spot. Tops are
@@ -9591,7 +9506,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
   FrameLayout.LayoutParams clp=new FrameLayout.LayoutParams(dp(50),dp(50),
    Gravity.START|Gravity.TOP);
   clp.setMargins(dp(10),dp(204),0,0);cam.setLayoutParams(clp);
-  compactBtn(cam,50,20);cam.setElevation(dp(22));
+  compactBtn(cam,isLandscape()?40:50,20);cam.setElevation(dp(22));
   cam.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   cam.setContentDescription(t("Camera View বদলান","Change camera view"));
   cam.setOnClickListener(v->{rCamHigh=!rCamHigh;feedback(true);
@@ -9601,7 +9516,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
   FrameLayout.LayoutParams rlp=new FrameLayout.LayoutParams(dp(50),dp(50),
    Gravity.START|Gravity.TOP);
   rlp.setMargins(dp(10),dp(264),0,0);rst.setLayoutParams(rlp);
-  compactBtn(rst,50,22);rst.setElevation(dp(22));
+  compactBtn(rst,isLandscape()?40:50,22);rst.setElevation(dp(22));
   rst.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
   rst.setContentDescription(t("Restart — আবার শুরু","Restart"));
   rst.setOnClickListener(v->{collectPartialPoints();
@@ -9632,7 +9547,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
   controls.setMotionEventSplittingEnabled(true);
   FrameLayout.LayoutParams ctlp=new FrameLayout.LayoutParams(-1,-2,
    Gravity.BOTTOM);
-  ctlp.setMargins(dp(8),0,dp(8),dp(14));controls.setLayoutParams(ctlp);
+  ctlp.setMargins(dp(8),0,dp(8),isLandscape()?dp(8):dp(14));controls.setLayoutParams(ctlp);
   controls.setElevation(dp(22));
   // left: chosen steering control
   if(rControlMode==1){
@@ -9706,7 +9621,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
    for(Button b:new Button[]{left,right}){
     int bs=isLandscape()?dp(56):dp(70);
     b.setLayoutParams(new LinearLayout.LayoutParams(bs,bs));
-    compactBtn(b,72,28);b.setPadding(0,0,0,dp(3));
+    compactBtn(b,isLandscape()?56:70,28);b.setPadding(0,0,0,dp(3));
     b.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
     b.setTextColor(0xFFFFF3C4);}
    left.setContentDescription(t("গাড়ি বামে — চেপে ধরলে সরতেই থাকবে",
@@ -9754,7 +9669,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
   int hornSz=isLandscape()?46:58,hornSide=44-hornSz/2;
   FrameLayout.LayoutParams hlp=new FrameLayout.LayoutParams(dp(hornSz),dp(hornSz),
    Gravity.BOTTOM|(swapCtl?Gravity.START:Gravity.END));
-  hlp.setMargins(swapCtl?dp(hornSide):0,0,swapCtl?0:dp(hornSide),dp(14+gasH+12));
+  hlp.setMargins(swapCtl?dp(hornSide):0,0,swapCtl?0:dp(hornSide),dp((isLandscape()?8:14)+gasH+12));
   horn.setLayoutParams(hlp);
   compactBtn(horn,hornSz,isLandscape()?20:24);horn.setPadding(0,0,0,dp(2));
   horn.setBackground(ripple(modernGrad(0xE6053B2A,0xE6021F16,999,2,0xFFFFD700),0x66FFD700));
@@ -10840,7 +10755,7 @@ int[][] mapCols=SNAKE_MAP_COLS;
    (sp().getBoolean("sound",true)?t("Sound চালু","Sound on"):t("Sound বন্ধ","Sound off"))+" • "+(sp().getBoolean("vibration",true)?t("Vibration চালু","Vibration on"):t("Vibration বন্ধ","Vibration off")),()->showSound());
   section(l,t("🎮 গেম","🎮 Game"));
   menuRow(l,"🌟",t("Major Update Hub","Major Update Hub"),
-   t("Career, Season, Collection, Pro Settings","Career, season, collection, pro settings"),
+   t("Career, Collection, Lucky Box","Career, collection, lucky box"),
    ()->showMajorHub());
   menuRow(l,"🚓",t("Game Event (Police/ডাকাতি)","Game Events (Police/Robbery)"),
    t("Event চালু/বন্ধ ও Landscape Control","Event on/off & landscape controls"),
@@ -11663,9 +11578,9 @@ int[][] mapCols=SNAKE_MAP_COLS;
   sum.addView(tv(t("Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। নিচে Category অনুযায়ী সব Feature সাজিয়ে দেওয়া হলো।",
    "The Gold code is completely free — no money, admin makes no profit. Every feature is organised by category below."),13.5f,ACCENT,true));
   l.addView(sum);
-  LinearLayout v9=card();v9.addView(tv("🌟 v9.0 Major Update",15,TEXT,true));
-  v9.addView(tv(t("🧠 Memory Match • 🗺️ Career Map • 🎟️ Season Pass • 📚 Collection Book • 🏅 Achievement Wall • 🤝 Friend Challenge/Clan • 🎁 Lucky Box • 🚗 Showroom/Repair • ⚙️ Pro Settings",
-   "🧠 Memory Match • 🗺️ Career map • 🎟️ Season pass • 📚 Collection book • 🏅 Achievement wall • 🤝 Friend challenge/clan • 🎁 Lucky box • 🚗 Showroom/repair • ⚙️ Pro settings"),13,MUTED));
+  LinearLayout v9=card();v9.addView(tv(t("🌟 Game Hub","🌟 Game Hub"),15,TEXT,true));
+  v9.addView(tv(t("🧠 Memory Match • 🗺️ Career Map • 📚 Collection Book • 🏅 Achievement Wall • 🎁 Lucky Box • 🚗 Showroom/Repair",
+   "🧠 Memory Match • 🗺️ Career map • 📚 Collection book • 🏅 Achievement wall • 🎁 Lucky box • 🚗 Showroom/repair"),13,MUTED));
   l.addView(v9);
   l.addView(featureComparison(false));addGap(l,12);
   menuRow(l,"👑",t("Gold Member পেজ দেখুন","See the Gold Member Page"),
