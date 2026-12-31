@@ -2,10 +2,14 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 8.0 (versionCode 71)
+- **Version:** 8.1 (versionCode 72)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
+
+## v8.1 highlights
+
+- 🚓 Police chase rebalanced so escape is genuinely achievable: police top speed stays below the player's top speed (margin narrows slightly with Wanted level/mode), holding GAS opens the gap and fills the Escape meter in about 6 seconds, the HUD shows police distance in metres, and the player is caught only when driving slowly with police right behind for a sustained 3 seconds. Fine reduced.
 
 ## v8.0 highlights
 

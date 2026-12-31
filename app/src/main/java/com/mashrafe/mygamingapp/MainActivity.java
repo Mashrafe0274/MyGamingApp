@@ -8385,8 +8385,10 @@ int[][] mapCols=SNAKE_MAP_COLS;
    hudPanelPath(cv,p,bx2,by2,bw2,dp(34),dp(10));
    p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(12.5f));
    p.setTextAlign(Paint.Align.CENTER);
-   String line=rWanted>0?"⭐ "+rWanted+"  •  "
-     +num(Math.max(0,(int)Math.ceil((1f-rEscapePct)*9)))+"s"
+   TrafficCar hudPolice=currentPolice();
+   String line=rWanted>0?"⭐ "+rWanted+"  •  🚓 "
+     +num(hudPolice==null?0:Math.max(0,Math.round((hudPolice.y-0.84f)*120)))+"m  •  "
+     +num(Math.max(0,(int)Math.ceil((1f-rEscapePct)*6)))+"s"
     :rRobProgress>0?t("💰 ডাকাতি চলছে…","💰 Robbery in progress…")
     :t("🚨 ডাকাত ধরুন…","🚨 Catch the robber…");
    p.setColor(0xFFFFFFFF);cv.drawText(line,W/2,by2+dp(15),p);
@@ -9927,26 +9929,32 @@ int[][] mapCols=SNAKE_MAP_COLS;
     if(kmh>=RACE_MAX_KMH[rMode]-15)rPoliceSpeedMs+=dtMs;else rPoliceSpeedMs=0;
     if(rPoliceSpeedMs>=4000||rWanted>0&&rElapsedMs>rPoliceCoolUntilMs+8000){
      rPoliceSpeedMs=0;rWanted=Math.max(1,rWanted);rEscapePct=0;
-     TrafficCar pc=new TrafficCar(carX,1.08f,1.05f,0xFF111827,false);rPoliceCloseMs=0;
+     TrafficCar pc=new TrafficCar(carX,1.28f,1.05f,0xFF111827,false);rPoliceCloseMs=0;
      pc.police=true;traffic.add(pc);
      showEventBanner(t("🚓 Police তাড়া করছে! পালান — Escape meter ভরলেই মুক্তি",
       "🚓 Police chase! Escape — fill the Escape meter"));
      feedbackEvent("timeout",false);vibrate(120);}}
    else if(police!=null){
-    police.x+=(carX-police.x)*Math.min(1f,dt*(1.1f+0.25f*rWanted));
+    // v8.1 fair chase: police top speed is always below the player's
+    // top speed, so holding GAS genuinely opens the gap and escapes.
+    // Wanted level / harder mode only narrow that margin a little.
+    int policeKmh=raceTopKmh()-Math.max(12,30-(rWanted-1)*6-rMode*3);
+    police.x+=(carX-police.x)*Math.min(1f,dt*(0.65f+0.12f*rWanted));
     float gap=police.y-0.84f;
-    if(kmh>RACE_KMH[rMode]+20){police.y+=dt*0.055f;
-     rEscapePct=Math.min(1f,rEscapePct+dt/9f);}
-    else if(gap>0.34f){police.y-=dt*0.030f;
-     rEscapePct=Math.min(1f,rEscapePct+dt/12f);}
-    else{police.y-=dt*(0.045f+0.012f*rWanted);
-     rEscapePct=Math.max(0f,rEscapePct-dt/14f);}
-    police.y=Math.max(0.90f,Math.min(1.45f,police.y));
-    if(police.y<=0.96f)rPoliceCloseMs+=dtMs;else rPoliceCloseMs=0;
+    police.y+=dt*(kmh-policeKmh)/900f;
+    if(kmh>policeKmh+5)rEscapePct=Math.min(1f,rEscapePct+dt/6f);
+    else if(gap>0.34f)rEscapePct=Math.min(1f,rEscapePct+dt/8f);
+    else if(kmh>=RACE_KMH[rMode])rEscapePct=Math.min(1f,rEscapePct+dt/12f);
+    else rEscapePct=Math.max(0f,rEscapePct-dt/20f);
+    police.y=Math.max(0.90f,Math.min(1.60f,police.y));
+    // Caught only when really slow AND police stays right behind
+    // for a sustained 3 seconds — never while driving fast.
+    if(police.y<=0.94f&&kmh<policeKmh-15)rPoliceCloseMs+=dtMs;
+    else rPoliceCloseMs=0;
     rSirenMs-=dtMs;
     if(rSirenMs<=0){rSirenMs=1400;if(sp().getBoolean("event_sound",true))feedbackEvent("timeout",false);}
-    if(police.y<=0.96f&&rPoliceCloseMs>=1200&&rEscapePct<1f){traffic.remove(police);
-     int fine=Math.min(50+50*rWanted,Math.max(0,rCoins));rCoins-=fine;
+    if(police.y<=0.94f&&rPoliceCloseMs>=3000&&rEscapePct<1f){traffic.remove(police);
+     int fine=Math.min(30+30*rWanted,Math.max(0,rCoins));rCoins-=fine;
      sp().edit().putInt("stat_police_caught",
       sp().getInt("stat_police_caught",0)+1).apply();
      rWanted=0;rEscapePct=0;rPoliceCoolUntilMs=rElapsedMs+30000;
