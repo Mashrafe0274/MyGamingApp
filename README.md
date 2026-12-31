@@ -425,3 +425,6 @@ Streak ৭৩০ দিন, Level ৭৫, মোট ৩,০০০ গেম, স
 **v7.3:** 📯 সব Horn-এর শব্দ নতুন করে আসল Horn-এর মতো করা হয়েছে — আগের sine-ভিত্তিক শব্দ Organ/Beeper-এর মতো শোনাত। এখন প্রতিটি Horn আসল গাড়ির Dual-Tone (Classic ৪১০+৫০০ Hz), Diaphragm-এর Buzzy Reed Waveform, ১.৮–৩.৫ kHz Tone-Disc Overtone, Pitch Spin-Up, Beating/Roughness ও Air Noiseসহ তৈরি (`scripts/generate_horns.py`)। Truck/Train-এ গভীর Air Horn, Sports-এ Sharp Pair, Musical/Royal-এও একই আসল Horn Timbre।
 
 **v7.4:** 📱 Developer Info পেজে **আমার অন্য App** Promotion — Serial অনুযায়ী My Strength Builder, My Step Counter, My Expense, My Social Tracker ও My GK Master (My Gaming App নিজে বাদ)। প্রতিটিতে Screenshot-style Dark-green Card-এ Rounded Logo, নাম, English line ও **Open Now** বোতাম; Card বা বোতামে চাপলেই GitHub `releases/latest/download` Link খুলে সর্বশেষ Version Download হবে, Link খুলতে না পারলে Toast আসবে। সব Theme-এ (Dark/Mid/Light/Royal/Ocean) Card-এর লেখা স্পষ্ট পড়া যাবে।
+
+## v9.0 Major Update
+Memory Match, Career Level Map, Season Pass, Daily Event, Collection Book, Achievement Wall, Friend Challenge/Clan, Lucky Box, Mission Story, Showroom/Test Drive/Repair, Tutorial, Profile Frame/Title, Pro Settings (graphics/battery/voice/accessibility), Update News. Original design inspired by popular-game patterns: simple controls, quick play, career/daily rewards, customization, events, collection.

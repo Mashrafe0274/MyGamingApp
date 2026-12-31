@@ -4598,6 +4598,10 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    t("Computer বা Friend-এর সঙ্গে খেলুন!","Play vs computer or a friend!"),
    "⭐ "+num(gamePoints("tictactoe"))+t(" Points  •  জয় "," points  •  Wins ")
     +num(sp().getInt("ttt_wins",0)),()->enterGame("tictactoe"));
+  gameCard(l,"🧠","Memory Match",
+   t("জোড়া মেলান, Combo করুন, Coin জিতুন!","Match pairs, build combos, win coins!"),
+   "⭐ "+num(gamePoints("memory"))+t(" Points  •  সেরা চাল "," points  •  Best moves ")
+    +num(sp().getInt("memory_best_moves",0)),()->showMajorPage("memory"));
  }
  LinearLayout homeStatCell(String label,String value,String sub){
   LinearLayout cell=col();cell.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -4804,6 +4808,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    actions.addView(homeActionTile("🏆",t("Leaderboard","Leaderboard"),
     ()->showLeaderboard()));
    rc.addView(actions);l.addView(rc);}
+  Button bigPlay=btn(t("▶️  এখনই খেলুন","▶️  PLAY NOW"),true);
+  bigPlay.setMinHeight(dp(64));setTextDp(bigPlay,19);
+  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
+  bp.setMargins(0,dp(6),0,dp(6));bigPlay.setLayoutParams(bp);
+  bigPlay.setOnClickListener(v->{feedback(true);showGames();});l.addView(bigPlay);
+  menuRow(l,"🌟",t("Major Update Hub","Major Update Hub"),
+   t("Career, Season Pass, Collection, Lucky Box","Career, season pass, collection, lucky box"),
+   ()->showMajorHub());
   section(l,t("🎮 গেমস","🎮 Games"));addGameCards(l);
   // Gold card
   LinearLayout goldCard=card();goldCard.setPadding(dp(11),dp(9),dp(11),dp(9));
@@ -4883,11 +4895,239 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    t("সেরা Score, Graph ও সাম্প্রতিক খেলা","Best scores, graph & recent games"),
    ()->showStats());
   scaffold(l,"home");}
+
+ // ---------- v9.0 Major Professional Hub (original design) ----------
+ void majorBtn(LinearLayout l,String label,Runnable act){Button b=btn(label,false);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(4),0,dp(4));
+  b.setLayoutParams(lp);b.setOnClickListener(v->{feedback(true);act.run();});l.addView(b);}
+ void majorToggle(LinearLayout l,String label,String key,boolean def){
+  boolean on=sp().getBoolean(key,def);
+  majorBtn(l,(on?"✅ ":"⬜ ")+label,()->{sp().edit().putBoolean(key,!on).apply();showMajorPage("pro");});}
+ void shareMajor(String text){try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
+  i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"Share"));}
+  catch(Exception e){toast(text);}}
+ boolean claimOnce(String key,int coins,int pts){
+  if(sp().getBoolean(key,false)){toast(t("আগেই নেওয়া হয়েছে ✅","Already claimed ✅"));return false;}
+  sp().edit().putBoolean(key,true).apply();if(coins>0)addGarageCoins(coins);
+  if(pts>0)addBonusPoints("racing",pts);playGameSound("star");
+  toast(t("Reward পেয়েছেন: ","Reward: ")+num(coins)+" Coin, "+num(pts)+" Points 🎉");return true;}
+ void showMajorHub(){stopTimers();screen="major";backTo=()->showHome();palette();
+  LinearLayout l=col();pageTitle(l,t("🌟 Major Update Hub","🌟 Major Update Hub"),()->showHome());
+  LinearLayout hero=card();hero.addView(tv(t("🏆 Career, Season, Collection — সব এক জায়গায়",
+   "🏆 Career, season & collection — all in one place"),16,TEXT,true));
+  hero.addView(tv(t("সহজভাবে সাজানো। যেটা দরকার সেটাতেই চাপ দিন।",
+   "Simply organised. Tap only what you need."),12.5f,MUTED));l.addView(hero);
+  String[][] rows={
+   {"🗺️","Career Level Map","30 stage, boss stage, reward","career"},
+   {"🎟️","Season Pass","খেললেই tier unlock, reward claim","season"},
+   {"🎉","Daily Event ও Tournament","প্রতিদিনের challenge","event"},
+   {"🧠","Memory Match (নতুন গেম)","জোড়া মেলান, combo করুন","memory"},
+   {"📚","Collection Book","Vehicle/skin/theme সংগ্রহ","collection"},
+   {"🏅","Achievement Wall","Badge দেয়াল ও share card","wall"},
+   {"🤝","Friend Challenge ও Clan","Local challenge, clan নাম","social"},
+   {"🎁","Lucky Box ও Reward Calendar","প্রতিদিনের reward","lucky"},
+   {"📖","Mission Story","অধ্যায় ধরে reward","story"},
+   {"🚗","Showroom, Test Drive ও Repair","Vehicle দেখুন, damage মেরামত","showroom"},
+   {"🎓","Tutorial","সব গেম শেখা","tutorial"},
+   {"👤","Profile Frame ও Title","নিজের style বেছে নিন","frame"},
+   {"⚙️","Pro Settings","Graphics, battery, voice, accessibility","pro"},
+   {"📰","Update News v9.0","নতুন যা যা এসেছে","news"}};
+  for(String[] r:rows)menuRow(l,r[0],r[1],r[2],()->showMajorPage(r[3]));
+  scaffold(l,"home");}
+ void showMajorPage(String page){stopTimers();screen="major_"+page;
+  backTo=()->showMajorHub();palette();LinearLayout l=col();
+  pageTitle(l,"🌟 "+page,()->showMajorHub());
+  if(page.equals("memory")){showMemoryInto(l);scaffold(l,"games");return;}
+  if(page.equals("career")){
+   l.addView(tv(t("🗺️ Career Level Map — Level বাড়লেই stage খুলবে। প্রতি ৫ stage-এ Boss!",
+    "🗺️ Career map — stages unlock with your level. Boss every 5!"),14,TEXT,true));
+   for(int i=1;i<=30;i++){final int st=i;boolean open=level()>=1+(i-1)/3;
+    boolean boss=i%5==0;
+    majorBtn(l,(boss?"👹 Boss ":"⭐ ")+"Stage "+num(i)+(open?"":" 🔒 Level "+num(1+(i-1)/3)),
+     ()->{if(!open){toast(t("আগে Level বাড়ান","Level up first"));return;}
+      if(claimOnce("career_stage_"+st,boss?200:50,boss?300:80))showMajorPage("career");});}}
+  else if(page.equals("season")){
+   int tier=Math.min(30,playedTotal()/5+1);
+   l.addView(tv(t("🎟️ Season Pass — আপনার Tier: ","🎟️ Season Pass — your tier: ")+num(tier)+"/30",15,TEXT,true));
+   for(int i=1;i<=30;i++){final int ti=i;
+    majorBtn(l,"Tier "+num(i)+(i<=tier?" 🎁":" 🔒"),()->{
+     if(ti>tier){toast(t("আরও খেলুন","Play more"));return;}
+     if(claimOnce("season_tier_"+ti,30+ti*5,50))showMajorPage("season");});}}
+  else if(page.equals("event")){
+   l.addView(tv(t("🎉 আজকের Event: যেকোনো গেম খেলুন, Tournament reward নিন।",
+    "🎉 Today's event: play any game, claim tournament reward."),14,TEXT,true));
+   majorBtn(l,t("🏆 Daily Tournament Reward","🏆 Daily Tournament Reward"),
+    ()->{if(claimOnce("daily_event_"+todayKey(),120,150))showMajorPage("event");});
+   majorBtn(l,t("⚡ Mode of the Day — Memory Match","⚡ Mode of the Day — Memory Match"),
+    ()->showMajorPage("memory"));}
+  else if(page.equals("collection")){
+   int[] counts=new int[4];int[] totals={GARAGE_TYPE_COST.length,GARAGE_COLOR_COST.length,
+    SNAKE_SKIN_COST.length,TTT_THEME_COST.length};
+   String[] keys={"garage_types_owned","garage_colors_owned","snake_skin_","ttt_theme_"};
+   String[] names={"🚗 Vehicle","🎨 Colour","🐍 Snake Skin","❌⭕ Theme"};
+   for(int k=0;k<4;k++){for(int i=0;i<totals[k];i++)if(shopOwned(keys[k],i))counts[k]++;
+    LinearLayout c=card();c.addView(tv(names[k]+": "+num(counts[k])+"/"+num(totals[k]),15,TEXT,true));
+    ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+    pb.setMax(totals[k]);pb.setProgress(counts[k]);
+    pb.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(12)));c.addView(pb);l.addView(c);}
+   majorBtn(l,t("🛠️ Garage-এ যান","🛠️ Go to Garage"),()->showGarage());}
+  else if(page.equals("wall")){
+   StringBuilder sb=new StringBuilder();int n0=0;
+   for(Badge b:badges())if(b.unlocked){sb.append(b.icon).append(" ");n0++;}final int n=n0;
+   LinearLayout c=card();c.addView(tv(t("🏅 Achievement Wall: ","🏅 Achievement Wall: ")
+    +num(n)+"/"+num(badges().size()),16,TEXT,true));
+   c.addView(tv(sb.length()==0?"—":sb.toString(),20,TEXT));l.addView(c);
+   majorBtn(l,t("📤 Share Card পাঠান","📤 Share card"),()->shareMajor(
+    "My Gaming App 🏆 Level "+level()+" • "+totalPoints()+" Points • "+n+" Badges!"));}
+  else if(page.equals("social")){
+   final EditText target=new EditText(this);target.setHint(t("Friend-এর জন্য target score","Target score for friend"));
+   target.setText(sp().getString("friend_target","1000"));l.addView(target);
+   majorBtn(l,t("🤝 Challenge পাঠান","🤝 Send challenge"),()->{
+    sp().edit().putString("friend_target",target.getText().toString()).apply();
+    shareMajor("My Gaming App Challenge! আমার score হারাতে পারবে? Target: "
+     +target.getText().toString()+" 🏆");});
+   final EditText clan=new EditText(this);clan.setHint(t("Clan-এর নাম","Clan name"));
+   clan.setText(sp().getString("clan_name",""));l.addView(clan);
+   final EditText member=new EditText(this);member.setHint(t("Member-এর নাম যোগ করুন","Add member name"));
+   l.addView(member);
+   l.addView(tv(t("👥 Members: ","👥 Members: ")+sp().getString("clan_members","—"),13,TEXT,true));
+   majorBtn(l,t("💾 Clan Save করুন","💾 Save clan"),()->{
+    String m=sp().getString("clan_members","");
+    if(member.getText().toString().trim().length()>0)
+     m=m.isEmpty()?member.getText().toString().trim():m+", "+member.getText().toString().trim();
+    sp().edit().putString("clan_name",clan.getText().toString())
+     .putString("clan_members",m).apply();showMajorPage("social");});}
+  else if(page.equals("lucky")){
+   majorBtn(l,t("🎁 আজকের Lucky Box খুলুন","🎁 Open today's Lucky Box"),()->{
+    if(sp().getString("lucky_day","").equals(todayKey())){
+     toast(t("আজকের Box আগেই খোলা হয়েছে","Already opened today"));return;}
+    int win=50+new Random().nextInt(151);
+    sp().edit().putString("lucky_day",todayKey()).apply();addGarageCoins(win);
+    playGameSound("star");toast("🎁 +"+num(win)+" Coin!");showMajorPage("lucky");});
+   l.addView(tv(t("📆 Reward Calendar — Login Day: ","📆 Reward calendar — login day: ")
+    +num(Math.max(1,sp().getInt("login_day",1)))+"/7",14,TEXT,true));
+   StringBuilder cal=new StringBuilder();
+   for(int i=1;i<=30;i++)cal.append(i<=sp().getInt("login_day",1)?"✅":"⬜").append(i).append("  ");
+   l.addView(tv(cal.toString(),13,TEXT));}
+  else if(page.equals("story")){
+   String[] ch={"🌱 শুরু","🏎️ প্রথম রেস","🐍 সাপের রাজ্য","❌⭕ বুদ্ধির লড়াই","👹 Boss-এর মুখোমুখি","👑 Champion"};
+   for(int i=0;i<ch.length;i++){final int ci=i;
+    majorBtn(l,ch[i]+" — "+num((i+1)*10)+t(" গেম"," games"),()->{
+     if(playedTotal()<(ci+1)*10){toast(t("আরও খেলুন","Play more"));return;}
+     if(claimOnce("story_ch_"+ci,100+ci*50,200))showMajorPage("story");});}}
+  else if(page.equals("showroom")){
+   int idx=Math.max(0,Math.min(GARAGE_TYPE_COST.length-1,sp().getInt("showroom_idx",0)));
+   LinearLayout c=card();c.addView(tv(t("🚗 Showroom Vehicle #","🚗 Showroom vehicle #")+num(idx+1)
+    +"/"+num(GARAGE_TYPE_COST.length),16,TEXT,true));
+   c.addView(tv(shopOwned("garage_types_owned",idx)?t("✅ আপনার আছে","✅ Owned")
+    :t("🪙 দাম: ","🪙 Price: ")+num(shopPrice(GARAGE_TYPE_COST[idx]))+" Coin",13,MUTED));
+   int dmg=sp().getInt("vehicle_damage",0);
+   c.addView(tv(t("🔧 Vehicle Damage: ","🔧 Vehicle damage: ")+num(dmg)+"%",13,
+    dmg>50?0xFFF87171:TEXT,true));l.addView(c);
+   LinearLayout r=row();
+   Button prev=btn("◀",false);prev.setLayoutParams(weight());
+   prev.setOnClickListener(v->{sp().edit().putInt("showroom_idx",
+    (idx+GARAGE_TYPE_COST.length-1)%GARAGE_TYPE_COST.length).apply();showMajorPage("showroom");});
+   Button next=btn("▶",false);next.setLayoutParams(weight());
+   next.setOnClickListener(v->{sp().edit().putInt("showroom_idx",
+    (idx+1)%GARAGE_TYPE_COST.length).apply();showMajorPage("showroom");});
+   r.addView(prev);addHGap(r,8);r.addView(next);l.addView(r);
+   majorBtn(l,t("🏎️ Test Drive (Car Racing)","🏎️ Test drive"),()->enterGame("racing"));
+   majorBtn(l,t("👕 Skin/Theme Try-on (Garage)","👕 Skin/theme try-on"),()->showGarage());
+   majorBtn(l,t("🔧 Repair করুন","🔧 Repair"),()->{
+    int cost=dmg*2;if(dmg==0){toast(t("Damage নেই ✅","No damage ✅"));return;}
+    if(garageCoins()<cost){toast(t("Coin কম আছে","Not enough coins"));return;}
+    addGarageCoins(-cost);sp().edit().putInt("vehicle_damage",0).apply();
+    toast(t("Repair হয়ে গেছে ✅","Repaired ✅"));showMajorPage("showroom");});}
+  else if(page.equals("tutorial")){
+   majorBtn(l,"🏎️ Car Racing",()->showGameHelp("racing"));
+   majorBtn(l,"🐍 Snake",()->showGameHelp("snake"));
+   majorBtn(l,"❌⭕ Tic Tac Toe",()->showGameHelp("tictactoe"));
+   majorBtn(l,"🧠 Memory Match",()->showMajorPage("memory"));}
+  else if(page.equals("frame")){
+   String[] frames={"🟡 Gold","🟢 Emerald","🔵 Sky","🟣 Violet","🔴 Ruby"};
+   for(String f:frames)majorBtn(l,(f.equals(sp().getString("profile_frame",""))?"✅ ":"")+f,
+    ()->{sp().edit().putString("profile_frame",f).apply();showMajorPage("frame");});
+   String[] titles={"🌱 Rookie","🏎️ Racer","🐍 Snake Master","🧠 Brain Master","👑 Champion"};
+   for(String ti:titles)majorBtn(l,(ti.equals(sp().getString("profile_title",""))?"✅ ":"")+ti,
+    ()->{sp().edit().putString("profile_title",ti).apply();showMajorPage("frame");});}
+  else if(page.equals("pro")){
+   l.addView(tv(t("⚙️ Pro Settings — সব Default ঠিক আছে, চাইলে বদলান",
+    "⚙️ Pro settings — defaults are fine, change if you like"),14,TEXT,true));
+   majorToggle(l,t("🌦️ Weather Effect (বৃষ্টি/কুয়াশা)","🌦️ Weather effects"),"pro_weather",true);
+   majorToggle(l,t("🌅 Day-Night Cycle","🌅 Day-night cycle"),"pro_daynight",false);
+   majorToggle(l,t("🔊 Bangla Voice Guide","🔊 Bangla voice guide"),"pro_voice",false);
+   majorToggle(l,t("🔋 Battery Saver","🔋 Battery saver"),"pro_battery",false);
+   majorToggle(l,t("📴 Data Saver (Offline)","📴 Data saver"),"pro_data",true);
+   majorToggle(l,t("♿ বড় Button (Accessibility)","♿ Big buttons"),"pro_bigbtn",false);
+   majorToggle(l,t("🎨 Colourblind Mode","🎨 Colourblind mode"),"pro_colorblind",false);
+   String[] gfx={"Low","Medium","High"};
+   for(String g:gfx)majorBtn(l,(g.equals(sp().getString("pro_graphics","Medium"))?"✅ ":"")
+    +t("Graphics: ","Graphics: ")+g,
+    ()->{sp().edit().putString("pro_graphics",g).apply();showMajorPage("pro");});
+   String[] vib={"Soft","Strong","Pattern"};
+   for(String g:vib)majorBtn(l,(g.equals(sp().getString("pro_vibration","Soft"))?"✅ ":"")
+    +"Vibration: "+g,()->{sp().edit().putString("pro_vibration",g).apply();showMajorPage("pro");});
+   majorBtn(l,t("🔊 Voice Guide শুনুন","🔊 Hear voice guide"),()->speakGuide(
+    "সামনে পুলিশ! সাবধানে চালান।"));}
+  else if(page.equals("news")){
+   LinearLayout c=card();
+   c.addView(tv("📰 My Gaming App v9.0",16,TEXT,true));
+   c.addView(tv(t("🧠 নতুন Memory Match গেম\n🗺️ Career Level Map ও Boss Stage\n🎟️ Season Pass, Daily Event, Lucky Box\n📚 Collection Book, Achievement Wall\n🤝 Friend Challenge ও Clan\n🚗 Showroom, Test Drive, Damage/Repair\n⚙️ Pro Settings: Graphics, Battery, Voice, Accessibility\n🎨 Profile Frame ও Title",
+    "🧠 New Memory Match game\n🗺️ Career map & boss stages\n🎟️ Season pass, daily event, lucky box\n📚 Collection book, achievement wall\n🤝 Friend challenge & clan\n🚗 Showroom, test drive, damage/repair\n⚙️ Pro settings\n🎨 Profile frame & title"),13.5f,TEXT));
+   l.addView(c);}
+  scaffold(l,"home");}
+ void speakGuide(String msg){
+  try{android.speech.tts.TextToSpeech tts=new android.speech.tts.TextToSpeech(this,st->{});
+   handler.postDelayed(()->{try{tts.setLanguage(new Locale("bn","BD"));
+    tts.speak(msg,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"guide");}
+    catch(Exception e){toast(msg);}},600);}
+  catch(Exception e){toast(msg);}}
+ void showMemoryInto(LinearLayout l){
+  l.addView(tv(t("🧠 Memory Match — একই জোড়া মেলান! Combo হলে বেশি Points",
+   "🧠 Memory Match — match the pairs! Combos earn more"),15,TEXT,true));
+  final TextView status=tv("",13,ACCENT,true);l.addView(status);
+  String[] icons={"🍎","🚗","🐍","⭐","🎮","🏆","🌙","🔥"};
+  List<String> deck=new ArrayList<>();
+  for(String i:icons){deck.add(i);deck.add(i);}
+  Collections.shuffle(deck);
+  boolean[] open=new boolean[16],done=new boolean[16];
+  int[] state={-1,0,0,0}; // first, moves, pairs, combo
+  Button[] cells=new Button[16];
+  Runnable refresh=()->status.setText(t("চাল: ","Moves: ")+num(state[1])
+   +t("  •  জোড়া: ","  •  Pairs: ")+num(state[2])+"/8  •  Combo x"+num(state[3])
+   +t("  •  সেরা: ","  •  Best: ")+num(sp().getInt("memory_best_moves",0)));
+  refresh.run();
+  for(int rowI=0;rowI<4;rowI++){LinearLayout r=row();
+   for(int colI=0;colI<4;colI++){final int idx=rowI*4+colI;
+    Button b=btn("❓",false);b.setLayoutParams(weight());
+    b.setMinHeight(dp(sp().getBoolean("pro_bigbtn",false)?72:60));
+    cells[idx]=b;
+    b.setOnClickListener(v->{if(done[idx]||open[idx])return;
+     open[idx]=true;b.setText(deck.get(idx));playGameSound("turn");
+     if(state[0]==-1){state[0]=idx;return;}
+     state[1]++;final int first=state[0];state[0]=-1;
+     if(deck.get(first).equals(deck.get(idx))){
+      done[first]=done[idx]=true;state[2]++;state[3]++;
+      addBonusPoints("memory",10+state[3]*5);playGameSound("correct");
+      if(state[2]==8){int best=sp().getInt("memory_best_moves",0);
+       if(best==0||state[1]<best)sp().edit().putInt("memory_best_moves",state[1]).apply();
+       sp().edit().putInt("played_memory",sp().getInt("played_memory",0)+1).apply();
+       addGarageCoins(60);playGameSound("win");
+       toast(t("🎉 সব জোড়া মিলেছে! +60 Coin","🎉 All pairs matched! +60 coins"));}}
+     else{state[3]=0;playGameSound("wrong");
+      handler.postDelayed(()->{open[first]=open[idx]=false;
+       cells[first].setText("❓");cells[idx].setText("❓");},650);}
+     refresh.run();});
+    r.addView(b);if(colI<3)addHGap(r,6);}
+   l.addView(r);addGap(l,6);}
+  majorBtn(l,t("🔄 নতুন খেলা","🔄 New game"),()->showMajorPage("memory"));}
+
  void showGames(){stopTimers();screen="games";tab="games";backTo=null;palette();
   LinearLayout l=col();
   compactTitle(l,t("🎮 সব গেম","🎮 All Games"),null);
-  TextView sub=tv(t("৩টি গেমই Offline • Points, Level ও Badge",
-   "All 3 games offline • Points, levels & badges"),12,hudMuted(),true);
+  TextView sub=tv(t("৪টি গেমই Offline • Points, Level ও Badge",
+   "All 4 games offline • Points, levels & badges"),12,hudMuted(),true);
   sub.setGravity(Gravity.CENTER);sub.setSingleLine(false);
   sub.setEllipsize(null);l.addView(sub);addGap(l,7);
   addGameCards(l);
@@ -10285,6 +10525,8 @@ int[][] mapCols=SNAKE_MAP_COLS;
   rOver=true;rRunning=false;rPaused=false;clearRaceControls();
   handler.removeCallbacks(racingTick);refreshRacingToggle();
   feedbackEvent(fuelOut?"gameover":"crash",false);
+  if(!fuelOut)sp().edit().putInt("vehicle_damage",
+   Math.min(100,sp().getInt("vehicle_damage",0)+8)).apply();
   if(animOn())racingFx.add(new Fx(carX,0.84f,fuelOut?"⛽":"💥",0xFFF87171,2));
   SharedPreferences.Editor e=sp().edit();
   if((int)rDistance>sp().getInt("best_racing_distance",0))
@@ -10597,6 +10839,9 @@ int[][] mapCols=SNAKE_MAP_COLS;
   menuRow(l,"🔊",t("Sound, গান ও Vibration","Sound, Song & Vibration"),
    (sp().getBoolean("sound",true)?t("Sound চালু","Sound on"):t("Sound বন্ধ","Sound off"))+" • "+(sp().getBoolean("vibration",true)?t("Vibration চালু","Vibration on"):t("Vibration বন্ধ","Vibration off")),()->showSound());
   section(l,t("🎮 গেম","🎮 Game"));
+  menuRow(l,"🌟",t("Major Update Hub","Major Update Hub"),
+   t("Career, Season, Collection, Pro Settings","Career, season, collection, pro settings"),
+   ()->showMajorHub());
   menuRow(l,"🚓",t("Game Event (Police/ডাকাতি)","Game Events (Police/Robbery)"),
    t("Event চালু/বন্ধ ও Landscape Control","Event on/off & landscape controls"),
    ()->showGameEvents());
@@ -11418,6 +11663,10 @@ int[][] mapCols=SNAKE_MAP_COLS;
   sum.addView(tv(t("Gold Code সম্পূর্ণ ফ্রি — কোনো টাকা লাগবে না, Admin-এর কোনো লাভ নেই। নিচে Category অনুযায়ী সব Feature সাজিয়ে দেওয়া হলো।",
    "The Gold code is completely free — no money, admin makes no profit. Every feature is organised by category below."),13.5f,ACCENT,true));
   l.addView(sum);
+  LinearLayout v9=card();v9.addView(tv("🌟 v9.0 Major Update",15,TEXT,true));
+  v9.addView(tv(t("🧠 Memory Match • 🗺️ Career Map • 🎟️ Season Pass • 📚 Collection Book • 🏅 Achievement Wall • 🤝 Friend Challenge/Clan • 🎁 Lucky Box • 🚗 Showroom/Repair • ⚙️ Pro Settings",
+   "🧠 Memory Match • 🗺️ Career map • 🎟️ Season pass • 📚 Collection book • 🏅 Achievement wall • 🤝 Friend challenge/clan • 🎁 Lucky box • 🚗 Showroom/repair • ⚙️ Pro settings"),13,MUTED));
+  l.addView(v9);
   l.addView(featureComparison(false));addGap(l,12);
   menuRow(l,"👑",t("Gold Member পেজ দেখুন","See the Gold Member Page"),
    isGold()?goldStatusLine()
