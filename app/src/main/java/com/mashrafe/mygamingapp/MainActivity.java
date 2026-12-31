@@ -2729,6 +2729,8 @@ public class MainActivity extends Activity{
      t("👑 Card-এ Gold Badge ও মেয়াদের বাকি দিন","👑 Gold badge and days left on the card")},
     {t("ভাষা","Language"),t("বাংলা ও English","Bangla & English"),yes}},
    {{t("🔒  App-এর সুবিধা","🔒  App Benefits")},
+    {t("Developer Info-তে আমার অন্য App","My other apps in Developer Info"),
+     t("My Strength Builder, My Step Counter, My Expense, My Social Tracker ও My GK Master — Logo, নাম ও Open Now বোতামসহ; চাপলেই GitHub থেকে সর্বশেষ Version Download হবে","My Strength Builder, My Step Counter, My Expense, My Social Tracker and My GK Master — with logo, name and Open Now button; tap to download the latest version from GitHub"),yes},
     {t("Welcome Splash ও Intro","Welcome splash & intro"),
      t("App খুললেই Logo, নাম ও Welcome — ৪–৫ সেকেন্ড, চাপ দিলে এড়ানো যায়","Logo, name and Welcome on open — 4-5 seconds, tap to skip"),yes},
     {t("Lock, Backup, Update","Lock, backup, updates"),
@@ -10267,10 +10269,81 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void showPrivacy(){stopTimers();screen="privacy";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("🛡️ Privacy Policy","🛡️ Privacy Policy"),()->showSettings());
   LinearLayout c=card();
-  c.addView(tv(t("My Gaming App — Privacy Policy\n\n• সব গেম Offline-ই খেলা যায়। Score, Level, Badge, Profile ও Settings শুধু আপনার ফোনেই থাকে।\n• Internet ব্যবহার হয় শুধু App Update Check/Download (GitHub Releases)-এর জন্য।\n• কোনো Ads নেই, কোনো Tracking নেই, আপনার Data কোথাও পাঠানো হয় না।\n• Password/PIN শুধু Salted Hash (PBKDF2) হিসেবে থাকে; আসল Password Save হয় না।\n• Gold Code Backup-এ যায় না। Gold-এর জন্য Username শুধু আপনার পাঠানো Email-এই থাকে।\n• Backup ফাইল আপনি যেখানে Save করবেন, সেখানেই থাকবে — তার দায়িত্ব আপনার।\n• App মুছে ফেললে (Uninstall/Clear Data) ফোনের Data মুছে যাবে, তাই Backup রেখে দিন।\n\nযোগাযোগ: whyitworks.science@gmail.com",
-   "My Gaming App — Privacy Policy\n\n• All games play fully offline. Scores, level, badges, profile and settings stay only on your phone.\n• Internet is used only for app update check/download (GitHub Releases).\n• No ads, no tracking, your data is never sent anywhere.\n• Password/PIN stored only as salted PBKDF2 hash.\n• Gold code is never in backups. Your Gold username lives only in the email you send.\n• Backup files stay wherever you save them.\n• Uninstall/clear data deletes on-device data — keep a backup.\n\nContact: whyitworks.science@gmail.com"),14,TEXT));
+  c.addView(tv(t("My Gaming App — Privacy Policy\n\n• সব গেম Offline-ই খেলা যায়। Score, Level, Badge, Profile ও Settings শুধু আপনার ফোনেই থাকে।\n• Internet ব্যবহার হয় শুধু App Update Check/Download (GitHub Releases)-এর জন্য, আর Developer Info-তে অন্য App-এর Open Now চাপলে সেই App-এর GitHub Download Link খুলতে।\n• কোনো Ads নেই, কোনো Tracking নেই, আপনার Data কোথাও পাঠানো হয় না।\n• Password/PIN শুধু Salted Hash (PBKDF2) হিসেবে থাকে; আসল Password Save হয় না।\n• Gold Code Backup-এ যায় না। Gold-এর জন্য Username শুধু আপনার পাঠানো Email-এই থাকে।\n• Backup ফাইল আপনি যেখানে Save করবেন, সেখানেই থাকবে — তার দায়িত্ব আপনার।\n• App মুছে ফেললে (Uninstall/Clear Data) ফোনের Data মুছে যাবে, তাই Backup রেখে দিন।\n\nযোগাযোগ: whyitworks.science@gmail.com",
+   "My Gaming App — Privacy Policy\n\n• All games play fully offline. Scores, level, badges, profile and settings stay only on your phone.\n• Internet is used only for app update check/download (GitHub Releases), and to open another app’s GitHub download link when you tap Open Now in Developer Info.\n• No ads, no tracking, your data is never sent anywhere.\n• Password/PIN stored only as salted PBKDF2 hash.\n• Gold code is never in backups. Your Gold username lives only in the email you send.\n• Backup files stay wherever you save them.\n• Uninstall/clear data deletes on-device data — keep a backup.\n\nContact: whyitworks.science@gmail.com"),14,TEXT));
   l.addView(c);scaffold(l,"settings");}
  int versionCode(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionCode;}catch(Exception e){return 0;}}
+ // ---------- Developer Info: my other apps (v7.4) ----------
+ // Screenshot-style dark-green cards in every theme: rounded logo,
+ // white name, teal English line and a green Open Now button. This
+ // app itself is not promoted here. Buttons always use GitHub's
+ // releases/latest/download URL, so they keep opening the newest APK.
+ void openOtherApp(String name,String url){
+  externalLaunch=true;
+  try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
+   startActivity(i);}
+  catch(Exception e){externalLaunch=false;
+   toast(t("⚠️ "+name+"-এর Download Link খোলা যায়নি",
+    "⚠️ Could not open the "+name+" download link"));}}
+ void addOtherApps(LinearLayout l){
+  TextView title=tv(t("📱 আমার অন্য App","📱 My Other Apps"),18,TEXT,true);
+  title.setPadding(dp(2),dp(6),dp(2),dp(2));l.addView(title);
+  TextView sub=tv(t("Open Now চাপলেই GitHub থেকে সর্বশেষ Version Download হবে।",
+   "Tap Open Now to download the latest version from GitHub."),13,MUTED);
+  sub.setPadding(dp(2),0,dp(2),dp(10));l.addView(sub);
+  String[][] apps={
+   {"01","My Strength Builder","You are stronger than the urge.",
+    "https://github.com/Mashrafe0274/my-strength-builder-updates/releases/latest/download/My-Strength-Builder.apk"},
+   {"02","My Step Counter","Walk daily, stay healthy.",
+    "https://github.com/Mashrafe0274/MyStepCounter/releases/latest/download/MyStepCounter.apk"},
+   {"03","My Expense","Track easily, spend wisely.",
+    "https://github.com/Mashrafe0274/MyExpense/releases/latest/download/MyExpense.apk"},
+   {"04","My Social Tracker","All your social followers in one place.",
+    "https://github.com/Mashrafe0274/MySocialTracker/releases/latest/download/MySocialTracker.apk"},
+   {"05","My GK Master","Grow knowledge, be a Master.",
+    "https://github.com/Mashrafe0274/MyGKMaster/releases/latest/download/MyGKMaster.apk"}};
+  int[] logos={R.drawable.promo_strength_builder,R.drawable.promo_step_counter,
+   R.drawable.promo_expense,R.drawable.promo_social_tracker,R.drawable.promo_gk_master};
+  for(int i=0;i<apps.length;i++){
+   final String appName=apps[i][1],appUrl=apps[i][3];
+   LinearLayout c=col();c.setGravity(Gravity.CENTER_HORIZONTAL);
+   c.setBackground(modernGrad(0xFF07301E,0xFF02140C,22,1,0xFF1E7A55));
+   c.setElevation(dp(6));c.setPadding(dp(18),dp(16),dp(18),dp(18));
+   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
+   cp.setMargins(0,0,0,dp(12));c.setLayoutParams(cp);
+   c.setClickable(true);c.setFocusable(true);c.setSoundEffectsEnabled(false);
+   c.setContentDescription(appName+" — Open Now");
+   c.setOnClickListener(v->openOtherApp(appName,appUrl));
+   LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);
+   TextView serial=tv(apps[i][0],13,0xFF1A1405,true);serial.setGravity(Gravity.CENTER);
+   serial.setBackground(bg(0xFFD4AF37,999,0,0));serial.setPadding(dp(10),dp(4),dp(10),dp(4));
+   top.addView(serial);
+   View spacer=new View(this);spacer.setLayoutParams(weight());top.addView(spacer);
+   c.addView(top);addGap(c,8);
+   ImageView logo=new ImageView(this);
+   try{logo.setImageResource(logos[i]);}
+   catch(Exception e){logo.setImageResource(android.R.drawable.sym_def_app_icon);}
+   logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+   logo.setBackground(bg(0xFF02140C,24,1,0xFF1E7A55));logo.setClipToOutline(true);
+   logo.setContentDescription(appName+" logo");
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(104),dp(104));
+   lp.gravity=Gravity.CENTER_HORIZONTAL;logo.setLayoutParams(lp);c.addView(logo);
+   addGap(c,14);
+   TextView name=tv(appName,20,0xFFFFFFFF,true);name.setGravity(Gravity.CENTER);
+   c.addView(name);addGap(c,4);
+   TextView line=tv(apps[i][2],14,0xFF5ED6B2);line.setGravity(Gravity.CENTER);
+   c.addView(line);addGap(c,14);
+   Button open=new Button(this);open.setText("Open Now");open.setAllCaps(false);
+   setTextDp(open,15);open.setTypeface(Typeface.DEFAULT_BOLD);
+   open.setTextColor(0xFFFFFFFF);open.setGravity(Gravity.CENTER);
+   open.setSoundEffectsEnabled(false);open.setStateListAnimator(null);open.setElevation(dp(4));
+   open.setBackground(ripple(modernGrad(0xFF22C55E,0xFF15803D,999,1,0xFF4ADE80),0x55FFFFFF));
+   open.setPadding(dp(18),dp(8),dp(18),dp(8));open.setMinHeight(dp(46));open.setMinWidth(0);
+   open.setContentDescription(appName+" — Open Now");
+   open.setOnClickListener(v->openOtherApp(appName,appUrl));
+   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(176),dp(46));
+   bp.gravity=Gravity.CENTER_HORIZONTAL;open.setLayoutParams(bp);c.addView(open);
+   l.addView(c);}}
  void showDeveloper(){stopTimers();screen="developer";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("👨‍💻 Developer Info","👨‍💻 Developer Info"),()->showSettings());
   LinearLayout c=card();c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -10290,6 +10363,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    rr.addView(tv(r[1],14,TEXT));c.addView(rr);addGap(c,6);}
   addGap(c,6);TextView copy=tv("© 2026 Md. Mashrafe Fardoush",13,MUTED);copy.setGravity(Gravity.CENTER);c.addView(copy);
   l.addView(c);
+  addOtherApps(l);
   menuRow(l,"🐞",t("Bug Report পাঠান","Send Bug Report"),"whyitworks.science@gmail.com",()->showBugReport());
   menuRow(l,"👑",t("Gold Member (Code সম্পূর্ণ ফ্রি)","Gold Member (code completely free)"),"",()->showGold());
   scaffold(l,"settings");}

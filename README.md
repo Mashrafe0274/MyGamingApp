@@ -2,7 +2,7 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 7.2 (versionCode 63)
+- **Version:** 7.4 (versionCode 65)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
@@ -121,7 +121,7 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   Backup Export/Import JSON (নষ্ট ফাইলে বর্তমান Data অপরিবর্তিত) +
   Auto Backup Folder (Temp ফাইলে লিখে যাচাই করে Atomic Swap),
   (শুধু Refresh Backup ও Change Folder বোতাম), App Update, সব Feature,
-  Privacy Policy, Developer Info, Bug Report (whyitworks.science@gmail.com)
+  Privacy Policy, Developer Info (নিচে **আমার অন্য App** — My Strength Builder, My Step Counter, My Expense, My Social Tracker ও My GK Master-এর Logo, নাম, English line ও **Open Now** বোতাম; চাপলেই GitHub থেকে সর্বশেষ Version Download হবে), Bug Report (whyitworks.science@gmail.com)
 - GitHub Releases Update: `Mashrafe0274/MyGamingApp`, Asset `MyGamingApp.apk`,
   প্রায় ১৫ মিনিট পরপর Check (API + Redirect Fallback), প্রতি Version-এ একবার
   Notification, নিচ থেকে "What Is New In This Version" Popup
@@ -129,7 +129,7 @@ Gold সুবিধা মেয়াদ অনুযায়ী উপরে
   App-এর ভেতরে Progressসহ Download ও Cancel, Package/Version/Signature/Size
   যাচাই করে Install, Manual Check + Auto Toggle, Offline-এ নীরব,
   একই Version আবার নতুন বলে দেখায় না
-- `allowBackup=false`; Internet শুধু Update-এর জন্য
+- `allowBackup=false`; Internet শুধু Update-এর জন্য, আর Developer Info-তে অন্য App-এর Open Now চাপলে সেই App-এর GitHub Download Link খুলতে
 
 ## v3.4 Changelog (বাংলা)
 
@@ -386,3 +386,5 @@ Streak ৭৩০ দিন, Level ৭৫, মোট ৩,০০০ গেম, স
 **v7.2:** 🛠️ Garage-এর উপরে আলাদা **🏎️ Car / 🐍 Snake / ❌⭕ Tic Tac Toe** ট্যাব — প্রতিটি ট্যাবের ভেতরে শুধু সেই গেমের Skin/Design/Theme/গাড়ির জিনিস থাকবে। কোনো গেমের Setup থেকে Garage খুললে সেই গেমের ট্যাবই প্রথমে খুলবে।
 
 **v7.3:** 📯 সব Horn-এর শব্দ নতুন করে আসল Horn-এর মতো করা হয়েছে — আগের sine-ভিত্তিক শব্দ Organ/Beeper-এর মতো শোনাত। এখন প্রতিটি Horn আসল গাড়ির Dual-Tone (Classic ৪১০+৫০০ Hz), Diaphragm-এর Buzzy Reed Waveform, ১.৮–৩.৫ kHz Tone-Disc Overtone, Pitch Spin-Up, Beating/Roughness ও Air Noiseসহ তৈরি (`scripts/generate_horns.py`)। Truck/Train-এ গভীর Air Horn, Sports-এ Sharp Pair, Musical/Royal-এও একই আসল Horn Timbre।
+
+**v7.4:** 📱 Developer Info পেজে **আমার অন্য App** Promotion — Serial অনুযায়ী My Strength Builder, My Step Counter, My Expense, My Social Tracker ও My GK Master (My Gaming App নিজে বাদ)। প্রতিটিতে Screenshot-style Dark-green Card-এ Rounded Logo, নাম, English line ও **Open Now** বোতাম; Card বা বোতামে চাপলেই GitHub `releases/latest/download` Link খুলে সর্বশেষ Version Download হবে, Link খুলতে না পারলে Toast আসবে। সব Theme-এ (Dark/Mid/Light/Royal/Ocean) Card-এর লেখা স্পষ্ট পড়া যাবে।
