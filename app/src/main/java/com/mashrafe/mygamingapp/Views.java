@@ -1,5 +1,6 @@
 package com.mashrafe.mygamingapp;
 import android.content.Context;import android.graphics.*;import android.view.View;
+import android.widget.Button;
 import java.util.List;
 public class Views{
  public static class Logo extends View{
@@ -721,6 +722,136 @@ public class Views{
    p.setStrokeWidth(dp(1.2f));p.setColor(Color.argb(170,255,215,0));
    cv.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(12),dp(12),p);p.setStyle(Paint.Style.FILL);}}
 
+ /** Memory Match card: fully drawn face/back (no plain emoji button).
+     Face = saturated per-icon colour grading + white inner plate +
+     large glyph + name label (+ gold/treasure banner when earned).
+     Back = themed diamond pattern, gold-ringed "?" medallion and
+     MEMORY wordmark, so it reads at any board size/orientation. */
+ public static class MemoryCardView extends Button{
+  String glyph="",label="",banner="";
+  boolean up=false,done=false;
+  int c1=0xFF064E3B,c2=0xFF34D399,face1=0xFF7C3AED,face2=0xFFC084FC;
+  public MemoryCardView(Context c){super(c);setText("");setAllCaps(false);
+   setBackground(null);setPadding(0,0,0,0);setMinHeight(0);setMinWidth(0);
+   setSoundEffectsEnabled(false);}
+  public void setCard(String glyph,String label,String banner,boolean up,
+   boolean done,int c1,int c2,int face1,int face2){
+   this.glyph=glyph;this.label=label;this.banner=banner;this.up=up;
+   this.done=done;this.c1=c1;this.c2=c2;this.face1=face1;this.face2=face2;
+   invalidate();}
+  int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+  float fit(Paint p,String text,float size,float maxW){
+   p.setTextSize(size);
+   while(size>6f&&p.measureText(text)>maxW){size*=0.92f;p.setTextSize(size);}
+   return size;}
+  protected void onDraw(Canvas cv){
+   float w=getWidth(),h=getHeight();if(w<8||h<8)return;
+   float s=Math.min(w,h),r=s*0.16f;
+   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);
+   // soft shadow
+   p.setColor(Color.argb(110,0,0,0));
+   cv.drawRoundRect(dp(2),dp(3),w-dp(1),h-dp(1),r,r,p);
+   RectF card=new RectF(dp(1),dp(1),w-dp(2),h-dp(3));
+   if(up){
+    p.setShader(new LinearGradient(0,0,w,h,
+     new int[]{face2,face1,GameArt.shade(face1,0.55f)},null,Shader.TileMode.CLAMP));
+    cv.drawRoundRect(card,r,r,p);p.setShader(null);
+    // white inner plate: glyph colours pop on every theme/mode
+    float in=Math.max(dp(4),s*0.07f);
+    RectF plate=new RectF(card.left+in,card.top+in,card.right-in,card.bottom-in);
+    p.setShader(new LinearGradient(0,plate.top,0,plate.bottom,
+     new int[]{0xFFFFFFFF,0xFFFFF3D6},null,Shader.TileMode.CLAMP));
+    cv.drawRoundRect(plate,r*0.75f,r*0.75f,p);p.setShader(null);
+    // large distinct glyph, centred above the name label
+    p.setColor(0xFF1A1405);
+    p.setShadowLayer(dp(2),0,dp(1),Color.argb(90,0,0,0));
+    fit(p,glyph,s*0.56f,plate.width()*0.92f);
+    float gy=plate.centerY()+s*0.10f;
+    cv.drawText(glyph,plate.centerX(),gy,p);
+    p.setShadowLayer(0,0,0,0);
+    // name label pill (never colour-only identification)
+    float lh=Math.max(dp(13),s*0.20f);
+    RectF lab=new RectF(plate.left+dp(3),plate.bottom-lh-dp(3),
+     plate.right-dp(3),plate.bottom-dp(3));
+    p.setColor(done?0xFF14532D:0xFF1F2937);
+    cv.drawRoundRect(lab,lh/2,lh/2,p);
+    p.setColor(0xFFFFF8E7);
+    fit(p,label,lh*0.62f,lab.width()*0.92f);
+    cv.drawText(label,lab.centerX(),lab.centerY()+lh*0.22f,p);
+    // golden / treasure banner across the top
+    if(banner!=null&&!banner.isEmpty()){
+     float bh=Math.max(dp(14),s*0.22f);
+     RectF ban=new RectF(plate.left+dp(2),plate.top+dp(2),
+      plate.right-dp(2),plate.top+bh+dp(2));
+     p.setShader(new LinearGradient(ban.left,0,ban.right,0,
+      new int[]{0xFFB45309,0xFFFFD700,0xFFB45309},null,Shader.TileMode.CLAMP));
+     cv.drawRoundRect(ban,bh/2,bh/2,p);p.setShader(null);
+     p.setColor(0xFF2A1503);
+     fit(p,banner,bh*0.60f,ban.width()*0.94f);
+     cv.drawText(banner,ban.centerX(),ban.centerY()+bh*0.22f,p);}
+    // matched check badge
+    if(done){
+     float bx=card.right-s*0.14f,by=card.top+s*0.14f,br=s*0.115f;
+     p.setColor(0xFF16A34A);cv.drawCircle(bx,by,br,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(dp(1.5f),s*0.025f));
+     p.setColor(0xFFFFFFFF);cv.drawCircle(bx,by,br,p);
+     p.setStrokeCap(Paint.Cap.ROUND);
+     cv.drawLine(bx-br*0.45f,by,bx-br*0.1f,by+br*0.4f,p);
+     cv.drawLine(bx-br*0.1f,by+br*0.4f,bx+br*0.5f,by-br*0.42f,p);
+     p.setStyle(Paint.Style.FILL);}
+    p.setStyle(Paint.Style.STROKE);
+    p.setStrokeWidth(Math.max(dp(2),s*0.035f));
+    p.setColor(done?0xFF16A34A:0xFFFFD700);
+    cv.drawRoundRect(card,r,r,p);p.setStyle(Paint.Style.FILL);
+   }else{
+    p.setShader(new LinearGradient(0,0,w,h,
+     new int[]{c2,c1,GameArt.shade(c1,0.42f)},null,Shader.TileMode.CLAMP));
+    cv.drawRoundRect(card,r,r,p);p.setShader(null);
+    // diamond pattern, clipped to the card
+    cv.save();Path clip=new Path();
+    clip.addRoundRect(card,r,r,Path.Direction.CW);cv.clipPath(clip);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,s*0.014f));
+    p.setColor(Color.argb(70,255,255,255));
+    float step=Math.max(dp(11),s*0.20f);
+    for(float x=-h;x<w+h;x+=step){
+     cv.drawLine(x,0,x+h,h,p);cv.drawLine(x+h,0,x,h,p);}
+    p.setStyle(Paint.Style.FILL);cv.restore();
+    // inner gold frame
+    float in=Math.max(dp(4),s*0.07f);
+    p.setStyle(Paint.Style.STROKE);
+    p.setStrokeWidth(Math.max(dp(1.5f),s*0.025f));
+    p.setColor(Color.argb(220,255,215,0));
+    cv.drawRoundRect(card.left+in,card.top+in,card.right-in,card.bottom-in,
+     r*0.7f,r*0.7f,p);p.setStyle(Paint.Style.FILL);
+    // "?" medallion
+    float cx=w/2f,cy=h*0.44f,mr=s*0.27f;
+    p.setColor(Color.argb(90,255,215,0));cv.drawCircle(cx,cy,mr*1.22f,p);
+    p.setShader(new RadialGradient(cx-mr*0.3f,cy-mr*0.35f,mr*1.25f,
+     new int[]{0xFF374151,0xFF0B1020},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(cx,cy,mr,p);p.setShader(null);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(dp(2),s*0.035f));
+    p.setColor(0xFFFFD700);cv.drawCircle(cx,cy,mr,p);
+    p.setStyle(Paint.Style.FILL);
+    p.setColor(0xFFFFD700);fit(p,"?",mr*1.25f,mr*1.5f);
+    cv.drawText("?",cx,cy+mr*0.46f,p);
+    // wordmark + corner stars
+    p.setColor(0xFFFFF8E7);p.setLetterSpacing(0.18f);
+    fit(p,"MEMORY",s*0.15f,w*0.86f);
+    cv.drawText("MEMORY",cx,Math.min(h-dp(6),cy+mr+s*0.24f),p);
+    p.setLetterSpacing(0f);p.setColor(0xFFFFD700);
+    fit(p,"\u2605",s*0.16f,s*0.2f);
+    cv.drawText("\u2605",card.left+s*0.16f,card.top+s*0.22f,p);
+    cv.drawText("\u2605",card.right-s*0.16f,card.top+s*0.22f,p);
+    p.setStyle(Paint.Style.STROKE);
+    p.setStrokeWidth(Math.max(dp(2),s*0.035f));p.setColor(0xFFFFD700);
+    cv.drawRoundRect(card,r,r,p);p.setStyle(Paint.Style.FILL);
+   }
+   if(isPressed()){p.setColor(Color.argb(46,255,255,255));
+    cv.drawRoundRect(card,r,r,p);}
+  }
+ }
+
  public static class MemoryPreview extends View{
   final int c1,c2,idx;
   public MemoryPreview(Context c,int c1,int c2,int idx){super(c);this.c1=c1;this.c2=c2;this.idx=idx;}
@@ -729,20 +860,23 @@ public class Views{
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
    p.setShader(new LinearGradient(0,0,w,h,new int[]{GameArt.shade(c1,0.55f),0xFF0B1020},null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,w,h,dp(12),dp(12),p);p.setShader(null);
-   String[] faces={"\u2605","\u2764","\u2600"};
+   String[] faces={"\uD83C\uDF4E","\u2605","\uD83D\uDE80"};
+   int[] faceCols={0xFFDC2626,0xFFF59E0B,0xFF0284C7};
    float cw=w*0.24f,ch=h*0.66f;
    for(int i=0;i<3;i++){float cx=w*(0.24f+i*0.26f),cy=h*0.52f;
     cv.save();cv.rotate(-10+i*10,cx,cy);
     boolean up=i!=1;
     p.setShader(new LinearGradient(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,
-     up?new int[]{0xFFFFFBEB,0xFFFDE68A}:new int[]{c2,GameArt.shade(c2,0.5f)},null,Shader.TileMode.CLAMP));
+     up?new int[]{0xFFFFFFFF,0xFFFFF3D6}:new int[]{c2,GameArt.shade(c2,0.5f)},null,Shader.TileMode.CLAMP));
     cv.drawRoundRect(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,dp(8),dp(8),p);p.setShader(null);
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.8f));p.setColor(0xFFFFD700);
     cv.drawRoundRect(cx-cw/2,cy-ch/2,cx+cw/2,cy+ch/2,dp(8),dp(8),p);
     p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(ch*0.42f);
-    p.setColor(up?0xFFB45309:0xFFFFF8E7);
-    cv.drawText(up?faces[0]:"?",cx,cy+ch*0.15f,p);cv.restore();}
+    p.setColor(up?faceCols[i]:0xFFFFF8E7);
+    cv.drawText(up?faces[i]:"?",cx,cy+ch*0.15f,p);
+    if(i==2){p.setColor(0xFFFFD700);p.setTextSize(ch*0.20f);
+     cv.drawText("\u2605",cx,cy-ch*0.30f,p);}cv.restore();}
    if(idx==4){p.setColor(0xFFF42A41);cv.drawCircle(w*0.86f,h*0.20f,dp(7),p);}
    if(idx==7){p.setColor(0xFFFFFFFF);for(int i=0;i<14;i++)
     cv.drawCircle((i*37%100)/100f*w,(i*53%100)/100f*h,dp(1.4f),p);}
