@@ -225,41 +225,125 @@ public class Views{
   }
   static void drawCar(Canvas cv,float cx,float cy,float w,int color,int type,int design,int sticker){
    int origType=type;
+   // identity vehicles keep their real colours
+   if(type==8||type==18)color=0xFFF8FAFC;
+   else if(type==9)color=0xFFFACC15;
+   else if(type==10)color=0xFFFFFFFF;
+   else if(type==22)color=0xFFDC2626;
+   else if(type==26)color=0xFFFFD700;
+   else if(type==27)color=0xFF164E63;
+   else if(type==28)color=0xFFDB2777;
+   else if(type==29)color=0xFF006A4E;
+   else if(type==30)color=0xFF0F766E;
+   else if(type==31)color=0xFF4C1D95;
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   if(type>=14&&type<=19){ // bikes: narrow rear, rider, distinct details
-    float h=w*0.95f;
-    p.setColor(Color.argb(120,0,0,0));cv.save();cv.scale(1f,0.3f,cx,cy+h*0.46f);
-    cv.drawCircle(cx,cy+h*0.46f,w*0.34f,p);cv.restore();
+   if(type>=14&&type<=19){ // bikes: elongated top/rear view, real proportions
+    float h=w*1.02f;
+    // shadow
+    p.setColor(Color.argb(110,0,0,0));cv.save();cv.scale(1f,0.28f,cx,cy+h*0.50f);
+    cv.drawCircle(cx,cy+h*0.50f,w*0.36f,p);cv.restore();
+    // rear tyre (wide, bottom) + tread
+    float tyreW=type==16?w*0.15f:type==19?w*0.24f:w*0.20f;
     p.setColor(0xFF05080D);
-    cv.drawRoundRect(cx-w*0.09f,cy+h*0.08f,cx+w*0.09f,cy+h*0.50f,w*0.08f,w*0.08f,p);
-    p.setShader(new LinearGradient(cx,cy-h*0.10f,cx,cy+h*0.40f,
-     new int[]{blend(color,0xFFFFFFFF,0.35f),color,shade(color,0.5f)},null,Shader.TileMode.CLAMP));
-    float bw2=type==16?w*0.24f:type==15?w*0.34f:w*0.28f;
-    cv.drawRoundRect(cx-bw2,cy-h*0.10f,cx+bw2,cy+h*0.36f,w*0.13f,w*0.13f,p);p.setShader(null);
-    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-    p.setStrokeWidth(w*0.09f);p.setColor(shade(color,0.75f));
-    float hx=type==15?w*0.48f:w*0.40f;
-    cv.drawLine(cx-bw2*0.7f,cy-h*0.04f,cx-hx,cy+h*0.14f,p);
-    cv.drawLine(cx+bw2*0.7f,cy-h*0.04f,cx+hx,cy+h*0.14f,p);
+    cv.drawRoundRect(cx-tyreW/2,cy+h*0.18f,cx+tyreW/2,cy+h*0.54f,tyreW*0.45f,tyreW*0.45f,p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(1f,w*0.018f));
+    p.setColor(0xFF374151);
+    for(int i=0;i<5;i++){float yy=cy+h*(0.24f+i*0.06f);
+     cv.drawLine(cx-tyreW*0.36f,yy,cx+tyreW*0.36f,yy,p);}
     p.setStyle(Paint.Style.FILL);
-    if(type==17){p.setColor(0xFFF59E0B);
-     cv.drawRoundRect(cx-w*0.30f,cy-h*0.02f,cx+w*0.30f,cy+h*0.26f,w*0.05f,w*0.05f,p);
-     p.setColor(0xFF111827);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.20f);
-     cv.drawText("📦",cx,cy+h*0.17f,p);}
-    if(type==19){p.setColor(0xFF111827);
-     cv.drawRoundRect(cx-w*0.34f,cy-h*0.16f,cx+w*0.34f,cy-h*0.08f,w*0.04f,w*0.04f,p);}
-    // rider helmet
-    p.setShader(new RadialGradient(cx-w*0.07f,cy-h*0.36f,w*0.32f,
-     new int[]{blend(color,0xFFFFFFFF,0.65f),color,shade(color,0.45f)},null,Shader.TileMode.CLAMP));
-    cv.drawCircle(cx,cy-h*0.26f,w*0.24f,p);p.setShader(null);
-    if(type==18){p.setColor(0xFFEF4444);cv.drawCircle(cx-w*0.16f,cy-h*0.48f,w*0.07f,p);
-     p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.16f,cy-h*0.48f,w*0.07f,p);}
-    p.setColor(0xFFEF4444);
-    cv.drawRoundRect(cx-w*0.13f,cy+h*0.30f,cx+w*0.13f,cy+h*0.40f,w*0.04f,w*0.04f,p);
+    // front tyre (narrow, top)
+    cv.drawRoundRect(cx-w*0.055f,cy-h*0.52f,cx+w*0.055f,cy-h*0.30f,w*0.05f,w*0.05f,p);
+    // handlebar + mirrors + grips
+    float barHalf=type==15?w*0.46f:type==16?w*0.34f:w*0.40f;
+    float barY=cy-h*0.34f;
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeWidth(w*0.045f);p.setColor(0xFF1F2937);
+    cv.drawLine(cx-barHalf,barY+h*0.05f,cx-w*0.08f,barY,p);
+    cv.drawLine(cx+w*0.08f,barY,cx+barHalf,barY+h*0.05f,p);
+    p.setStrokeWidth(w*0.07f);p.setColor(0xFF05080D);
+    cv.drawLine(cx-barHalf,barY+h*0.05f,cx-barHalf+w*0.10f,barY+h*0.035f,p);
+    cv.drawLine(cx+barHalf-w*0.10f,barY+h*0.035f,cx+barHalf,barY+h*0.05f,p);
+    p.setStyle(Paint.Style.FILL);p.setColor(0xFF111827);
+    cv.drawRoundRect(cx-barHalf-w*0.03f,barY-h*0.10f,cx-barHalf+w*0.09f,barY-h*0.02f,w*0.03f,w*0.03f,p);
+    cv.drawRoundRect(cx+barHalf-w*0.09f,barY-h*0.10f,cx+barHalf+w*0.03f,barY-h*0.02f,w*0.03f,w*0.03f,p);
+    p.setColor(0xFFBAE6FD);
+    cv.drawRoundRect(cx-barHalf-w*0.01f,barY-h*0.085f,cx-barHalf+w*0.07f,barY-h*0.035f,w*0.02f,w*0.02f,p);
+    cv.drawRoundRect(cx+barHalf-w*0.07f,barY-h*0.085f,cx+barHalf+w*0.01f,barY-h*0.035f,w*0.02f,w*0.02f,p);
+    // fuel tank / scooter body
+    p.setShader(new LinearGradient(cx-w*0.25f,cy,cx+w*0.25f,cy,
+     new int[]{shade(color,0.45f),blend(color,0xFFFFFFFF,0.45f),color,shade(color,0.4f)},
+     new float[]{0f,0.35f,0.7f,1f},Shader.TileMode.CLAMP));
+    if(type==16){ // scooter: leg shield + floorboard + rounded rear
+     cv.drawRoundRect(cx-w*0.20f,cy-h*0.38f,cx+w*0.20f,cy-h*0.05f,w*0.10f,w*0.10f,p);
+     cv.drawRoundRect(cx-w*0.26f,cy+h*0.02f,cx+w*0.26f,cy+h*0.34f,w*0.12f,w*0.12f,p);
+    }else if(type==14){ // sports: pointed fairing
+     Path fair=new Path();fair.moveTo(cx,cy-h*0.46f);
+     fair.quadTo(cx+w*0.30f,cy-h*0.20f,cx+w*0.22f,cy+h*0.10f);
+     fair.lineTo(cx-w*0.22f,cy+h*0.10f);
+     fair.quadTo(cx-w*0.30f,cy-h*0.20f,cx,cy-h*0.46f);fair.close();
+     cv.drawPath(fair,p);
+    }else cv.drawRoundRect(cx-w*0.24f,cy-h*0.36f,cx+w*0.24f,cy+h*0.12f,w*0.12f,w*0.12f,p);
+    p.setShader(null);
+    // seat
     p.setColor(0xFF111827);
-    cv.drawRoundRect(cx-w*0.16f,cy+h*0.42f,cx+w*0.16f,cy+h*0.52f,w*0.03f,w*0.03f,p);
+    cv.drawRoundRect(cx-w*0.17f,cy+h*0.08f,cx+w*0.17f,cy+h*0.30f,w*0.08f,w*0.08f,p);
+    // rider: torso, arms to grips, legs
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeWidth(w*0.11f);p.setColor(shade(color,0.55f));
+    cv.drawLine(cx-w*0.14f,cy-h*0.12f,cx-barHalf+w*0.05f,barY+h*0.04f,p);
+    cv.drawLine(cx+w*0.14f,cy-h*0.12f,cx+barHalf-w*0.05f,barY+h*0.04f,p);
+    p.setStrokeWidth(w*0.12f);p.setColor(0xFF1E3A5F);
+    cv.drawLine(cx-w*0.12f,cy+h*0.10f,cx-w*0.30f,cy+h*0.30f,p);
+    cv.drawLine(cx+w*0.12f,cy+h*0.10f,cx+w*0.30f,cy+h*0.30f,p);
+    p.setStyle(Paint.Style.FILL);
+    p.setShader(new LinearGradient(cx,cy-h*0.22f,cx,cy+h*0.16f,
+     new int[]{blend(color,0xFFFFFFFF,0.25f),shade(color,0.7f)},null,Shader.TileMode.CLAMP));
+    cv.drawRoundRect(cx-w*0.20f,cy-h*0.20f,cx+w*0.20f,cy+h*0.14f,w*0.10f,w*0.10f,p);
+    p.setShader(null);
+    // helmet with visor stripe (small, not a chick head)
+    p.setShader(new RadialGradient(cx-w*0.05f,cy-h*0.34f,w*0.20f,
+     new int[]{blend(color,0xFFFFFFFF,0.7f),color,shade(color,0.45f)},null,Shader.TileMode.CLAMP));
+    cv.drawCircle(cx,cy-h*0.28f,w*0.155f,p);p.setShader(null);
+    p.setColor(0xFF0B2237);
+    cv.drawRoundRect(cx-w*0.14f,cy-h*0.34f,cx+w*0.14f,cy-h*0.27f,w*0.04f,w*0.04f,p);
+    p.setColor(0xFFFFFFFF);
+    cv.drawRect(cx-w*0.025f,cy-h*0.435f,cx+w*0.025f,cy-h*0.20f,p);
+    // exhaust pipe (side) + tail light + plate
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+    p.setStrokeWidth(w*0.07f);p.setColor(0xFF9CA3AF);
+    cv.drawLine(cx+w*0.16f,cy+h*0.22f,cx+w*0.30f,cy+h*0.44f,p);
+    p.setStyle(Paint.Style.FILL);p.setColor(0xFF111827);
+    cv.drawCircle(cx+w*0.30f,cy+h*0.44f,w*0.045f,p);
+    p.setColor(0xFFEF4444);
+    cv.drawRoundRect(cx-w*0.11f,cy+h*0.34f,cx+w*0.11f,cy+h*0.42f,w*0.03f,w*0.03f,p);
+    p.setColor(0xFFFFFFFF);
+    cv.drawRoundRect(cx-w*0.13f,cy+h*0.44f,cx+w*0.13f,cy+h*0.53f,w*0.02f,w*0.02f,p);
+    // type details
+    if(type==15){p.setColor(shade(color,0.6f)); // cruiser saddlebags
+     cv.drawRoundRect(cx-w*0.44f,cy+h*0.14f,cx-w*0.24f,cy+h*0.38f,w*0.05f,w*0.05f,p);
+     cv.drawRoundRect(cx+w*0.24f,cy+h*0.14f,cx+w*0.44f,cy+h*0.38f,w*0.05f,w*0.05f,p);}
+    if(type==17){p.setColor(0xFFF59E0B); // delivery box behind seat
+     cv.drawRoundRect(cx-w*0.34f,cy+h*0.24f,cx+w*0.34f,cy+h*0.56f,w*0.05f,w*0.05f,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(w*0.025f);p.setColor(0xFF92400E);
+     cv.drawRoundRect(cx-w*0.34f,cy+h*0.24f,cx+w*0.34f,cy+h*0.56f,w*0.05f,w*0.05f,p);
+     p.setStyle(Paint.Style.FILL);p.setColor(0xFF111827);
+     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.22f);
+     cv.drawText("📦",cx,cy+h*0.47f,p);}
+    if(type==18){p.setColor(0xFFEF4444);cv.drawCircle(cx-w*0.20f,cy-h*0.50f,w*0.07f,p);
+     p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.20f,cy-h*0.50f,w*0.07f,p);
+     p.setColor(0xFFFFFFFF);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.13f);
+     cv.drawText("POLICE",cx,cy+h*0.02f,p);}
+    if(type==19){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(w*0.06f);
+     p.setColor(shade(color,0.8f)); // high front mudguard
+     cv.drawArc(cx-w*0.20f,cy-h*0.62f,cx+w*0.20f,cy-h*0.28f,180,180,false,p);
+     p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);
+     cv.drawRoundRect(cx-w*0.13f,cy-h*0.52f,cx+w*0.13f,cy-h*0.36f,w*0.03f,w*0.03f,p);
+     p.setColor(0xFF111827);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.16f);
+     cv.drawText("19",cx,cy-h*0.40f,p);}
+    if(type==14){p.setColor(0xFF0B1220); // sports rear winglet
+     cv.drawRoundRect(cx-w*0.34f,cy+h*0.26f,cx+w*0.34f,cy+h*0.33f,w*0.03f,w*0.03f,p);}
     return;}
-   if(type==5||(type>=20&&type<=25)){ // trucks/bus: big box rear, variant details
+   if(type>=20&&type<=25){ // trucks/bus: big box rear, variant details
     float h=w*0.92f;
     p.setColor(Color.argb(120,0,0,0));cv.save();cv.scale(1f,0.3f,cx,cy+h*0.48f);
     cv.drawCircle(cx,cy+h*0.48f,w*0.52f,p);cv.restore();
@@ -285,13 +369,16 @@ public class Views{
        p.setStyle(Paint.Style.FILL);p.setColor(0xFFBAE6FD);
        cv.drawRoundRect(wx,cy-h*0.40f,wx+w*0.17f,cy-h*0.14f,w*0.03f,w*0.03f,p);}
       p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(120,0,0,0));}
-     else if(type==25){for(int i=1;i<5;i++){float yy=cy-h*0.50f+i*h*0.18f;
+     else if(type==25){p.setStyle(Paint.Style.FILL);p.setColor(0xFF78350F);
+       cv.drawOval(cx-w*0.42f,cy-h*0.58f,cx+w*0.42f,cy-h*0.30f,p);
+       p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(140,0,0,0));
+       for(int i=1;i<4;i++){float yy=cy-h*0.30f+i*h*0.18f;
        cv.drawLine(cx-w*0.48f,yy,cx+w*0.48f,yy,p);}}
      else{for(int i=1;i<6;i++){float xx=cx-w*0.50f+i*w*0.167f;
        cv.drawLine(xx,cy-h*0.48f,xx,cy+h*0.40f,p);}}
      p.setStyle(Paint.Style.FILL);
      p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.26f);
-     cv.drawText(type==22?"🚒":type==23?"🚌":type==24?"📦":type==5?"🛻":"🚚",cx,cy+h*0.16f,p);
+     cv.drawText(type==22?"🚒":type==23?"🚌":type==24?"📦":type==25?"🏗️":"🚚",cx,cy+h*0.16f,p);
      if(type==22){p.setColor(0xFFEF4444);cv.drawCircle(cx-w*0.28f,cy-h*0.56f,w*0.07f,p);
       p.setColor(0xFF3B82F6);cv.drawCircle(cx+w*0.28f,cy-h*0.56f,w*0.07f,p);}}
     p.setColor(0xFFEF4444);
@@ -301,7 +388,7 @@ public class Views{
     return;}
    // map new cars onto distinct silhouettes
    type=origType==1?1:origType==2?2:origType==3||origType==12?3:
-    origType==4?4:origType==6?1:0;
+    origType==4?4:origType==5?5:origType==6?1:0;
    float h=w*(type==2?0.82f:type==5?0.78f:type==1?0.74f:type==4?0.64f:type==3?0.58f:0.68f);
    float bodyW=w*(type==3?1.02f:type==4?1.0f:type==2?0.96f:0.92f);
    // shadow + wheels
@@ -396,15 +483,45 @@ public class Views{
     cv.drawRoundRect(cx-w*0.16f,roofY-h*0.14f,cx+w*0.16f,roofY-h*0.02f,w*0.03f,w*0.03f,p);
     p.setColor(0xFF111827);p.setTextSize(w*0.11f);cv.drawText("TAXI",cx,roofY-h*0.045f,p);}
    else if(origType==10){p.setTextSize(w*0.30f);cv.drawText("✚",cx,cy+h*0.10f,p);}
-   else if(origType==7){p.setColor(0xFF111827);
-    cv.drawRoundRect(cx-bodyW*0.34f,roofY+h*0.02f,cx+bodyW*0.34f,roofY+h*0.16f,w*0.04f,w*0.04f,p);}
+   else if(origType==7){p.setColor(0xFF111827); // convertible open cabin + headrests
+    cv.drawRoundRect(cx-bodyW*0.36f,roofY+h*0.04f,cx+bodyW*0.36f,cy-h*0.02f,w*0.05f,w*0.05f,p);
+    p.setColor(0xFF7C2D12);
+    cv.drawRoundRect(cx-bodyW*0.28f,roofY+h*0.08f,cx-bodyW*0.08f,roofY+h*0.24f,w*0.04f,w*0.04f,p);
+    cv.drawRoundRect(cx+bodyW*0.08f,roofY+h*0.08f,cx+bodyW*0.28f,roofY+h*0.24f,w*0.04f,w*0.04f,p);}
+   else if(origType==6){p.setColor(0xFFFFFFFF);p.setTextSize(w*0.13f);
+    cv.drawText("CITY",cx,cy+h*0.20f,p);}
+   else if(origType==11){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(w*0.03f);
+    p.setColor(0xFFFDE68A);cv.drawLine(cx-bodyW*0.46f,cy+h*0.28f,cx+bodyW*0.46f,cy+h*0.28f,p);
+    p.setStyle(Paint.Style.FILL);p.setTextSize(w*0.24f);cv.drawText("👑",cx,cy+h*0.08f,p);}
+   else if(origType==12){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(w*0.035f);
+    p.setColor(0xFF22D3EE);cv.drawRoundRect(cx-bodyW*0.48f,roofY-h*0.02f,
+     cx+bodyW*0.48f,cy+h*0.52f,w*0.07f,w*0.07f,p);p.setStyle(Paint.Style.FILL);
+    p.setTextSize(w*0.26f);cv.drawText("⚡",cx,cy+h*0.12f,p);}
+   else if(origType==13){p.setColor(0xFFF8FAFC);
+    cv.drawCircle(cx-bodyW*0.34f,cy+h*0.18f,w*0.075f,p);
+    cv.drawCircle(cx+bodyW*0.34f,cy+h*0.18f,w*0.075f,p);
+    p.setColor(0xFF111827);cv.drawCircle(cx-bodyW*0.34f,cy+h*0.18f,w*0.035f,p);
+    cv.drawCircle(cx+bodyW*0.34f,cy+h*0.18f,w*0.035f,p);
+    p.setColor(0xFFC0C6CE);cv.drawRoundRect(cx-bodyW*0.48f,cy+h*0.42f,
+     cx+bodyW*0.48f,cy+h*0.50f,w*0.03f,w*0.03f,p);}
+   else if(origType==8){p.setColor(0xFF111827);p.setTextSize(w*0.15f);
+    cv.drawText("POLICE",cx,cy+h*0.20f,p);}
+   else if(origType==9){p.setColor(0xFF111827);
+    for(int i=0;i<6;i++)if(i%2==0)cv.drawRect(cx-bodyW*0.45f+i*bodyW*0.15f,
+     cy+h*0.24f,cx-bodyW*0.30f+i*bodyW*0.15f,cy+h*0.32f,p);}
    else if(origType>=26){p.setTextSize(w*0.34f);
     cv.drawText(origType==26?"👑":origType==27?"💡":origType==28?"🌈":
      origType==29?"🇧🇩":origType==30?"🌙":"🕌",cx,cy+h*0.02f,p);
     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(w*0.025f);
     p.setColor(origType==26?0xFFFFD700:origType==27?0xFF22D3EE:0xFFFFD700);
     cv.drawRoundRect(cx-bodyW*0.52f,roofY-h*0.04f,cx+bodyW*0.52f,cy+h*0.56f,w*0.06f,w*0.06f,p);
-    p.setStyle(Paint.Style.FILL);}
+    p.setStyle(Paint.Style.FILL);
+    if(origType==28){int[] rb={0xFFEF4444,0xFFF59E0B,0xFFFACC15,0xFF22C55E,0xFF3B82F6};
+     for(int i=0;i<rb.length;i++){p.setColor(rb[i]);
+      cv.drawRect(cx-bodyW*0.44f,cy+h*(0.18f+i*0.045f),
+       cx+bodyW*0.44f,cy+h*(0.225f+i*0.045f),p);}}
+    if(origType==29){p.setColor(0xFFF42A41);
+     cv.drawCircle(cx,cy+h*0.22f,w*0.13f,p);}}
    if(sticker>0){String[] st={"","🔥","🌙","🏆","🦁","🌈","⚡","🐯","🦅","💎"};
     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(w*0.24f);
     cv.drawText(st[Math.max(0,Math.min(9,sticker))],cx+bodyW*0.34f,roofY+h*0.10f,p);}
@@ -486,17 +603,33 @@ public class Views{
    p.setShader(new LinearGradient(0,0,w,0,new int[]{dark,light,dark},null,Shader.TileMode.CLAMP));
    p.setStrokeWidth(h*0.17f);cv.drawPath(body,p);p.setShader(null);
    p.setColor(light);p.setStrokeWidth(h*0.045f);cv.drawPath(body,p);
-   if(idx>=6){int[] pat=idx==8?new int[]{0xFFEF4444,0xFFF59E0B,0xFF22C55E,0xFF3B82F6,0xFF8B5CF6}:
-     idx==9?new int[]{0xFFFFD700,0xFFF97316,0xFFDC2626}:
-     idx==10?new int[]{0xFFFFFFFF,0xFFBAE6FD,0xFF38BDF8}:
-     idx==11?new int[]{0xFFFFFFFF,0xFFFDE68A,0xFFC4B5FD}:
-     new int[]{0xFFFFFFFF,0xFF111827};
-    p.setStrokeWidth(h*0.06f);
-    for(int i=0;i<7;i++){p.setColor(pat[i%pat.length]);
-     float px2=w*(0.14f+i*0.11f),py2=h*(0.62f-(i%3)*0.16f);
-     cv.drawCircle(px2,py2,dp(3),p);}}
+   if(idx>=6){int[] pat=idx==8?new int[]{0xFFEF4444,0xFFF59E0B,0xFFFACC15,0xFF22C55E,0xFF3B82F6,0xFF8B5CF6}:
+     idx==9?new int[]{0xFFFDE68A,0xFFF59E0B,0xFFF97316,0xFFDC2626}:
+     idx==10?new int[]{0xFFFFFFFF,0xFFBAE6FD,0xFF7DD3FC,0xFF0284C7}:
+     idx==11?new int[]{0xFF2E1065,0xFF4C1D95,0xFF7C3AED,0xFF1E1B4B}:
+     idx==7?new int[]{0xFF111827,0xFFF8FAFC}:
+     new int[]{0xFF374151,0xFF05070D};
+    // coloured bands drawn ON the body path itself (never floating dots)
+    android.graphics.PathMeasure pm=new android.graphics.PathMeasure(body,false);
+    float len=pm.getLength();int bands=14;
+    p.setStrokeWidth(h*0.165f);
+    for(int i=0;i<bands;i++){p.setColor(pat[i%pat.length]);
+     Path seg=new Path();
+     pm.getSegment(len*i/bands,len*(i+1)/bands,seg,true);
+     cv.drawPath(seg,p);}
+    if(idx==11){p.setStyle(Paint.Style.FILL);p.setColor(0xFFFFFFFF);
+     float[] pos=new float[2];
+     for(int i=0;i<12;i++){pm.getPosTan(len*(i+0.5f)/12f,pos,null);
+      cv.drawCircle(pos[0],pos[1],dp(1.6f),p);}
+     p.setStyle(Paint.Style.STROKE);}}
    p.setStyle(Paint.Style.FILL);
    float hx=w*0.87f,hy=h*0.33f;
+   if(idx==6){p.setStyle(Paint.Style.FILL);p.setColor(0xFF111827);
+    cv.drawOval(hx-h*0.34f,hy-h*0.30f,hx+h*0.06f,hy+h*0.30f,p);
+    p.setColor(0xFFF8FAFC);
+    cv.drawOval(hx-h*0.26f,hy-h*0.21f,hx-h*0.02f,hy+h*0.21f,p);
+    p.setColor(0xFF111827);
+    cv.drawOval(hx-h*0.20f,hy-h*0.14f,hx-h*0.06f,hy+h*0.14f,p);}
    p.setShader(new RadialGradient(hx-h*0.04f,hy-h*0.05f,h*0.20f,new int[]{light,dark},null,Shader.TileMode.CLAMP));
    cv.drawOval(hx-h*0.16f,hy-h*0.12f,hx+h*0.17f,hy+h*0.12f,p);p.setShader(null);
    p.setColor(0xFFFFD700);cv.drawCircle(hx+h*0.05f,hy-h*0.04f,h*0.042f,p);

@@ -2,10 +2,17 @@
 
 ৩টি Offline গেম এক অ্যাপে — Car Racing, Snake আর Tic Tac Toe, সঙ্গে Points, Level, Badges, Streak, Custom Sound/Background Song ও Gold Member (Premium)।
 
-- **Version:** 7.6 (versionCode 67)
+- **Version:** 7.7 (versionCode 68)
 - **Package:** `com.mashrafe.mygamingapp`
 - **Design:** Professional modern UI (gradient, ripple, floating bottom nav, in-app keypad), Emerald + Gold, Dark / Mid / Light Theme (+ Gold Royal/Ocean), বাংলা / English
 - **Tech:** Pure Java, no Gradle, minSdk 26, targetSdk 34, সব গেম Offline
+
+## v7.7 highlights
+- 🐛 Big bug-fix + simplification round: only the game screen can be landscape (whole app returns to portrait on exit; setup toggle no longer rotates the setup), landscape HUD/banner/dialog no-overlap stacking, compact wrapped event banners, police visible with fair escape/catch, hitboxes match drawn vehicles (motorcycle narrow, truck/bank big), tilt uses the landscape axis, Snake combo/event deadlines fixed (long timestamps, pause-shifted), placeFood bounded.
+- 🏍️ Every vehicle preview + in-game drawing matches its name: bikes are elongated with rider/helmet/handlebar/mirrors/seat/tyres/exhaust and per-type details (sports/cruiser/scooter/delivery/police/dirt), each vehicle has its own default colour in the Garage grid, identity vehicles keep real colours (Police/Taxi/Ambulance/Fire/Golden/Neon/Rainbow/BD/Eid/Ramadan), pickup bed, dump/container/bus/tanker distinct.
+- 🔧 Upgrade benefits exact: Engine +10% acceleration and +4 km/h top speed per level, Brake +12% braking per level, Grip +6% lane-change stability per level — current → next values, low price, Premium 50% off shown in Garage and confirm dialog.
+- 🧭 Simpler organization: setup grouped 1) Basic 2) More options 3) Landscape/Garage/Music/Sound for all 3 games (Car setup now also has Mode/Control/Weather/Map chips), Settings grouped sections, no features removed.
+- 💾 Continue/save keeps Snake coins/combo/map, Tic Tac Toe treasure/champion/streak/tournament and Racing wanted/mission state; backup keeps playlist metadata; Drive text is truthful (manual for all, auto-backup Premium).
 
 ## v7.6 highlights
 - 🚗 Garage: Car | Bike | Truck | Special tabs, 32 distinct vehicles (13 cars, 6 bikes, 7 trucks, 6 special), 16 colours, 8 designs, 10 stickers, 6 horns — low coin prices, Yes/No buy confirmation, Premium/Gold 50% off. Large showroom preview, favourite vehicle, Engine/Brake/Grip upgrades, skin collection progress, seasonal Eid/Ramadan auto skin.
