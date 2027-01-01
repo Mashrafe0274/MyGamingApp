@@ -325,11 +325,11 @@ public class MainActivity extends Activity{
  long rRobCoolUntilMs=0,rRobberCoolUntilMs=0,rEventBannerUntilMs=0,rSirenMs=0;
  String rEventBanner="";int rNearCombo=0;long rNearComboUntilMs=0;
  // Police chase extras / bank extras (balanced, all real logic)
- long rRoadblockMs=2200,rSpikeMs=3100,rHideMs=12000,rRadioMs=0,rChaseStartMs=0,rWantedUpMs=0,rTrainSeg=-1;
+ long rRoadblockMs=2200,rSpikeMs=3100,rHideMs=12000,rRadioMs=0,rChaseStartMs=0,rWantedUpMs=0;
  float rHeliX=0.5f;boolean rHeliActive=false;int rBagStreak=0;
  boolean rCrashPolicePending=false;int rDamage=0;long rBankSirenMs=0,rGuardWaveUntilMs=0;
  long rEmergencyMs=45000,rWindMs=0;boolean rEmergencyFire=false;
- final List<float[]> rRoadFeatures=new ArrayList<>(); // y,type 0 breaker 1 pothole 2 zebra 3 checkered,hit
+ final List<float[]> rRoadFeatures=new ArrayList<>(); // y,type 2 zebra 3 checkered,hit
  long rRoadFeatureMs=9000;int rLastSteerDir=0;
  void policeRadio(String bn,String en){showEventBanner("📻 "+t(bn,en));
   if(sp().getBoolean("event_sound",true)){playGameSound("robberAlert");
@@ -2226,7 +2226,6 @@ public class MainActivity extends Activity{
    case "fuelFill":file=isElectricVehicle()?"ev_charge.wav":"fuel_fill.wav";break;
    case "policeSiren":file="police_siren.wav";break;
    case "robberAlert":file="robber_alert.wav";break;
-   case "train":file="train.wav";break;
    case "crash":case "bomb":file="crash.wav";break;
    case "overtake":file="overtake.wav";break;
    case "engineRev":file="engine_rev.wav";break;
@@ -11448,7 +11447,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   try{premiumSoundId("engine_loop.wav");premiumSoundId("engine_rev.wav");premiumSoundId("coin.wav");
    premiumSoundId("overtake.wav");premiumSoundId(hornFile());
    premiumSoundId(isElectricVehicle()?"ev_charge.wav":"fuel_fill.wav");
-   premiumSoundId("police_siren.wav");premiumSoundId("robber_alert.wav");premiumSoundId("train.wav");
+   premiumSoundId("police_siren.wav");premiumSoundId("robber_alert.wav");
    premiumSoundId("crash.wav");}catch(Throwable ignored){}
   rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
   if(rMode==3&&!hasTier(Gold.TIER_RACING_EXTREME))rMode=1;
@@ -11994,7 +11993,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        p.setStrokeWidth(Math.max(1.2f,dp(1.6f)));p.setColor(0xFFFFFFFF);
        cv.drawPath(arrow,p);p.setStyle(Paint.Style.FILL);}}
      }catch(Throwable ignored){}} // one vehicle must not blank the rest
-    // Bridge / tunnel / train crossing DRAWN (periodic structures)
+    // Bridge DRAWN (periodic structure)
     try{
      float cyc3=(roadOffset*0.55f)%3.6f;
      int structKind=(int)Math.floor(roadOffset*0.55f/3.6f)%3;
@@ -12016,58 +12015,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        p.setStrokeWidth(Math.max(3f,dp(7)*gs3));p.setColor(0xFF475569);
        cv.drawLine(W/2-gw3*0.62f,baseY3-dp(8)*gs3,W/2+gw3*0.62f,baseY3-dp(8)*gs3,p);
        p.setStyle(Paint.Style.FILL);
-      }else if(structKind==1){ // tunnel portal: rock face + dark arch + lights
-       p.setColor(0xFF57534E);
-       cv.drawRect(W/2-gw3*0.72f,topY3,W/2+gw3*0.72f,baseY3,p);
-       p.setColor(0xFF44403C);
-       for(int ri=0;ri<6;ri++)cv.drawCircle(W/2-gw3*0.6f+ri*gw3*0.24f,
-        topY3+dp(18)*gs3+(ri%2)*dp(16)*gs3,dp(13)*gs3,p);
-       p.setColor(0xFF0B0F14);
-       Path arch=new Path();
-       arch.moveTo(W/2-gw3*0.52f,baseY3);
-       arch.lineTo(W/2-gw3*0.52f,topY3+dp(46)*gs3);
-       arch.quadTo(W/2,topY3-dp(6)*gs3,W/2+gw3*0.52f,topY3+dp(46)*gs3);
-       arch.lineTo(W/2+gw3*0.52f,baseY3);arch.close();cv.drawPath(arch,p);
-       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(2f,dp(4)*gs3));
-       p.setColor(0xFFFFD700);cv.drawPath(arch,p);p.setStyle(Paint.Style.FILL);
-       for(int li=0;li<5;li++){p.setColor(li%2==0?0xFFFDE68A:0xFFEF4444);
-        cv.drawCircle(W/2-gw3*0.44f+li*gw3*0.22f,topY3+dp(30)*gs3,
-         Math.max(dp(2.5f),dp(4)*gs3),p);}
-      }else{ // train crossing: tracks, barriers, drawn train passing
-       float ty=baseY3-dp(26)*gs3;
-       p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(2f,dp(3)*gs3));
-       p.setColor(0xFF9CA3AF);
-       cv.drawLine(0,ty+dp(18)*gs3,W,ty+dp(18)*gs3,p);
-       cv.drawLine(0,ty+dp(26)*gs3,W,ty+dp(26)*gs3,p);
-       p.setColor(0xFF6B4A2F);
-       for(int ti=0;ti<14;ti++){float tx2=ti*W/13f;
-        cv.drawLine(tx2,ty+dp(14)*gs3,tx2,ty+dp(30)*gs3,p);}
-       float trainX=((now/14f)%(W+dp(340)))-dp(340);
-       for(int carI=0;carI<3;carI++){float cx3=trainX+carI*dp(112)*Math.max(0.5f,gs3);
-        float cw3=dp(104)*Math.max(0.5f,gs3),ch3=dp(42)*Math.max(0.5f,gs3);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(carI==0?0xFF166534:0xFF0E7490);
-        cv.drawRoundRect(cx3,ty-ch3,cx3+cw3,ty+dp(16)*gs3,dp(7)*gs3,dp(7)*gs3,p);
-        p.setColor(0xFFFFD700);cv.drawRect(cx3,ty-ch3*0.42f,cx3+cw3,ty-ch3*0.30f,p);
-        p.setColor(0xFFBAE6FD);
-        for(int wi=0;wi<4;wi++)cv.drawRoundRect(cx3+dp(8)*gs3+wi*cw3/4,
-         ty-ch3+dp(7)*gs3,cx3+dp(24)*gs3+wi*cw3/4,ty-ch3+dp(20)*gs3,dp(3),dp(3),p);
-        p.setColor(0xFF111827);
-        cv.drawCircle(cx3+cw3*0.22f,ty+dp(20)*gs3,dp(8)*gs3,p);
-        cv.drawCircle(cx3+cw3*0.78f,ty+dp(20)*gs3,dp(8)*gs3,p);}
-       // crossing barriers + flashing lights both sides
-       for(int sd=-1;sd<=1;sd+=2){float bx4=W/2+sd*gw3*0.60f;
-        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(3f,dp(5)*gs3));
-        for(int st=0;st<4;st++){p.setColor(st%2==0?0xFFF8FAFC:0xFFDC2626);
-         cv.drawLine(bx4-sd*st*dp(22)*gs3,ty-dp(34)*gs3,
-          bx4-sd*(st+1)*dp(22)*gs3,ty-dp(34)*gs3,p);}
-        p.setStyle(Paint.Style.FILL);
-        boolean fl=(now/260)%2==0;
-        p.setColor(fl?0xFFEF4444:0xFF7F1D1D);
-        cv.drawCircle(bx4,ty-dp(48)*gs3,Math.max(dp(4),dp(6)*gs3),p);
-        p.setColor(fl?0xFF7F1D1D:0xFFEF4444);
-        cv.drawCircle(bx4+sd*dp(16)*gs3,ty-dp(48)*gs3,Math.max(dp(4),dp(6)*gs3),p);}
-       p.setStyle(Paint.Style.FILL);}}
+      }}
     }catch(Throwable ignored){p.setStyle(Paint.Style.FILL);}
     // Overhead sign gantries (v4.9): two, spaced far apart so they
     // do not cover the screen every few seconds. The sign stays
@@ -12417,15 +12365,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     try{
      for(float[] f:rRoadFeatures){
       float fy=perspY(f[0],H);float rw=roadWAt(f[0],W);
-      if(f[1]==0){ // speed breaker stripes
-       for(int i=0;i<8;i++){p.setColor(i%2==0?0xFFF59E0B:0xFF111827);
-        cv.drawRect(W/2-rw/2+i*rw/8,fy-dp(5),W/2-rw/2+(i+1)*rw/8,fy+dp(5),p);}}
-      else if(f[1]==1){ // water pothole
-       p.setColor(0xFF1E3A5F);
-       cv.drawOval(W/2-rw*0.28f,fy-dp(9),W/2+rw*0.28f,fy+dp(9),p);
-       p.setColor(0x8838BDF8);
-       cv.drawOval(W/2-rw*0.20f,fy-dp(6),W/2+rw*0.16f,fy+dp(4),p);}
-      else if(f[1]==2){ // zebra crossing
+      if(f[1]==2){ // zebra crossing
        p.setColor(0xE6FFFFFF);
        for(int i=0;i<6;i++)
         cv.drawRect(W/2-rw/2+i*rw/6+dp(3),fy-dp(13),
@@ -12868,7 +12808,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rBankTruckMs=BANK_TRUCK_INTERVAL_MS;clearRaceControls();carTargetX=carX;carVelX=0;rSpeedFrac=RACE_KMH[rMode]/(float)RACE_MAX_KMH[rMode]*0.85f; // near cruising, builds up
   rCombo=0;rBonusScore=0;rPickupMs=12000;rPickupCycle=racingRandom.nextInt(11);
   rTurboUntilMs=rMagnetUntilMs=rShieldUntilMs=rFreezeUntilMs=rDoubleUntilMs=rSlowUntilMs=0;
-  rPoliceSpeedMs=0;rPoliceCoolUntilMs=0;rPoliceSlowMs=0;rWanted=0;rEscapePct=0;rHeliActive=false;rCrashPolicePending=false;rDamage=0;rBankSirenMs=0;rGuardWaveUntilMs=0;rBagStreak=0;rRoadblockMs=2200;rSpikeMs=3100;rHideMs=5500;rJumpUntilMs=0;rEventBannerUntilMs=0;rEventBanner="";rRobProgress=0;rCatchProgress=0;rRobCoolUntilMs=0;rRobberCoolUntilMs=0;rHornRainbowUntilMs=0;rPoliceCloseMs=0;rWantedUpMs=0;rChaseStartMs=0;rSirenMs=0;rTrainSeg=-1;rAirborne=false;rRaceFinished=false;rFinishPos=0;rPrizeCoins=0;rPrizeBonus=0;rEndCounted=false;rCoinsBanked=0;rMissionOvertaken=0;rMissionCoins=0;rMissionDist=0;
+  rPoliceSpeedMs=0;rPoliceCoolUntilMs=0;rPoliceSlowMs=0;rWanted=0;rEscapePct=0;rHeliActive=false;rCrashPolicePending=false;rDamage=0;rBankSirenMs=0;rGuardWaveUntilMs=0;rBagStreak=0;rRoadblockMs=2200;rSpikeMs=3100;rHideMs=5500;rJumpUntilMs=0;rEventBannerUntilMs=0;rEventBanner="";rRobProgress=0;rCatchProgress=0;rRobCoolUntilMs=0;rRobberCoolUntilMs=0;rHornRainbowUntilMs=0;rPoliceCloseMs=0;rWantedUpMs=0;rChaseStartMs=0;rSirenMs=0;rAirborne=false;rRaceFinished=false;rFinishPos=0;rPrizeCoins=0;rPrizeBonus=0;rEndCounted=false;rCoinsBanked=0;rMissionOvertaken=0;rMissionCoins=0;rMissionDist=0;
   rWeather=isGold()?Math.max(0,Math.min(3,sp().getInt("racing_weather",0))):0;
   rMap=isGold()?Math.max(0,Math.min(8,sp().getInt("racing_map",0))):0;
   rRaceMode=sp().getBoolean("racing_race_mode",false)&&isGold();
@@ -13192,12 +13132,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      if(Math.abs(o.y-it.y)<0.35f&&Math.abs(o.x-it.x)<0.22f)
       o.targetX=o.x<it.x?Math.max(0.08f,o.x-0.20f)
        :Math.min(0.92f,o.x+0.20f);}}}
-  // road features: speed breaker / water pothole / zebra / checkered
+  // road features: zebra crossing / checkered finish line
   rRoadFeatureMs-=dtMs;
   if(rRoadFeatureMs<=0){
    rRoadFeatureMs=11000+racingRandom.nextInt(9000);
-   int ft=racingRandom.nextInt(3);
-   rRoadFeatures.add(new float[]{-0.30f,ft,0});}
+   rRoadFeatures.add(new float[]{-0.30f,2,0});}
   if(rRaceMode&&!rRaceFinished&&rDistance>0
    &&(int)(rDistance/1000)!=(int)((rDistance-raceKmh()/3.6f*dt)/1000))
    rRoadFeatures.add(new float[]{-0.30f,3,0});
@@ -13205,12 +13144,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    float[] f=fit2.next();f[0]+=rel*dt*0.92f;
    if(f[2]==0&&f[0]>0.80f&&f[0]<0.90f){
     f[2]=1;
-    if(f[1]==0){rSpeedFrac*=0.82f;vibrate(70);
-     showEventBanner(t("Speed Breaker!","Speed breaker!"));}
-    else if(f[1]==1){rSpeedFrac*=0.86f;vibrate(45);
-     playGameSound("fuelFill");
-     showEventBanner(t("পানির গর্ত — Speed কমলো","Water pothole — slowed"));}
-    else if(f[1]==2)showEventBanner(t("Zebra Crossing","Zebra crossing"));}
+    if(f[1]==2)showEventBanner(t("Zebra Crossing","Zebra crossing"));}
    if(f[0]>1.25f)fit2.remove();}
   // wind sound grows with speed; indicator tick on steer change
   rWindMs-=dtMs;
@@ -13371,10 +13305,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       showEventBanner(t("🚨 ডাকাত ব্যাগ নিয়ে পালাল!",
        "🚨 The robber stole the bag!"));
       if(sp().getBoolean("event_sound",true))playGameSound("robberAlert");}}}}
-  { // Train crossing segment: bell/horn once as it approaches.
-   long seg=(long)Math.floor((roadOffset+1.2f)/7f);
-   if(seg!=rTrainSeg){rTrainSeg=seg;
-    if(seg%4==2&&rRunning)playGameSound("train");}}
   float playerY=0.84f;
   // Sub-step physics (max 8ms per step) + swept collision with
   // hitboxes matching the drawn vehicles: crash triggers as the
@@ -15016,13 +14946,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "https://github.com/Mashrafe0274/MyWeatherApp/releases/latest/download/MyWeatherApp.apk"},
    {"08","My Calculator Pro","Fast, exact, professional.",
     "https://github.com/Mashrafe0274/MyCalculatorPro/releases/latest/download/MyCalculatorPro.apk"},
-   {"09","My Theme","Dark themes, fonts & wallpapers.",
-    "https://github.com/Mashrafe0274/MyTheme/releases/latest/download/MyTheme.apk"},
-   {"10","My Ramadan","Ramadan, prayer & peace.",
+   {"09","My Ramadan","Ramadan, prayer & peace.",
     "https://github.com/Mashrafe0274/MyRamadan/releases/latest/download/MyRamadan.apk"}};
   int[] logos={R.drawable.promo_strength_builder,R.drawable.promo_step_counter,
    R.drawable.promo_expense,R.drawable.promo_social_tracker,R.drawable.promo_gk_master,
-   R.drawable.promo_weather_app,R.drawable.promo_calculator_pro,R.drawable.promo_theme,
+   R.drawable.promo_weather_app,R.drawable.promo_calculator_pro,
    R.drawable.promo_ramadan};
   for(int i=0;i<apps.length;i++){
    final String appName=apps[i][1],appUrl=apps[i][3];
