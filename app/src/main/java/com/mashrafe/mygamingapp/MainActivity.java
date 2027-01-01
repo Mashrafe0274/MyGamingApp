@@ -315,9 +315,17 @@ public class MainActivity extends Activity{
  long rElapsedMs=0;View racingWheelView=null;
  int rWeather=0,rMap=0;boolean rRaceMode=false,rRaceFinished=false;
  String[] racingMapNames(){return new String[]{
-  t("সমুদ্র","Coast"),t("শহর","City"),t("গ্রাম","Village"),t("সেতু","Bridge"),
+  t("সমুদ্র","Coast"),t("শহর","City"),t("গ্রাম","Village"),
   t("পাহাড়","Hill"),t("মরুভূমি","Desert"),t("বরফ","Snow"),
   t("সন্ধ্যা","Sunset"),t("জঙ্গল","Forest")};}
+ int loadRacingMap(){
+  int m=sp().getInt("racing_map",0);
+  if(!sp().getBoolean("racing_map_no_bridge_v113",false)){
+   // v11.3: Bridge map removed; old 3=Bridge, 4..8 shift down.
+   m=m==3?0:m>3?m-1:m;
+   sp().edit().putBoolean("racing_map_no_bridge_v113",true)
+    .putInt("racing_map",Math.max(0,Math.min(7,m))).apply();}
+  return Math.max(0,Math.min(7,m));}
  int rFinishPos=0,rPrizeCoins=0,rPrizeBonus=0;
  int rCombo=0,rBonusScore=0,rLuckyMs=35000,rRampMs=45000;boolean rEndCounted=false;int rCoinsBanked=0,rMissionOvertaken=0,rMissionCoins=0,rMissionDist=0;
  long rComboUntilMs=0,rPoliceSpeedMs=0,rPoliceCoolUntilMs=0,rPoliceSlowMs=0,rPoliceCloseMs=0;
@@ -329,7 +337,7 @@ public class MainActivity extends Activity{
  float rHeliX=0.5f;boolean rHeliActive=false;int rBagStreak=0;
  boolean rCrashPolicePending=false;int rDamage=0;long rBankSirenMs=0,rGuardWaveUntilMs=0;
  long rEmergencyMs=45000,rWindMs=0;boolean rEmergencyFire=false;
- final List<float[]> rRoadFeatures=new ArrayList<>(); // y,type 2 zebra 3 checkered,hit
+ final List<float[]> rRoadFeatures=new ArrayList<>(); // y,type 3 checkered,hit
  long rRoadFeatureMs=9000;int rLastSteerDir=0;
  void policeRadio(String bn,String en){showEventBanner("📻 "+t(bn,en));
   if(sp().getBoolean("event_sound",true)){playGameSound("robberAlert");
@@ -1392,7 +1400,7 @@ public class MainActivity extends Activity{
  String storyLine(){
   int ch=storyChapter(),prog=sp().getInt("stat_racing_distance",0)%10000;
   String[] names={t("গ্রামের রাস্তা","Village roads"),t("শহরের ভিড়","City rush"),
-   t("সেতু পেরিয়ে","Across the bridge"),t("পাহাড়ি পথ","Mountain pass"),
+   t("নদীর ধার","Riverside roads"),t("পাহাড়ি পথ","Mountain pass"),
    t("সমুদ্রের ধার","By the sea"),t("চ্যাম্পিয়নের দৌড়","Champion's run")};
   return t("📖 Story Mode — Chapter ","📖 Story Mode — Chapter ")+num(ch)
    +": "+names[Math.min(names.length-1,ch-1)]
@@ -3584,7 +3592,7 @@ public class MainActivity extends Activity{
      t("বেশি Speed-এ Police তাড়া করে — ধরা পড়লে জরিমানা; Race Mode-এ নামওয়ালা প্রতিযোগী আরিফ, রাফি, তানভীর ও নাবিলকে হারিয়ে ১,৫০০ মিটারে Finish — ডান পাশের Panel-এ ও গাড়ির উপরে প্রত্যেকে কত মিটার সামনে/পেছনে আছে দেখা যায় (১০০ মিটার পর্যন্ত exact, তার বেশি হলে ১০০+ মিটার); Prize — 🥇১ম ৫০০, 🥈২য় ৩৫০, 🥉৩য় ২৫০, ৪র্থ ১৫০, ৫ম ৮০ Coin + Bonus Score, শেষে Final Standings Summary)","Speeding brings a police chase — caught means a fine; Race Mode: beat the named rivals Arif, Rafi, Tanvir and Nabil to the 1,500 m finish — the right-side panel and the label over each car show how many metres ahead/behind each rival is (exact up to 100 m, then 100+ m)"),yes},
     {t("🌦️ Weather, Map ও Seasonal Graphics","🌦️ Weather, maps & seasonal graphics"),
      t("শুধু Day + Coast Map (বাকি Premium); ঋতু অনুযায়ী Auto সাজ ও রাস্তার পাশে প্রাণী/পাখি","Day + Coast map only (rest Premium); seasonal decorations and roadside animals/birds"),
-     t("👑 সব Weather (বৃষ্টি/রাত), সব Map (City/Village/Bridge/Hill) ও 🏁 Race Mode","👑 All weather (rain/night), all maps (City/Village/Bridge/Hill) & 🏁 Race Mode")},
+     t("👑 সব Weather (বৃষ্টি/রাত), সব Map (City/Village/Hill) ও 🏁 Race Mode","👑 All weather (rain/night), all maps (City/Village/Hill) & 🏁 Race Mode")},
     {t("🔄 Coin Shop — Points ⇄ Coin Swap","🔄 Coin Shop — Points ⇄ Coins swap"),
      t("১০ Points = ১ Coin, ১ Coin = ৫ Points — দুই দিকেই Swap, আগে Yes/No Confirmation","10 points = 1 coin, 1 coin = 5 points — swap both ways, Yes/No confirmation first"),
      t("👑 Premium/Gold-এ ভালো Rate: ৮ Points = ১ Coin, ১ Coin = ৬ Points","👑 Better Premium/Gold rate: 8 points = 1 coin, 1 coin = 6 points")},
@@ -4218,8 +4226,7 @@ public class MainActivity extends Activity{
     rRaceFinished=b.getBoolean("racing_race_finished",false);
     rWeather=Math.max(0,Math.min(3,b.getInt("racing_weather",
      sp().getInt("racing_weather",0))));
-    rMap=Math.max(0,Math.min(8,b.getInt("racing_map",
-     sp().getInt("racing_map",0))));
+    rMap=Math.max(0,Math.min(7,b.getInt("racing_map",loadRacingMap())));
     normalizeBankTruckSchedule(legacyBankDelay,savedNextBankDue);
     rRunning=b.getBoolean("racing_running",false)&&!rOver;rPaused=rRunning;
     int keepRMode=rMode;showRacing();rMode=keepRMode;rRunMode=keepRMode;
@@ -4613,8 +4620,8 @@ public class MainActivity extends Activity{
    rBonusScore=f.length>17?Math.max(0,Integer.parseInt(f[17])):0;
    rWeather=f.length>18?Math.max(0,Math.min(3,Integer.parseInt(f[18])))
     :Math.max(0,Math.min(3,sp().getInt("racing_weather",0)));
-   rMap=f.length>19?Math.max(0,Math.min(4,Integer.parseInt(f[19])))
-    :Math.max(0,Math.min(8,sp().getInt("racing_map",0)));
+   rMap=f.length>19?Math.max(0,Math.min(7,Integer.parseInt(f[19])))
+    :loadRacingMap();
    rRaceMode=f.length>20?"1".equals(f[20])
     :sp().getBoolean("racing_race_mode",false);
    rRaceFinished=f.length>21&&"1".equals(f[21]);
@@ -4843,8 +4850,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     msg=t("🎯 সোজা, আড়াআড়ি বা কোণাকুণি — নিজের ৩টি চিহ্ন এক লাইনে মেলান।\n\n🕹️ Computer-এর বিপক্ষে সহজ/সাধারণ/কঠিন/Extreme (Extreme হারানো যায় না), অথবা এক ফোনে ২ জন। প্রথম চাল Default পালা করে — এই Round-এ Computer, পরের Round-এ আপনি; Options থেকে আপনি/Computer/Random-ও বেছে নেওয়া যায়। যে প্রথমে খেলবে সে X, উপরে লেখা থাকবে কার প্রথম চাল। খালি ঘরে চাপ দিলেই চাল হবে।\n\n⭐ জিতলে ৫০ Points, ড্র হলে ১০ Points, হারলে ৫ Points।\n\n❤️ Life: হার/ড্র হলে শেষ চাল ফিরিয়ে ওই Round-ই আবার খেলা যাবে। Normal/Free-তে প্রতি Round-এ ১টি Life, Premium/Gold-এ Unlimited Life।\n\n",
       "🎯 Line up 3 of your marks — across, down or diagonally.\n\n🕹️ Vs computer Easy/Normal/Hard/Extreme (Extreme is unbeatable), or 2 players on one phone. First move alternates by default — Computer opens this round, you open the next; You/Computer/Random can be chosen in Options. The starter is X and the top line says who opens. Tap an empty cell to move.\n\n⭐ Win = 50 points, draw = 10 points, lose = 5 points.\n\n❤️ Life: after a loss or draw, take back the last moves and keep playing the same round. Normal/Free gets 1 Life per round; Premium/Gold Life is unlimited.\n\n")+hintFree;}
   String extra="";
-  if(game.equals("racing"))extra=t("\n\n🎯 নতুন: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ বৃষ্টি (পিচ্ছিল)/রাত, City/Village/Bridge/Hill Map, শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে Auto Seasonal সাজ, 🛠️ Garage (রং/Design/Sticker/নাম), 📖 Story Mode। 🏁 Race Mode-এ প্রতিযোগীদের আলাদা নাম (আরিফ, রাফি, তানভীর, নাবিল) — ডান পাশের Panel-এ ও গাড়ির উপরে কে কত মিটার সামনে/পেছনে আছে দেখা যায়, ১০০ মিটার পর্যন্ত exact দূরত্ব, তার বেশি হলে ১০০+ মিটার। 🛠️ Garage-এ দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap (১০ Points = ১ Coin, ১ Coin = ৫ Points; Premium/Gold-এ ৮/৬)।",
-   "\n\n🎯 New: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ rain (slippery)/night, City/Village/Bridge/Hill maps, auto seasonal decorations (winter/summer/monsoon/Ramadan/Eid/Friday), 🛠️ Garage (colour/design/sticker/name), 📖 Story Mode. 🏁 In Race Mode the rivals have their own names (Arif, Rafi, Tanvir, Nabil) — the right-side panel and the label over each car show how many metres ahead/behind each one is, exact up to 100 m and 100+ m beyond that. 🛠️ Garage prices are low; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins (10 points = 1 coin, 1 coin = 5 points; Premium/Gold 8/6).");
+  if(game.equals("racing"))extra=t("\n\n🎯 নতুন: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ বৃষ্টি (পিচ্ছিল)/রাত, City/Village/Hill Map, শীত-গ্রীষ্ম-বর্ষা-রমজান-ঈদ-শুক্রবারে Auto Seasonal সাজ, 🛠️ Garage (রং/Design/Sticker/নাম), 📖 Story Mode। 🏁 Race Mode-এ প্রতিযোগীদের আলাদা নাম (আরিফ, রাফি, তানভীর, নাবিল) — ডান পাশের Panel-এ ও গাড়ির উপরে কে কত মিটার সামনে/পেছনে আছে দেখা যায়, ১০০ মিটার পর্যন্ত exact দূরত্ব, তার বেশি হলে ১০০+ মিটার। 🛠️ Garage-এ দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap (১০ Points = ১ Coin, ১ Coin = ৫ Points; Premium/Gold-এ ৮/৬)।",
+   "\n\n🎯 New: Daily Mission, 🍀 Lucky/Mystery Box, 🚀 Turbo, 🧲 Coin Magnet, 🛡️ Shield, ❄️ Freeze, 💎 Diamond, ✖️2 Double, 🐌 Slow, 🎯 Target, ⤴️ Jump Ramp, 🔥 Combo, 😱 Near Miss, 🚓 Police Chase, 🏁 Race Mode, 🌦️ rain (slippery)/night, City/Village/Hill maps, auto seasonal decorations (winter/summer/monsoon/Ramadan/Eid/Friday), 🛠️ Garage (colour/design/sticker/name), 📖 Story Mode. 🏁 In Race Mode the rivals have their own names (Arif, Rafi, Tanvir, Nabil) — the right-side panel and the label over each car show how many metres ahead/behind each one is, exact up to 100 m and 100+ m beyond that. 🛠️ Garage prices are low; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins (10 points = 1 coin, 1 coin = 5 points; Premium/Gold 8/6).");
   else if(game.equals("snake"))extra=t("\n\n🎯 নতুন: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (খাবেন না), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 Skin, 🌙 রাত/🌧️ বৃষ্টি, 🏆 Tournament, 🎯 Daily Mission। 🛠️ Garage-এ Skin-এর দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap।",
    "\n\n🎯 New: 🌟 Golden Fruit, ⚡ Speed Zone, 🌀 Portal, ☠️ Poison (don't eat), 🧲 Magnet, ❄️ Freeze, ✖️2 Double, 🛡️ Shield, ❓ Mystery, 🎨 skins, 🌙 night/🌧️ rain, 🏆 Tournament, 🎯 Daily Mission. 🛠️ Skin prices are low in the Garage; Premium/Gold gets 50% off. 🔄 Coin Shop swaps Points ⇄ Coins.");
   else if(game.equals("memory"))extra=t("\n\n🎯 নতুন: ৪ Mode, ৪ Board Size, ১০ Card Theme, Combo Fire, Golden/Treasure Pair, Daily Puzzle, Daily Mission, Badge ও Statistics। 🛠️ Garage-এ Theme-এর দাম কম, Premium/Gold-এ ৫০% ছাড়; 🔄 Coin Shop-এ Points ⇄ Coin Swap।",
@@ -4946,7 +4953,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   stopTimers();screen="setup_"+game;backTo=()->showGames();palette();
   if("racing".equals(game)){rMode=Math.max(0,Math.min(3,sp().getInt("racing_mode",rMode)));
    rWeather=Math.max(0,Math.min(3,sp().getInt("racing_weather",0)));
-   rMap=Math.max(0,Math.min(8,sp().getInt("racing_map",0)));
+   rMap=loadRacingMap();
    rRaceMode=sp().getBoolean("racing_race_mode",false)&&isGold();
    if(!isGold()){rWeather=0;rMap=0;}}
   if("tictactoe".equals(game)){
@@ -10585,9 +10592,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     p.setColor(0xFF334155);
     cv.drawRect(x-hw2*0.7f,sy-hh2*0.62f,x+hw2*0.7f,sy-hh2*0.18f,p);
     String shop=rMap==1?t("দোকান","SHOP"):rMap==2?t("চায়ের দোকান","TEA STALL")
-     :rMap==3?t("নৌকা ঘাট","FERRY"):rMap==4?t("ভিউ পয়েন্ট","VIEW POINT")
-     :rMap==5?t("মরু বিশ্রাম","OASIS"):rMap==6?t("বরফের দোকান","SNOW SHOP")
-     :rMap==7?t("সন্ধ্যার বাজার","EVENING BAZAAR"):rMap==8?t("বন বিভাগ","FOREST OFFICE")
+     :rMap==3?t("ভিউ পয়েন্ট","VIEW POINT")
+     :rMap==4?t("মরু বিশ্রাম","OASIS"):rMap==5?t("বরফের দোকান","SNOW SHOP")
+     :rMap==6?t("সন্ধ্যার বাজার","EVENING BAZAAR"):rMap==7?t("বন বিভাগ","FOREST OFFICE")
      :t("বাজার","MARKET");
     if(sc>0.4f){p.setTextAlign(Paint.Align.CENTER);
      p.setTypeface(Typeface.DEFAULT_BOLD);
@@ -11473,7 +11480,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     boolean night=rWeather==2||rWeather==3;
     boolean rain=rWeather==1||rWeather==3;
     int season=seasonalKind();
-    int[] skyCols=rMap==7&&!night?new int[]{0xFF312E81,0xFFDB2777,0xFFF59E0B}
+    int[] skyCols=rMap==6&&!night?new int[]{0xFF312E81,0xFFDB2777,0xFFF59E0B}
      :night?SKY_NIGHT:rain?SKY_RAIN:season==1?SKY_WINTER
      :season==2?SKY_SUMMER:SKY_DAY;
     int sKey=(night?1:0)|(rain?2:0)|(season<<2)|(rMap<<6)|(rCamHigh?512:0);
@@ -11485,11 +11492,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       new int[]{0xFF7DD3FC,0xFF0284C7},null,Shader.TileMode.CLAMP);
      hillShader=new LinearGradient(0,horizon-dp(70),0,H*0.62f,
       new int[]{0xFF2F6B3A,0xFF14532D},null,Shader.TileMode.CLAMP);
-     int[] gc=rMap==1?GND_CITY:rMap==3?GND_SEA:rMap==4?GND_HILL
-      :rMap==5?new int[]{0xFFF2C14E,0xFFD99A26,0xFFB97F35}
-      :rMap==6?GND_SNOW
-      :rMap==7?new int[]{0xFF7C4A2D,0xFF5B21B6,0xFF312E81}
-      :rMap==8?new int[]{0xFF14532D,0xFF052E16,0xFF02140C}
+     int[] gc=rMap==1?GND_CITY:rMap==3?GND_HILL
+      :rMap==4?new int[]{0xFFF2C14E,0xFFD99A26,0xFFB97F35}
+      :rMap==5?GND_SNOW
+      :rMap==6?new int[]{0xFF7C4A2D,0xFF5B21B6,0xFF312E81}
+      :rMap==7?new int[]{0xFF14532D,0xFF052E16,0xFF02140C}
       :season==1?GND_SNOW:night?GND_NIGHT:GND_DAY;
      groundShader=new LinearGradient(0,horizon,0,H,gc,null,Shader.TileMode.CLAMP);
      roadShader=new LinearGradient(0,horizon,0,H,ROAD_COLS,null,Shader.TileMode.CLAMP);
@@ -11993,30 +12000,6 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        p.setStrokeWidth(Math.max(1.2f,dp(1.6f)));p.setColor(0xFFFFFFFF);
        cv.drawPath(arrow,p);p.setStyle(Paint.Style.FILL);}}
      }catch(Throwable ignored){}} // one vehicle must not blank the rest
-    // Bridge DRAWN (periodic structure)
-    try{
-     float cyc3=(roadOffset*0.55f)%3.6f;
-     int structKind=(int)Math.floor(roadOffset*0.55f/3.6f)%3;
-     float sy3=-0.20f+cyc3*0.42f;
-     if(sy3>-0.10f&&sy3<0.92f){
-      float baseY3=perspY(sy3,H),gs3=perspScale(sy3),gw3=roadWAt(sy3,W);
-      float topY3=Math.max(horizon+dp(6),baseY3-dp(190)*gs3);
-      if(structKind==0){ // bridge: towers, cables, deck, river sides
-       p.setColor(0x6638BDF8);
-       cv.drawRect(0,baseY3-dp(10)*gs3,W/2-gw3/2,baseY3+dp(16)*gs3,p);
-       cv.drawRect(W/2+gw3/2,baseY3-dp(10)*gs3,W,baseY3+dp(16)*gs3,p);
-       p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-       for(int sd=-1;sd<=1;sd+=2){float tx=W/2+sd*gw3*0.56f;
-        p.setStrokeWidth(Math.max(3f,dp(9)*gs3));p.setColor(0xFF64748B);
-        cv.drawLine(tx,baseY3,tx,topY3,p);
-        p.setStrokeWidth(Math.max(1.4f,dp(2.5f)*gs3));p.setColor(0xFFCBD5E1);
-        for(int ci=1;ci<=4;ci++)
-         cv.drawLine(tx,topY3+ci*dp(16)*gs3,W/2+sd*gw3*(0.56f-ci*0.11f),baseY3-dp(8)*gs3,p);}
-       p.setStrokeWidth(Math.max(3f,dp(7)*gs3));p.setColor(0xFF475569);
-       cv.drawLine(W/2-gw3*0.62f,baseY3-dp(8)*gs3,W/2+gw3*0.62f,baseY3-dp(8)*gs3,p);
-       p.setStyle(Paint.Style.FILL);
-      }}
-    }catch(Throwable ignored){p.setStyle(Paint.Style.FILL);}
     // Overhead sign gantries (v4.9): two, spaced far apart so they
     // do not cover the screen every few seconds. The sign stays
     // HIGH overhead — its bottom is capped well above the player
@@ -12029,14 +12012,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       {"Dhaka ↓","Market ↓"},{"🏙️ City ↓","Station ↓"}}
      :rMap==2?new String[][]{{"🏡 Village ↓","River ↓"},
       {"Dhaka ↓","🏡 Village ↓"},{"Haat ↓","School ↓"}}
-     :rMap==3?new String[][]{{"🌉 Bridge ↓","River ↓"},
-      {"Dhaka ↓","🌉 Bridge ↓"},{"Padma ↓","Jamuna ↓"}}
-     :rMap==4?new String[][]{{"⛰️ Hill ↓","View Point ↓"},
+     :rMap==3?new String[][]{{"⛰️ Hill ↓","View Point ↓"},
       {"Bandarban ↓","⛰️ Hill ↓"},{"Sajek ↓","Dhaka ↓"}}
-     :rMap==5?new String[][]{{"Desert ↓","Oasis ↓"},{"Camel Crossing ↓","Rest ↓"}}
-     :rMap==6?new String[][]{{"Snow ↓","Ski Resort ↓"},{"Ice Road ↓","Village ↓"}}
-     :rMap==7?new String[][]{{"Sunset ↓","River ↓"},{"Evening ↓","Town ↓"}}
-     :rMap==8?new String[][]{{"Forest ↓","Waterfall ↓"},{"Jungle ↓","Village ↓"}}
+     :rMap==4?new String[][]{{"Desert ↓","Oasis ↓"},{"Camel Crossing ↓","Rest ↓"}}
+     :rMap==5?new String[][]{{"Snow ↓","Ski Resort ↓"},{"Ice Road ↓","Village ↓"}}
+     :rMap==6?new String[][]{{"Sunset ↓","River ↓"},{"Evening ↓","Town ↓"}}
+     :rMap==7?new String[][]{{"Forest ↓","Waterfall ↓"},{"Jungle ↓","Village ↓"}}
      :new String[][]{{"Coastal Hwy ↓","✈ Airport ↓"},
       {"City Centre ↓","Sea Beach ↓"},{"Dhaka ↓","Chattogram ↓"},{"Cox's Bazar ↓","Dhaka ↓"}};
     for(int gk=0;gk<2;gk++){
@@ -12361,16 +12342,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
        cv.drawCircle(px+(float)Math.sin(now/300.0+i)*dp(7),
         py-pw*0.42f-age*dp(52),dp(5+13*age),p);}}
     }catch(Throwable ignored){p.setShader(null);p.setStyle(Paint.Style.FILL);}
-    // road features + emergency labels + wiper/dashboard/mirror
+    // road features + emergency labels + dashboard/mirror
     try{
      for(float[] f:rRoadFeatures){
       float fy=perspY(f[0],H);float rw=roadWAt(f[0],W);
-      if(f[1]==2){ // zebra crossing
-       p.setColor(0xE6FFFFFF);
-       for(int i=0;i<6;i++)
-        cv.drawRect(W/2-rw/2+i*rw/6+dp(3),fy-dp(13),
-         W/2-rw/2+(i+1)*rw/6-dp(3),fy+dp(13),p);}
-      else{ // checkered finish line
+      if(f[1]==3){ // checkered finish line
        for(int r2=0;r2<2;r2++)for(int i=0;i<10;i++){
         p.setColor((i+r2)%2==0?0xFF111827:0xFFFFFFFF);
         cv.drawRect(W/2-rw/2+i*rw/10,fy-dp(12)+r2*dp(12),
@@ -12421,13 +12397,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       p.setColor(rDamage>0?0xFFEF4444:0xFF94A3B8);
       cv.drawText(t("Damage ","Damage ")+num(rDamage)+"/3",W*0.80f,H-dp(22),p);
       p.setTypeface(Typeface.DEFAULT);}
-     // rain wiper + drops on glass
+     // rain drops on glass
      if(rain){
-      float sweep=(float)Math.sin(now/420.0);
-      p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(5));
-      p.setColor(0xFF111827);p.setStrokeCap(Paint.Cap.ROUND);
-      float wx=W*0.5f,wy=H*0.86f;
-      cv.drawLine(wx,wy,wx+sweep*W*0.34f,wy-H*0.34f,p);
       p.setStyle(Paint.Style.FILL);
       p.setColor(0x66BAE6FD);
       Random drops=new Random(5);
@@ -12810,7 +12781,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   rTurboUntilMs=rMagnetUntilMs=rShieldUntilMs=rFreezeUntilMs=rDoubleUntilMs=rSlowUntilMs=0;
   rPoliceSpeedMs=0;rPoliceCoolUntilMs=0;rPoliceSlowMs=0;rWanted=0;rEscapePct=0;rHeliActive=false;rCrashPolicePending=false;rDamage=0;rBankSirenMs=0;rGuardWaveUntilMs=0;rBagStreak=0;rRoadblockMs=2200;rSpikeMs=3100;rHideMs=5500;rJumpUntilMs=0;rEventBannerUntilMs=0;rEventBanner="";rRobProgress=0;rCatchProgress=0;rRobCoolUntilMs=0;rRobberCoolUntilMs=0;rHornRainbowUntilMs=0;rPoliceCloseMs=0;rWantedUpMs=0;rChaseStartMs=0;rSirenMs=0;rAirborne=false;rRaceFinished=false;rFinishPos=0;rPrizeCoins=0;rPrizeBonus=0;rEndCounted=false;rCoinsBanked=0;rMissionOvertaken=0;rMissionCoins=0;rMissionDist=0;
   rWeather=isGold()?Math.max(0,Math.min(3,sp().getInt("racing_weather",0))):0;
-  rMap=isGold()?Math.max(0,Math.min(8,sp().getInt("racing_map",0))):0;
+  rMap=isGold()?loadRacingMap():0;
   rRaceMode=sp().getBoolean("racing_race_mode",false)&&isGold();
   if(rRaceMode){int[] rl={0,1,3,4};
    int[] rc={0xFF2563EB,0xFFB91C1C,0xFF7C3AED,0xFFEA580C};
@@ -13132,19 +13103,13 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      if(Math.abs(o.y-it.y)<0.35f&&Math.abs(o.x-it.x)<0.22f)
       o.targetX=o.x<it.x?Math.max(0.08f,o.x-0.20f)
        :Math.min(0.92f,o.x+0.20f);}}}
-  // road features: zebra crossing / checkered finish line
-  rRoadFeatureMs-=dtMs;
-  if(rRoadFeatureMs<=0){
-   rRoadFeatureMs=11000+racingRandom.nextInt(9000);
-   rRoadFeatures.add(new float[]{-0.30f,2,0});}
+  // road features: checkered finish line only
   if(rRaceMode&&!rRaceFinished&&rDistance>0
    &&(int)(rDistance/1000)!=(int)((rDistance-raceKmh()/3.6f*dt)/1000))
    rRoadFeatures.add(new float[]{-0.30f,3,0});
   for(Iterator<float[]> fit2=rRoadFeatures.iterator();fit2.hasNext();){
    float[] f=fit2.next();f[0]+=rel*dt*0.92f;
-   if(f[2]==0&&f[0]>0.80f&&f[0]<0.90f){
-    f[2]=1;
-    if(f[1]==2)showEventBanner(t("Zebra Crossing","Zebra crossing"));}
+   if(f[2]==0&&f[0]>0.80f&&f[0]<0.90f)f[2]=1;
    if(f[0]>1.25f)fit2.remove();}
   // wind sound grows with speed; indicator tick on steer change
   rWindMs-=dtMs;

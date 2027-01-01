@@ -338,7 +338,7 @@ Certificate SHA-256 Pin করা আছে; Key বদলালে Build Fail �
   🛒 Coin Shop — Skin/Design/Theme-এর দাম কম, **Premium/Gold-এ সবকিছুতে ৫০% ছাড়**
 - **🏎️ Car Racing:** Lucky/Mystery Box, Turbo, Coin Magnet, Shield, Freeze,
   Diamond, Double, Slow, Target, Jump Ramp, Combo, Near Miss, Police Chase,
-  Race Mode, Weather (বৃষ্টি পিচ্ছিল/রাত), City/Village/Bridge/Hill Map,
+  Race Mode, Weather (বৃষ্টি পিচ্ছিল/রাত), City/Village/Hill Map,
   Garage (রং/Design/Sticker/নামের Plate), Story Mode, Horn Rainbow, নিজের Music
 - **🐍 Snake:** Golden Fruit, Speed Zone, Portal, Poison, Magnet, Freeze,
   Double, Shield, Mystery, Skin, Night/Rain, Tournament (নিজের Music Snake-এ নয়)
