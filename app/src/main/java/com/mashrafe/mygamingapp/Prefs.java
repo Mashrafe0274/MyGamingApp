@@ -17,7 +17,7 @@ public class Prefs{
     &Configuration.UI_MODE_NIGHT_MASK;
    return night==Configuration.UI_MODE_NIGHT_YES?"dark":"light";}
   return t;}
- public static int accent(Context c){return sp(c).getInt("accent",0);}
+ public static int accent(Context c){return sp(c).getInt("accent",1);}
  public static boolean autoUpdate(Context c){return sp(c).getBoolean("auto_update",true);}
  public static boolean notifications(Context c){return sp(c).getBoolean("notifications",true);}
  private static final String[] D={"০","১","২","৩","৪","৫","৬","৭","৮","৯"};

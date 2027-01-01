@@ -168,7 +168,7 @@ public class Views{
   protected void onDraw(Canvas cv){super.onDraw(cv);
    float w=getWidth(),h=getHeight();if(w<4||h<4)return;
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   int base="snake".equals(game)?0xFF064E3B:"tictactoe".equals(game)?0xFF123B63:"memory".equals(game)?0xFF3B0764:0xFF3B1D05;
+   int base="snake".equals(game)?0xFF064E3B:"tictactoe".equals(game)?0xFF123B63:"memory".equals(game)?0xFF3B0764:"runner".equals(game)?0xFF0C3B2E:"parking".equals(game)?0xFF082F49:0xFF3B1D05;
    int glow="snake".equals(game)?0xFF34D399:"tictactoe".equals(game)?0xFF38BDF8:"memory".equals(game)?0xFFC084FC:0xFFFFB020;
    p.setShader(new LinearGradient(0,0,w,h,new int[]{shade(base,1.35f),base,0xFF020A06},null,Shader.TileMode.CLAMP));
    cv.drawRoundRect(0,0,w,h,dp(16),dp(16),p);p.setShader(null);
@@ -256,6 +256,47 @@ public class Views{
     p.setColor(Color.argb(200,255,215,0));
     cv.drawRoundRect(w*0.24f,h*0.10f,w*0.76f,h*0.92f,dp(18),dp(18),p);
     p.setStyle(Paint.Style.FILL);
+   }else if("parking".equals(game)){
+    // top-down parking lot: bays, parked cars, green target bay
+    p.setShader(new LinearGradient(0,0,0,h,new int[]{0xFF334155,0xFF111827},null,Shader.TileMode.CLAMP));cv.drawRect(0,0,w,h,p);p.setShader(null);
+    float bw=w*0.20f,bh=h*0.62f,by=h*0.10f;
+    int[] cols={0xFF2563EB,0xFFDC2626,0xFFF59E0B,0xFF7C3AED};
+    for(int i=0;i<4;i++){float bx=w*0.06f+i*(bw+w*0.025f);
+     boolean target=i==2;
+     p.setColor(target?0x5534D399:0x22FFFFFF);cv.drawRect(bx,by,bx+bw,by+bh,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2.2f));
+     p.setColor(target?0xFF34D399:0xE6FFFFFF);cv.drawRect(bx,by,bx+bw,by+bh,p);p.setStyle(Paint.Style.FILL);
+     if(target){p.setColor(0xFF34D399);p.setTypeface(Typeface.DEFAULT_BOLD);
+      p.setTextAlign(Paint.Align.CENTER);p.setTextSize(h*0.30f);
+      cv.drawText("P",bx+bw/2,by+bh*0.62f,p);}
+     else drawCar(cv,bx+bw/2,by+bh/2,bw*0.82f,cols[i],0,0,0);}
+    // player car below, angled toward the target bay + guide dashes
+    p.setColor(0xAA34D399);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));
+    p.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(4)},0));
+    cv.drawLine(w*0.50f,h*0.98f,w*0.565f,by+bh+dp(2),p);p.setPathEffect(null);p.setStyle(Paint.Style.FILL);
+    cv.save();cv.rotate(-16,w*0.48f,h*0.86f);
+    drawCar(cv,w*0.48f,h*0.86f,w*0.30f,0xFF059669,3,1,0);cv.restore();
+   }else if("runner".equals(game)){
+    p.setShader(new LinearGradient(0,0,0,h,new int[]{0xFF7EC8F7,0xFFFDE9C8},null,Shader.TileMode.CLAMP));cv.drawRect(0,0,w,h*0.72f,p);p.setShader(null);
+    p.setColor(0xFFF59E0B);cv.drawCircle(w*0.82f,h*0.20f,h*0.13f,p);
+    p.setColor(0xFF14532D);Path hill=new Path();hill.moveTo(0,h*0.72f);hill.quadTo(w*0.25f,h*0.38f,w*0.52f,h*0.72f);hill.quadTo(w*0.78f,h*0.44f,w,h*0.72f);hill.close();cv.drawPath(hill,p);
+    p.setColor(0xFF374151);cv.drawRect(0,h*0.72f,w,h,p);p.setColor(0xFFFFFFFF);
+    for(int i=0;i<5;i++)cv.drawRect(w*(0.05f+i*0.22f),h*0.85f,w*(0.16f+i*0.22f),h*0.885f,p);
+    // runner figure mid-stride
+    float rx=w*0.42f,ry=h*0.52f,u=h/100f;
+    p.setColor(0xFFF2C6A0);cv.drawCircle(rx+8*u,ry-24*u,9*u,p);
+    p.setColor(0xFF111827);cv.drawArc(rx-1*u,ry-34*u,rx+17*u,ry-16*u,180,180,true,p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeWidth(8*u);p.setColor(0xFF059669);
+    cv.drawLine(rx+4*u,ry-14*u,rx-2*u,ry+8*u,p);
+    p.setStrokeWidth(6.5f*u);p.setColor(0xFFF2C6A0);
+    cv.drawLine(rx+2*u,ry-10*u,rx-14*u,ry+2*u,p);cv.drawLine(rx+2*u,ry-10*u,rx+16*u,ry-2*u,p);
+    p.setColor(0xFF1E3A5F);p.setStrokeWidth(7.5f*u);
+    cv.drawLine(rx-2*u,ry+8*u,rx+14*u,ry+20*u,p);cv.drawLine(rx+14*u,ry+20*u,rx+12*u,ry+34*u,p);
+    cv.drawLine(rx-2*u,ry+8*u,rx-16*u,ry+18*u,p);cv.drawLine(rx-16*u,ry+18*u,rx-24*u,ry+30*u,p);
+    p.setStyle(Paint.Style.FILL);p.setColor(0xFFDC2626);
+    cv.drawRoundRect(rx+6*u,ry+32*u,rx+20*u,ry+38*u,3*u,3*u,p);cv.drawRoundRect(rx-30*u,ry+28*u,rx-16*u,ry+34*u,3*u,3*u,p);
+    p.setColor(0xFFF59E0B);cv.drawCircle(w*0.72f,h*0.58f,h*0.07f,p);cv.drawCircle(w*0.84f,h*0.58f,h*0.07f,p);
+    p.setColor(0xFF92400E);cv.drawRect(w*0.66f,h*0.64f,w*0.74f,h*0.72f,p);
    }else{
     float m=Math.min(w,h)*0.10f,bw=w-2*m,bh=h-2*m;
     p.setColor(Color.argb(55,56,189,248));
@@ -927,4 +968,75 @@ public class Views{
    p.setColor(Color.argb(170,255,215,0));
    cv.drawRoundRect(dp(1),dp(1),w-dp(1),h-dp(1),dp(12),dp(12),p);
    p.setStyle(Paint.Style.FILL);}}
+
+ public static class GlyphIcon extends View{
+  final int kind,accent;final boolean dark;
+  public GlyphIcon(Context c,int kind,int accent,boolean dark){super(c);this.kind=kind;this.accent=accent;this.dark=dark;}
+  protected void onDraw(Canvas cv){super.onDraw(cv);float w=getWidth(),h=getHeight(),u=Math.min(w,h)/48f,cx=w/2,cy=h/2;
+   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   p.setShader(new LinearGradient(0,0,w,h,dark?new int[]{0xFF0E2E20,0xFF071A12}:new int[]{0xFFFFFFFF,0xFFE8F5EE},null,Shader.TileMode.CLAMP));
+   cv.drawRoundRect(1,1,w-1,h-1,12*u,12*u,p);p.setShader(null);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f*u);p.setColor(0xFF10B981);
+   cv.drawRoundRect(1.5f*u,1.5f*u,w-1.5f*u,h-1.5f*u,11*u,11*u,p);p.setStyle(Paint.Style.FILL);
+   int em=0xFF059669,gold=0xFFF59E0B,red=0xFFDC2626,blue=0xFF0284C7,ink=dark?0xFFF2F7F4:0xFF10231A;
+   p.setColor(em);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+   Path pa=new Path();
+   switch(kind){
+    case 1:pa.moveTo(cx-13*u,cy+2*u);pa.lineTo(cx,cy-13*u);pa.lineTo(cx+13*u,cy+2*u);pa.lineTo(cx+9*u,cy+2*u);pa.lineTo(cx+9*u,cy+13*u);pa.lineTo(cx+3*u,cy+13*u);pa.lineTo(cx+3*u,cy+5*u);pa.lineTo(cx-3*u,cy+5*u);pa.lineTo(cx-3*u,cy+13*u);pa.lineTo(cx-9*u,cy+13*u);pa.lineTo(cx-9*u,cy+2*u);pa.close();cv.drawPath(pa,p);break;
+    case 2:p.setColor(ink);cv.drawRoundRect(cx-15*u,cy-8*u,cx+15*u,cy+10*u,8*u,8*u,p);p.setColor(dark?0xFF0E2E20:0xFFFFFFFF);
+     cv.drawRect(cx-10*u,cy-2*u,cx-4*u,cy+3*u,p);cv.drawRect(cx-8.5f*u,cy-5*u,cx-5.5f*u,cy+6*u,p);
+     int[] cc={red,gold,blue,em};float[][] pp={{8,-4},{12,0},{4,0},{8,4}};
+     for(int i=0;i<4;i++){p.setColor(cc[i]);cv.drawCircle(cx+pp[i][0]*u,cy+pp[i][1]*u,2.6f*u,p);}break;
+    case 3:p.setColor(blue);cv.drawRoundRect(cx-13*u,cy+2*u,cx-5*u,cy+13*u,2*u,2*u,p);p.setColor(em);cv.drawRoundRect(cx-3*u,cy-6*u,cx+5*u,cy+13*u,2*u,2*u,p);p.setColor(gold);cv.drawRoundRect(cx+7*u,cy-12*u,cx+15*u,cy+13*u,2*u,2*u,p);break;
+    case 4:p.setColor(blue);cv.drawCircle(cx,cy-6*u,7*u,p);pa.moveTo(cx-12*u,cy+14*u);pa.quadTo(cx,cy-2*u,cx+12*u,cy+14*u);pa.close();cv.drawPath(pa,p);break;
+    case 5:p.setColor(ink);for(int i=0;i<8;i++){double a=i*Math.PI/4;cv.save();cv.rotate((float)(a*180/Math.PI),cx,cy);cv.drawRoundRect(cx-3*u,cy-15*u,cx+3*u,cy-8*u,2*u,2*u,p);cv.restore();}
+     cv.drawCircle(cx,cy,10*u,p);p.setColor(dark?0xFF0E2E20:0xFFFFFFFF);cv.drawCircle(cx,cy,4.5f*u,p);break;
+    case 6:p.setColor(gold);cv.drawRoundRect(cx-9*u,cy-13*u,cx+9*u,cy+4*u,3*u,3*u,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3*u);cv.drawArc(cx-16*u,cy-12*u,cx-6*u,cy+2*u,90,180,false,p);cv.drawArc(cx+6*u,cy-12*u,cx+16*u,cy+2*u,-90,180,false,p);p.setStyle(Paint.Style.FILL);
+     cv.drawRect(cx-2*u,cy+4*u,cx+2*u,cy+10*u,p);cv.drawRoundRect(cx-8*u,cy+10*u,cx+8*u,cy+14*u,2*u,2*u,p);break;
+    case 7:p.setColor(gold);cv.drawCircle(cx,cy,13*u,p);p.setColor(0xFFB45309);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2*u);cv.drawCircle(cx,cy,10*u,p);p.setStyle(Paint.Style.FILL);
+     p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(17*u);cv.drawText("C",cx,cy+6*u,p);break;
+    case 8:pa.moveTo(cx,cy-15*u);pa.lineTo(cx+12*u,cy-10*u);pa.lineTo(cx+12*u,cy+2*u);pa.quadTo(cx+12*u,cy+11*u,cx,cy+15*u);pa.quadTo(cx-12*u,cy+11*u,cx-12*u,cy+2*u);pa.lineTo(cx-12*u,cy-10*u);pa.close();cv.drawPath(pa,p);
+     p.setColor(0xFFFFFFFF);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3.4f*u);pa.reset();pa.moveTo(cx-6*u,cy);pa.lineTo(cx-1*u,cy+6*u);pa.lineTo(cx+7*u,cy-6*u);cv.drawPath(pa,p);p.setStyle(Paint.Style.FILL);break;
+    case 9:p.setColor(red);pa.moveTo(cx,cy+13*u);pa.cubicTo(cx-16*u,cy+2*u,cx-12*u,cy-12*u,cx-5*u,cy-12*u);pa.cubicTo(cx-1*u,cy-12*u,cx,cy-8*u,cx,cy-6*u);pa.cubicTo(cx,cy-8*u,cx+1*u,cy-12*u,cx+5*u,cy-12*u);pa.cubicTo(cx+12*u,cy-12*u,cx+16*u,cy+2*u,cx,cy+13*u);cv.drawPath(pa,p);break;
+    case 10:p.setColor(gold);pa.moveTo(cx-9*u,cy+8*u);pa.quadTo(cx-9*u,cy-10*u,cx,cy-12*u);pa.quadTo(cx+9*u,cy-10*u,cx+9*u,cy+8*u);pa.lineTo(cx+12*u,cy+11*u);pa.lineTo(cx-12*u,cy+11*u);pa.close();cv.drawPath(pa,p);cv.drawCircle(cx,cy+14*u,3.4f*u,p);break;
+    case 11:p.setColor(0xFF7C3AED);cv.drawRect(cx+5*u,cy-13*u,cx+8*u,cy+8*u,p);pa.moveTo(cx+5*u,cy-13*u);pa.quadTo(cx+15*u,cy-11*u,cx+14*u,cy-4*u);pa.quadTo(cx+10*u,cy-8*u,cx+5*u,cy-7*u);pa.close();cv.drawPath(pa,p);cv.drawOval(cx-6*u,cy+4*u,cx+8*u,cy+13*u,p);break;
+    case 12:p.setColor(red);cv.drawRoundRect(cx-15*u,cy-1*u,cx+15*u,cy+9*u,4*u,4*u,p);pa.moveTo(cx-9*u,cy-1*u);pa.lineTo(cx-5*u,cy-9*u);pa.lineTo(cx+7*u,cy-9*u);pa.lineTo(cx+11*u,cy-1*u);pa.close();cv.drawPath(pa,p);
+     p.setColor(0xFFBAE6FD);cv.drawRoundRect(cx-5*u,cy-7*u,cx+6*u,cy-2*u,2*u,2*u,p);p.setColor(0xFF111827);cv.drawCircle(cx-9*u,cy+10*u,4.4f*u,p);cv.drawCircle(cx+9*u,cy+10*u,4.4f*u,p);p.setColor(0xFFF8FAFC);cv.drawCircle(cx-9*u,cy+10*u,1.8f*u,p);cv.drawCircle(cx+9*u,cy+10*u,1.8f*u,p);break;
+    case 13:p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(7*u);p.setColor(em);pa.moveTo(cx-13*u,cy+10*u);pa.cubicTo(cx-4*u,cy-8*u,cx+4*u,cy+10*u,cx+10*u,cy-6*u);cv.drawPath(pa,p);p.setStyle(Paint.Style.FILL);
+     cv.drawCircle(cx+11*u,cy-8*u,5.5f*u,p);p.setColor(0xFFFFFFFF);cv.drawCircle(cx+12.5f*u,cy-9.5f*u,1.7f*u,p);p.setColor(red);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f*u);cv.drawLine(cx+16*u,cy-8*u,cx+20*u,cy-8*u,p);p.setStyle(Paint.Style.FILL);break;
+    case 14:p.setColor(0xFFFFFFFF);cv.save();cv.rotate(-8,cx,cy);cv.drawRoundRect(cx-11*u,cy-14*u,cx+5*u,cy+14*u,3*u,3*u,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f*u);p.setColor(em);cv.drawRoundRect(cx-11*u,cy-14*u,cx+5*u,cy+14*u,3*u,3*u,p);p.setStyle(Paint.Style.FILL);p.setColor(red);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(15*u);cv.drawText("A",cx-3*u,cy+5*u,p);cv.restore();
+     p.setColor(em);cv.save();cv.rotate(10,cx,cy);cv.drawRoundRect(cx-2*u,cy-14*u,cx+14*u,cy+14*u,3*u,3*u,p);p.setColor(0xFFFFFFFF);p.setTextSize(15*u);cv.drawText("?",cx+6*u,cy+5*u,p);cv.restore();break;
+    case 15:p.setColor(gold);cv.drawCircle(cx,cy,8*u,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3*u);for(int i=0;i<8;i++){double a=i*Math.PI/4;cv.drawLine(cx+(float)Math.cos(a)*11*u,cy+(float)Math.sin(a)*11*u,cx+(float)Math.cos(a)*15*u,cy+(float)Math.sin(a)*15*u,p);}p.setStyle(Paint.Style.FILL);break;
+    case 16:p.setColor(gold);pa.moveTo(cx+10*u,cy-13*u);pa.cubicTo(cx-6*u,cy-14*u,cx-13*u,cy-4*u,cx-13*u,cy+3*u);pa.cubicTo(cx-13*u,cy+12*u,cx-3*u,cy+15*u,cx+10*u,cy+13*u);pa.cubicTo(cx+1*u,cy+8*u,cx-3*u,cy+2*u,cx-2*u,cy-5*u);pa.cubicTo(cx-1*u,cy-10*u,cx+4*u,cy-12*u,cx+10*u,cy-13*u);cv.drawPath(pa,p);break;
+    case 17:p.setColor(blue);cv.drawOval(cx-14*u,cy-10*u,cx+2*u,cy+3*u,p);cv.drawOval(cx-4*u,cy-13*u,cx+14*u,cy+3*u,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.6f*u);for(int i=-1;i<=1;i++)cv.drawLine(cx+i*8*u,cy+6*u,cx+i*8*u-3*u,cy+13*u,p);p.setStyle(Paint.Style.FILL);break;
+    case 18:p.setColor(0xFFFEF3C7);cv.drawRoundRect(cx-14*u,cy-11*u,cx+14*u,cy+11*u,3*u,3*u,p);p.setColor(em);pa.moveTo(cx-14*u,cy-11*u);pa.lineTo(cx-5*u,cy-11*u);pa.lineTo(cx-5*u,cy+11*u);pa.lineTo(cx-14*u,cy+11*u);pa.close();cv.drawPath(pa,p);p.setColor(0xFFBAE6FD);pa.reset();pa.moveTo(cx+5*u,cy-11*u);pa.lineTo(cx+14*u,cy-11*u);pa.lineTo(cx+14*u,cy+11*u);pa.lineTo(cx+5*u,cy+11*u);pa.close();cv.drawPath(pa,p);p.setColor(red);cv.drawCircle(cx+1*u,cy-2*u,4*u,p);break;
+    case 19:p.setColor(gold);cv.drawRoundRect(cx-11*u,cy-1*u,cx+11*u,cy+14*u,3*u,3*u,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4*u);p.setColor(ink);cv.drawArc(cx-8*u,cy-14*u,cx+8*u,cy+3*u,180,180,false,p);p.setStyle(Paint.Style.FILL);p.setColor(ink);cv.drawCircle(cx,cy+6*u,3.4f*u,p);break;
+    case 20:p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5*u);pa.moveTo(cx-12*u,cy);pa.lineTo(cx-3*u,cy+10*u);pa.lineTo(cx+13*u,cy-11*u);cv.drawPath(pa,p);p.setStyle(Paint.Style.FILL);break;
+    case 21:pa.moveTo(cx-8*u,cy-13*u);pa.lineTo(cx+13*u,cy);pa.lineTo(cx-8*u,cy+13*u);pa.close();cv.drawPath(pa,p);break;
+    case 22:cv.drawRoundRect(cx-11*u,cy-13*u,cx-3*u,cy+13*u,2*u,2*u,p);cv.drawRoundRect(cx+3*u,cy-13*u,cx+11*u,cy+13*u,2*u,2*u,p);break;
+    case 23:p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4.4f*u);cv.drawArc(cx-12*u,cy-12*u,cx+12*u,cy+12*u,-40,300,false,p);p.setStyle(Paint.Style.FILL);pa.moveTo(cx+13*u,cy-13*u);pa.lineTo(cx+14*u,cy-3*u);pa.lineTo(cx+5*u,cy-7*u);pa.close();cv.drawPath(pa,p);break;
+    case 24:p.setColor(ink);pa.moveTo(cx-13*u,cy-4*u);pa.lineTo(cx-6*u,cy-4*u);pa.lineTo(cx+3*u,cy-12*u);pa.lineTo(cx+3*u,cy+12*u);pa.lineTo(cx-6*u,cy+4*u);pa.lineTo(cx-13*u,cy+4*u);pa.close();cv.drawPath(pa,p);
+     p.setColor(em);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.8f*u);cv.drawArc(cx+2*u,cy-9*u,cx+15*u,cy+9*u,-55,110,false,p);cv.drawArc(cx-1*u,cy-14*u,cx+19*u,cy+14*u,-55,110,false,p);p.setStyle(Paint.Style.FILL);break;
+    case 25:p.setColor(blue);cv.drawCircle(cx,cy,14*u,p);p.setColor(0xFFFFFFFF);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(20*u);cv.drawText("?",cx,cy+7*u,p);break;
+    case 26:p.setColor(blue);cv.drawOval(cx-15*u,cy-6*u,cx+1*u,cy+9*u,p);cv.drawOval(cx-6*u,cy-12*u,cx+15*u,cy+9*u,p);p.setColor(0xFFFFFFFF);pa.moveTo(cx,cy-5*u);pa.lineTo(cx+6*u,cy+2*u);pa.lineTo(cx+2*u,cy+2*u);pa.lineTo(cx+2*u,cy+9*u);pa.lineTo(cx-2*u,cy+9*u);pa.lineTo(cx-2*u,cy+2*u);pa.lineTo(cx-6*u,cy+2*u);pa.close();cv.drawPath(pa,p);break;
+    case 27:p.setColor(0xFFF8FAFC);cv.drawCircle(cx,cy,14*u,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f*u);p.setColor(0xFFCBD5E1);cv.drawCircle(cx,cy,14*u,p);p.setStyle(Paint.Style.FILL);
+     int[] pc={red,gold,em,blue,0xFF7C3AED};for(int i=0;i<5;i++){double a=i*1.256; p.setColor(pc[i]);cv.drawCircle(cx+(float)Math.cos(a)*8*u,cy+(float)Math.sin(a)*8*u,3.6f*u,p);}break;
+    case 28:p.setColor(red);cv.drawRoundRect(cx-13*u,cy-4*u,cx+13*u,cy+14*u,3*u,3*u,p);p.setColor(gold);cv.drawRect(cx-2.5f*u,cy-4*u,cx+2.5f*u,cy+14*u,p);cv.drawRoundRect(cx-15*u,cy-11*u,cx+15*u,cy-4*u,2*u,2*u,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3*u);cv.drawCircle(cx-6*u,cy-13*u,4.5f*u,p);cv.drawCircle(cx+6*u,cy-13*u,4.5f*u,p);p.setStyle(Paint.Style.FILL);break;
+    case 29:p.setColor(red);cv.drawCircle(cx,cy,14*u,p);p.setColor(0xFFFFFFFF);cv.drawCircle(cx,cy,10*u,p);p.setColor(red);cv.drawCircle(cx,cy,6*u,p);p.setColor(0xFFFFFFFF);cv.drawCircle(cx,cy,2.6f*u,p);break;
+    case 30:p.setColor(0xFFEA580C);pa.moveTo(cx,cy-15*u);pa.cubicTo(cx+9*u,cy-5*u,cx+13*u,cy+1*u,cx+11*u,cy+8*u);pa.cubicTo(cx+8*u,cy+14*u,cx-8*u,cy+14*u,cx-11*u,cy+8*u);pa.cubicTo(cx-13*u,cy+1*u,cx-6*u,cy-4*u,cx-3*u,cy-9*u);pa.cubicTo(cx-1*u,cy-5*u,cx+1*u,cy-4*u,cx+2*u,cy-1*u);pa.cubicTo(cx+5*u,cy-5*u,cx+2*u,cy-11*u,cx,cy-15*u);cv.drawPath(pa,p);p.setColor(gold);cv.drawOval(cx-5*u,cy+3*u,cx+5*u,cy+13*u,p);break;
+    case 31:p.setColor(gold);pa.moveTo(cx+3*u,cy-15*u);pa.lineTo(cx-9*u,cy+3*u);pa.lineTo(cx-1*u,cy+3*u);pa.lineTo(cx-4*u,cy+15*u);pa.lineTo(cx+10*u,cy-3*u);pa.lineTo(cx+2*u,cy-3*u);pa.close();cv.drawPath(pa,p);break;
+    case 32:p.setColor(blue);pa.moveTo(cx-13*u,cy-7*u);pa.lineTo(cx-6*u,cy-14*u);pa.lineTo(cx+6*u,cy-14*u);pa.lineTo(cx+13*u,cy-7*u);pa.lineTo(cx,cy+15*u);pa.close();cv.drawPath(pa,p);p.setColor(0xFFBAE6FD);pa.reset();pa.moveTo(cx-13*u,cy-7*u);pa.lineTo(cx+13*u,cy-7*u);pa.lineTo(cx+6*u,cy-14*u);pa.lineTo(cx-6*u,cy-14*u);pa.close();cv.drawPath(pa,p);break;
+    case 33:p.setColor(gold);pa.moveTo(cx-14*u,cy+10*u);pa.lineTo(cx-12*u,cy-8*u);pa.lineTo(cx-5*u,cy+1*u);pa.lineTo(cx,cy-13*u);pa.lineTo(cx+5*u,cy+1*u);pa.lineTo(cx+12*u,cy-8*u);pa.lineTo(cx+14*u,cy+10*u);pa.close();cv.drawPath(pa,p);cv.drawRoundRect(cx-14*u,cy+10*u,cx+14*u,cy+14*u,2*u,2*u,p);break;
+    case 34:p.setColor(blue);cv.drawRoundRect(cx-12*u,cy-14*u,cx+12*u,cy+14*u,3*u,3*u,p);p.setColor(0xFFFFFFFF);cv.drawRect(cx-8*u,cy-9*u,cx+8*u,cy-5*u,p);cv.drawRect(cx-8*u,cy-1*u,cx+8*u,cy+2*u,p);cv.drawRect(cx-8*u,cy+6*u,cx+4*u,cy+9*u,p);break;
+    case 35:p.setColor(ink);cv.drawRoundRect(cx-15*u,cy-9*u,cx+15*u,cy+12*u,4*u,4*u,p);cv.drawRoundRect(cx-6*u,cy-13*u,cx+6*u,cy-9*u,2*u,2*u,p);p.setColor(blue);cv.drawCircle(cx,cy+1*u,7*u,p);p.setColor(0xFFBAE6FD);cv.drawCircle(cx-2*u,cy-1*u,2.6f*u,p);break;
+    case 36:p.setColor(ink);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5*u);cv.drawLine(cx-9*u,cy+11*u,cx+7*u,cy-5*u,p);p.setStyle(Paint.Style.FILL);cv.drawCircle(cx+10*u,cy-9*u,7*u,p);p.setColor(dark?0xFF0E2E20:0xFFFFFFFF);pa.moveTo(cx+10*u,cy-16*u);pa.lineTo(cx+17*u,cy-12*u);pa.lineTo(cx+11*u,cy-6*u);pa.close();cv.drawPath(pa,p);break;
+    case 37:p.setColor(0xFFFFFFFF);cv.drawCircle(cx,cy,14*u,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.4f*u);p.setColor(ink);cv.drawCircle(cx,cy,14*u,p);p.setStrokeWidth(3.2f*u);cv.drawLine(cx,cy,cx,cy-9*u,p);cv.drawLine(cx,cy,cx+7*u,cy+3*u,p);p.setStyle(Paint.Style.FILL);break;
+    case 38:p.setColor(ink);cv.drawRect(cx-11*u,cy-14*u,cx-8*u,cy+14*u,p);for(int r2=0;r2<3;r2++)for(int c2=0;c2<4;c2++){p.setColor((r2+c2)%2==0?0xFF111827:0xFFFFFFFF);cv.drawRect(cx-8*u+c2*5.5f*u,cy-14*u+r2*5.5f*u,cx-2.5f*u+c2*5.5f*u,cy-8.5f*u+r2*5.5f*u,p);}break;
+    case 39:p.setColor(0xFFFFFFFF);pa.moveTo(cx-15*u,cy);pa.quadTo(cx,cy-13*u,cx+15*u,cy);pa.quadTo(cx,cy+13*u,cx-15*u,cy);cv.drawPath(pa,p);p.setColor(blue);cv.drawCircle(cx,cy,6.5f*u,p);p.setColor(0xFF111827);cv.drawCircle(cx,cy,3*u,p);break;
+    case 40:p.setColor(0xFF92400E);cv.drawRoundRect(cx-14*u,cy-10*u,cx+14*u,cy+12*u,4*u,4*u,p);p.setColor(0xFFB45309);cv.drawRoundRect(cx+2*u,cy-3*u,cx+14*u,cy+5*u,3*u,3*u,p);p.setColor(gold);cv.drawCircle(cx+9*u,cy+1*u,2.6f*u,p);break;
+    default:p.setColor(gold);for(int i=0;i<10;i++){double a=-Math.PI/2+i*Math.PI/5;float rr=i%2==0?14*u:6*u;float x=cx+(float)Math.cos(a)*rr,y=cy+(float)Math.sin(a)*rr;if(i==0)pa.moveTo(x,y);else pa.lineTo(x,y);}pa.close();cv.drawPath(pa,p);break;
+   }}}
 }
