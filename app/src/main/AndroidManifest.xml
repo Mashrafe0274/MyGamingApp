@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mashrafe.mygamingapp"
-    android:versionCode="84"
-    android:versionName="11.0">
+    android:versionCode="85"
+    android:versionName="11.1">
+    <!-- v11.1: see the Google Drive app so Backup can find its
+         DocumentsProvider root and open the picker inside Drive;
+         also see the system folder picker. -->
+    <queries>
+        <package android:name="com.google.android.apps.docs"/>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT_TREE"/>
+        </intent>
+    </queries>
     <!-- Games play offline. INTERNET only for GitHub app update, Developer Info other-app download links + new quiz questions (quiz-bank.json), no personal data sent. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

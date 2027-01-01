@@ -14558,8 +14558,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     startActivityForResult(i,103);}catch(Exception e){toast(t("Import খোলা যায়নি","Could not open import"));}});
   section(l,t("Automatic Backup — Folder বাছুন","Automatic Backup — Choose Folder"));
   {LinearLayout dc=card();
-   dc.addView(tv(t("দুটো Option থেকে একটা বাছুন। যেটা বাছবেন, Automatic Backup সেখানেই যাবে। App-এর ভেতরে Google Password/Login লাগবে না — Android-এর Folder Picker থেকে বাছতে হবে।",
-    "Choose one of the two options. Automatic backup goes to the folder you choose. No Google password/login inside the app — choose via Android's folder picker."),
+   dc.addView(tv(t("দুটো Option থেকে একটা বাছুন। যেটা বাছবেন, Automatic Backup সেখানেই যাবে। 'Google Drive' চাপলে সরাসরি Google Drive খুলবে, 'File Manager' চাপলে File Manager খুলবে। App-এর ভেতরে Google Password/Login লাগবে না।",
+    "Choose one of the two options. Automatic backup goes to the folder you choose. 'Google Drive' opens Google Drive directly, 'File Manager' opens File Manager. No Google password/login inside the app."),
     13.5f,TEXT));addGap(dc,8);
    String src=sp().getString("backup_source","");
    String df=sp().getString("backup_folder_uri","");
@@ -14667,16 +14667,90 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
         "Backup file is corrupt. Your current data was kept unchanged."));}});});
   }).start();}
  String pendingBackupSource="file";
+ // Google Drive's DocumentsProvider authorities (Drive app). A Drive
+ // tree URI always carries one of these; anything else is local/other.
+ static final String[] DRIVE_AUTHORITIES={
+  "com.google.android.apps.docs.storage",
+  "com.google.android.apps.docs.storage.legacy"};
+ boolean isDriveAuthority(String authority){
+  if(authority==null)return false;
+  for(String a:DRIVE_AUTHORITIES)if(a.equals(authority))return true;
+  return false;}
+ /** Ask the Drive app's DocumentsProvider for its root document so
+     the system picker can open DIRECTLY inside Google Drive via
+     EXTRA_INITIAL_URI (v11.1 fix: before, both options opened the
+     same picker at the last/File Manager location, so the Google
+     Drive button looked like it opened File Manager). Drive doc
+     ids are account-specific ("account;docId"), so they must be
+     read from the provider's roots at runtime, never guessed.
+     Returns null when Drive is not installed / has no account /
+     the provider refuses the roots query. Runs off the UI thread. */
+ Uri driveRootInitialUri(){
+  for(String authority:DRIVE_AUTHORITIES){
+   try{
+    if(getPackageManager().resolveContentProvider(authority,0)==null)
+     continue;
+    Uri roots=DocumentsContract.buildRootsUri(authority);
+    String firstDoc=null,createDoc=null;
+    try(Cursor cur=getContentResolver().query(roots,new String[]{
+      DocumentsContract.Root.COLUMN_DOCUMENT_ID,
+      DocumentsContract.Root.COLUMN_FLAGS},null,null,null)){
+     if(cur!=null)while(cur.moveToNext()){
+      String docId=cur.getString(0);
+      if(docId==null||docId.isEmpty())continue;
+      if(firstDoc==null)firstDoc=docId;
+      int flags=0;try{flags=cur.getInt(1);}catch(Exception ignored){}
+      if((flags&DocumentsContract.Root.FLAG_SUPPORTS_CREATE)!=0){
+       createDoc=docId;break;}}}
+    String docId=createDoc!=null?createDoc:firstDoc;
+    if(docId!=null)return DocumentsContract.buildDocumentUri(authority,docId);
+   }catch(Exception ignored){}}
+  return null;}
+ void launchBackupPicker(String source,Uri initialUri){
+  externalLaunch=true;
+  try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+    |Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    |Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+   // API 26+ (our minSdk): open the picker at the chosen place —
+   // Drive root for Google Drive, internal storage for File Manager.
+   if(initialUri!=null)i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,initialUri);
+   startActivityForResult(i,104);}
+  catch(Exception e){externalLaunch=false;
+   toast(t("Folder বাছা যায়নি","Could not choose folder"));}}
  void pickBackupFolder(){pickBackupFolder(
   sp().getString("backup_source","file"));}
  void pickBackupFolder(String source){
   pendingBackupSource=source;
-  toast("drive".equals(source)
-   ?t("Picker থেকে Google Drive-এর Folder বাছুন","Pick a Google Drive folder in the picker")
-   :t("Picker থেকে File Manager-এর Folder বাছুন","Pick a File Manager folder in the picker"));
-  externalLaunch=true;try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-  i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-  startActivityForResult(i,104);}catch(Exception e){externalLaunch=false;toast(t("Folder বাছা যায়নি","Could not choose folder"));}}
+  if("drive".equals(source)){
+   toast(t("Google Drive খুলছে…","Opening Google Drive…"));
+   // Roots query can touch the Drive app: keep it off the UI thread.
+   new Thread(()->{Uri driveRoot=driveRootInitialUri();
+    runOnUiThread(()->{if(isFinishing()||isDestroyed())return;
+     if(driveRoot!=null){
+      toast(t("Google Drive থেকে Folder বাছুন — Folder-এ ঢুকে নিচের 'Use this folder' চাপুন",
+       "Choose a folder in Google Drive — open it, then tap 'Use this folder'"));
+      launchBackupPicker("drive",driveRoot);
+     }else{
+      // Honest fallback: no Drive root found (Drive app missing /
+      // no Google account signed in / provider blocked the query).
+      // Android then cannot jump straight into Drive; offer the
+      // picker with sidebar guidance instead of silently opening
+      // File Manager as if it were Drive.
+      confirm(t("Google Drive সরাসরি খোলা যায়নি","Could not open Google Drive directly"),
+       t("ফোনে Google Drive App নেই, অথবা Drive-এ কোনো Google Account Login করা নেই। Drive App Install করে Login করলে এই Button সরাসরি Drive খুলবে।\n\nএখন Folder Picker খুলব? খুললে বামদিকের ☰ Menu থেকে 'Drive' বেছে Folder বাছতে হবে — File Manager-এর Folder বাছলে Backup Drive-এ যাবে না।",
+        "The Google Drive app is missing, or no Google account is signed in to Drive. Install Drive and sign in, and this button will open Drive directly.\n\nOpen the folder picker now? Then choose 'Drive' from the ☰ menu on the left — a File Manager folder will not back up to Drive."),
+       ()->launchBackupPicker("drive",null));}});}).start();
+  }else{
+   toast(t("File Manager থেকে Folder বাছুন — Folder-এ ঢুকে নিচের 'Use this folder' চাপুন",
+    "Choose a folder in File Manager — open it, then tap 'Use this folder'"));
+   // Internal-storage root of the system file provider, so this
+   // option always opens File Manager (not the last picker place).
+   Uri fileRoot=null;
+   try{fileRoot=DocumentsContract.buildDocumentUri(
+    "com.android.externalstorage.documents","primary:");}
+   catch(Exception ignored){}
+   launchBackupPicker("file",fileRoot);}}
  synchronized boolean writeAutoBackup(){String uriStr=sp().getString("backup_folder_uri","");
   if(uriStr.isEmpty())return false;
   try{Uri tree=Uri.parse(uriStr);String docId=DocumentsContract.getTreeDocumentId(tree);
@@ -15119,10 +15193,21 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       catch(Exception e){alert(t("Restore হয়নি","Restore failed"),t("Backup ফাইলটি নষ্ট। বর্তমান Data অপরিবর্তিত রাখা হয়েছে।","Backup file is corrupt. Your current data was kept unchanged."));}});
    }else if(req==104&&data.getData()!=null){ // auto backup folder
     Uri tree=data.getData();
+    boolean pickedDrive=isDriveAuthority(tree.getAuthority());
+    if("drive".equals(pendingBackupSource)&&!pickedDrive){
+     // Never save a local/other folder as "Google Drive": the user
+     // would believe backups reach Drive when they do not (v11.1).
+     alert(t("এটা Google Drive Folder নয়","This is not a Google Drive folder"),
+      t("আপনি ফোনের File Manager / অন্য জায়গার Folder বেছেছেন, তাই সেটা Save করা হয়নি — Backup Google Drive-এ যেত না। আবার '২) Google Drive' চাপুন; Drive খুললে সেখান থেকে Folder বাছুন। Picker-এ Drive না দেখালে বামদিকের ☰ Menu থেকে 'Drive' বাছুন।",
+       "You chose a File Manager / other folder, so it was not saved — backups would not reach Google Drive. Tap '2) Google Drive' again and choose inside Drive; if Drive is not shown, pick 'Drive' from the ☰ menu on the left."));
+     showBackup();return;}
+    // File Manager option but a real Drive folder was picked:
+    // accept it and label it truthfully as Google Drive.
+    String chosenSource=pickedDrive?"drive":"file";
     try{getContentResolver().takePersistableUriPermission(tree,
      Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}
     sp().edit().putString("backup_folder_uri",tree.toString())
-     .putString("backup_source",pendingBackupSource).apply();
+     .putString("backup_source",chosenSource).apply();
     new Thread(()->{boolean ok=writeAutoBackup();runOnUiThread(()->{
      toast(ok?t("Folder বাছা হয়েছে, প্রথম Backup-ও হয়ে গেছে ✅","Folder chosen, first backup saved ✅")
              :t("Folder বাছা হয়েছে ✅","Folder chosen ✅"));showBackup();});}).start();}
