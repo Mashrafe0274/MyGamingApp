@@ -3991,7 +3991,7 @@ public class MainActivity extends Activity{
    e.putString("history",hist);}
   e.apply();
   if(bonus>0)toast(t("🔥 প্রতিদিনের প্রথম গেম বোনাস +","🔥 First game of the day bonus +")+num(bonus)+t(" Points"," points"));
-  awardBadgeRewards();maybeAutoBackup();return earned;}
+  awardBadgeRewards();return earned;}
  /** Newly unlocked badges pay a one-time 25-point reward each.
      Badges already unlocked before v1.5 are marked, not paid. */
  void awardBadgeRewards(){
@@ -7091,7 +7091,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    if(nm.length()>60)nm=nm.substring(0,60);if(bio.length()>200)bio=bio.substring(0,200);
    sp().edit().putString("username",un).putString("profile_name",nm)
    .putString("profile_bio",bio).putString("profile_dob",dob).apply();
-   feedback(true);toast(t("প্রোফাইল Save হয়েছে ✅","Profile saved ✅"));maybeAutoBackup();showProfile();});
+   feedback(true);toast(t("প্রোফাইল Save হয়েছে ✅","Profile saved ✅"));showProfile();});
   l.addView(save);scaffold(l,"profile");}
  void pickPhoto(){externalLaunch=true;try{Intent i=new Intent(Intent.ACTION_PICK,MediaStore.Images.Media.EXTERNAL_CONTENT_URI);i.setType("image/*");
   startActivityForResult(i,101);}catch(Exception e){try{Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("image/*");
@@ -14379,9 +14379,14 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   root.put("exported_at",System.currentTimeMillis());
   JSONObject prefs=new JSONObject();
   for(Map.Entry<String,?> e:sp().getAll().entrySet()){String k=e.getKey();
-   if(k.startsWith("lock_")||k.startsWith("lockout_")||k.equals("backup_folder_uri")||k.equals("last_active")||k.equals("pending_version")||k.equals("pending_changelog")||k.equals("pending_apk_url")
+   if(k.startsWith("lock_")||k.startsWith("lockout_")||k.startsWith("backup_")||k.equals("last_auto_backup")||k.equals("last_backup_ok")||k.equals("last_active")||k.equals("pending_version")||k.equals("pending_changelog")||k.equals("pending_apk_url")
     ||k.equals("pending_digest")||k.equals("pending_size")||k.equals("notified_version")||k.startsWith("gold_"))continue;
    Object v=e.getValue();if(v instanceof String||v instanceof Integer||v instanceof Long||v instanceof Float||v instanceof Boolean)prefs.put(k,v);}
+  // Profile lifetime total in the backup is the high-water value:
+  // it must never travel backwards through a backup/restore cycle.
+  int pp=profilePoints();
+  prefs.put("profile_total_points",pp);
+  prefs.put("profile_total_highwater",pp);
   root.put("prefs",prefs);
   File photo=new File(getFilesDir(),"profile.jpg");
   root.put("profile_photo_present",photo.exists()&&photo.length()<1500000);
@@ -14417,7 +14422,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(k.equals("accent")||k.equals("text_scale")||k.equals("auto_lock_min")||k.equals("racing_mode")
    ||k.equals("quiz_question_count")||k.equals("effect_volume")||k.equals("music_volume")
    ||k.equals("snake_speed")||k.equals("racing_control"))return true;
-  return k.matches("^(profile_total_points|total_points|points_[a-z]+|played_[a-z]+|best_[a-z0-9_]+|streak|best_streak|hint_used|earn_count_[a-z]+|stat_[a-z0-9_]+|hint_used_[a-z]+)$")
+  return k.matches("^(profile_total_points|profile_total_highwater|total_points|points_[a-z]+|played_[a-z]+|best_[a-z0-9_]+|streak|best_streak|hint_used|earn_count_[a-z]+|stat_[a-z0-9_]+|hint_used_[a-z]+)$")
    ||k.matches("^earn_day_[a-z]+$");}
  /** Validate + sanitise everything BEFORE touching current data, so a
      corrupt/tampered backup can never half-wipe the app. */
@@ -14464,6 +14469,16 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     clean.put(k,(int)Math.max(0,Math.min(100000000,d)));}}
   if(clean.isEmpty())throw new Exception("empty backup");
   clean.remove("intro_done");clean.remove("lock_setup_done");
+  // Profile Total Points never decreases — not even by restoring
+  // an older backup. Keep the higher of current vs backup.
+  int curProfile=profilePoints();
+  int bakProfile=clean.get("profile_total_points") instanceof Number
+   ?((Number)clean.get("profile_total_points")).intValue():0;
+  int bakHw=clean.get("profile_total_highwater") instanceof Number
+   ?((Number)clean.get("profile_total_highwater")).intValue():0;
+  int keepProfile=Math.max(curProfile,Math.max(bakProfile,bakHw));
+  clean.put("profile_total_points",keepProfile);
+  clean.put("profile_total_highwater",keepProfile);
   // Custom audio files are not inside the backup: don't point at missing files.
   if("custom".equals(clean.get("sound_style"))&&!customSoundFile().exists())clean.put("sound_style","classic");
   if("custom".equals(clean.get("bg_music"))&&playlistTracks().length()==0)clean.put("bg_music","off");
@@ -14486,7 +14501,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     ||k.startsWith("pending_")||k.equals("notified_version")||k.equals("intro_done")
     ||k.equals("lock_setup_done")||k.equals("last_active")||k.equals("update_snooze_until")
     ||k.equals("update_snooze_version")
-    ||k.equals("backup_folder_uri")||k.equals("last_auto_backup"))keep.put(k,e.getValue());}
+    ||k.startsWith("backup_")||k.equals("last_auto_backup")
+    ||k.equals("last_backup_ok"))keep.put(k,e.getValue());}
   SharedPreferences.Editor ed=sp().edit();ed.clear();
   for(Map<String,Object> src:Arrays.asList(keep,clean))
    for(Map.Entry<String,Object> e:src.entrySet()){Object v=e.getValue();
@@ -14549,8 +14565,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      "⚠️ Folder permission lost — use Change Folder to choose again, otherwise auto backup will not run."),
      13.5f,0xFFDC2626,true);
     warn.setSingleLine(false);dc.addView(warn);addGap(dc,8);}
-   dc.addView(tv(t("প্রতিদিন রাত ৯:০০টায় নিজে থেকে Backup হবে (Notification আসবে না)। Profile, Points, Coin, Level, Garage — সব Data Backup হয়। নতুন Backup নষ্ট হলে আগের ভালো Backup মুছবে না।",
-    "Auto backup runs daily at 9:00 pm (no notification). Profile, points, coins, levels and Garage — all data is backed up. A corrupt new backup never deletes the previous good one."),
+   dc.addView(tv(t("প্রতিদিন রাত ৯:০০টায় নিজে থেকে Backup হবে (App থেকে Notification আসবে না)। Folder-এ একটাই Backup ফাইল থাকবে — প্রতিবার ওই একই ফাইলে Overwrite হবে, নতুন ফাইল তৈরি হবে না। Profile, Points, Coin, Level, Garage — সব Data Backup হয়। নতুন Backup যাচাই করে লেখা হয়; লেখা ব্যর্থ হলে আগের ভালো Backup-ই থেকে যাবে।",
+    "Auto backup runs daily at 9:00 pm (no notification from the app). The folder holds one backup file — every backup overwrites that same file, no new files are created. Profile, points, coins, levels and Garage — all data is backed up. New data is verified before writing; if writing fails, the previous good backup stays."),
     12.5f,MUTED));addGap(dc,8);
    String status=df.isEmpty()
     ?t("এখনো কোনো Folder বাছা হয়নি।","No folder chosen yet.")
@@ -14589,32 +14605,125 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    dc.addView(restore);
    l.addView(dc);}
   scaffold(l,"settings");}
+ // ---- single-file dual-slot backup (v11.6) ----
+ // The chosen folder holds ONE backup file. Every backup (Refresh
+ // or daily 9:00 pm) overwrites that same document in place: no
+ // temp/.bak/timestamp files are created, renamed or deleted, so
+ // Google Drive sees one changed file instead of many uploads.
+ // Inside the file are two slots (previous good + new), each with
+ // a SHA-256 checksum. New data is validated in memory before the
+ // file is touched, read back and checksum-verified after writing,
+ // and if verification fails the previous good bytes are written
+ // back into the same file. Legacy plain backups and old
+ // timestamp-named backup files are still readable (migration):
+ // the newest valid one is reused as the single file.
+ static final String BACKUP_FILE_NAME="MyGamingApp-backup.json";
+ boolean isBackupFileName(String name){
+  if(name==null)return false;
+  String n=name.toLowerCase(Locale.US);
+  return n.startsWith("mygamingapp")&&n.contains("backup")
+   &&n.endsWith(".json");}
+ String sha256Hex(String s)throws Exception{
+  byte[] d=MessageDigest.getInstance("SHA-256")
+   .digest(s.getBytes("UTF-8"));
+  StringBuilder sb=new StringBuilder();
+  for(byte b:d)sb.append(String.format(Locale.US,"%02x",b&0xff));
+  return sb.toString();}
+ boolean validBackupRoot(JSONObject root){
+  return root!=null
+   &&"MyGamingApp".equals(root.optString("app"))
+   &&getPackageName().equals(root.optString("package",getPackageName()))
+   &&root.optJSONObject("prefs")!=null
+   &&root.optJSONObject("prefs").length()>0;}
+ JSONObject makeBackupSlot(JSONObject root)throws Exception{
+  String payload=root.toString();
+  JSONObject slot=new JSONObject();
+  slot.put("saved_at",root.optLong("exported_at",System.currentTimeMillis()));
+  slot.put("checksum",sha256Hex(payload));
+  slot.put("payload",payload);
+  return slot;}
+ JSONObject validSlotRoot(JSONObject slot){
+  try{if(slot==null)return null;
+   String payload=slot.optString("payload","");
+   if(payload.isEmpty())return null;
+   if(!sha256Hex(payload).equals(slot.optString("checksum","")))
+    return null;
+   JSONObject root=new JSONObject(payload);
+   return validBackupRoot(root)?root:null;
+  }catch(Exception e){return null;}}
+ /** Newest checksum-valid slot of a dual-slot file, or a legacy
+     plain backup root. Null when nothing valid is inside. */
+ JSONObject extractBackupRoot(JSONObject fileRoot){
+  if(fileRoot==null)return null;
+  JSONObject slots=fileRoot.optJSONObject("slots");
+  if(slots!=null){
+   JSONObject best=null;long bestAt=-1;
+   for(String k:new String[]{"a","b"}){
+    JSONObject r=validSlotRoot(slots.optJSONObject(k));
+    if(r!=null&&r.optLong("exported_at",0)>bestAt){
+     bestAt=r.optLong("exported_at",0);best=r;}}
+   if(best!=null)return best;}
+  return validBackupRoot(fileRoot)?fileRoot:null;}
+ List<String[]> listBackupDocs(Uri tree)throws Exception{
+  String docId=DocumentsContract.getTreeDocumentId(tree);
+  Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
+  List<String[]> out=new ArrayList<>();
+  try(Cursor cur=getContentResolver().query(children,
+    new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+     DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+     DocumentsContract.Document.COLUMN_LAST_MODIFIED},null,null,null)){
+   if(cur!=null)while(cur.moveToNext()){
+    String name=cur.getString(1);
+    if(isBackupFileName(name)){
+     long lm=0;try{lm=cur.getLong(2);}catch(Exception ignored){}
+     out.add(new String[]{cur.getString(0),name,String.valueOf(lm)});}}}
+  return out;}
+ byte[] readDocBytes(Uri uri)throws Exception{
+  ByteArrayOutputStream bos=new ByteArrayOutputStream();
+  try(InputStream in=getContentResolver().openInputStream(uri)){
+   if(in==null)throw new Exception("cannot open backup file");
+   byte[] buf=new byte[8192];int n;
+   while((n=in.read(buf))!=-1){bos.write(buf,0,n);
+    if(bos.size()>12000000)throw new Exception("backup too big");}}
+  return bos.toByteArray();}
+ void overwriteDoc(Uri uri,byte[] bytes)throws Exception{
+  try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+   if(out==null)throw new Exception("cannot open backup for writing");
+   out.write(bytes);out.flush();}}
+ /** The one file to reuse: the remembered document first, then
+     MyGamingApp-backup.json, then (migration) the newest legacy
+     timestamp backup file. Null only when the folder has none. */
+ String[] chooseBackupTarget(List<String[]> docs){
+  String stored=sp().getString("backup_file_id","");
+  if(!stored.isEmpty())
+   for(String[] d:docs)if(stored.equals(d[0]))return d;
+  String[] best=null;
+  for(String[] d:docs)if(BACKUP_FILE_NAME.equals(d[1]))
+   if(best==null||Long.parseLong(d[2])>Long.parseLong(best[2]))best=d;
+  if(best!=null)return best;
+  for(String[] d:docs)
+   if(best==null||Long.parseLong(d[2])>Long.parseLong(best[2]))best=d;
+  return best;}
  void restoreFromBackupFolder(){
   String uriStr=sp().getString("backup_folder_uri","");
   if(uriStr.isEmpty()){toast(t("আগে File Manager অথবা Google Drive Folder বাছুন",
    "Choose a File Manager or Google Drive folder first"));pickBackupFolder();return;}
-  new Thread(()->{JSONObject root=null;String err=null;
+  new Thread(()->{JSONObject root=null;
    try{Uri tree=Uri.parse(uriStr);
-    String docId=DocumentsContract.getTreeDocumentId(tree);
-    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
-    String fileId=null;
-    try(Cursor cur=getContentResolver().query(children,
-      new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-       DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
-     if(cur!=null)while(cur.moveToNext())
-      if("MyGamingApp-backup.json".equals(cur.getString(1)))fileId=cur.getString(0);}
-    if(fileId==null)throw new Exception("no backup file");
-    Uri fileUri=DocumentsContract.buildDocumentUriUsingTree(tree,fileId);
-    StringBuilder sb=new StringBuilder();
-    try(BufferedReader br=new BufferedReader(new InputStreamReader(
-      getContentResolver().openInputStream(fileUri),"UTF-8"))){
-     char[] buf=new char[8192];int n;
-     while((n=br.read(buf))!=-1){sb.append(buf,0,n);
-      if(sb.length()>6000000)throw new Exception("too big");}}
-    root=new JSONObject(sb.toString());
-    if(!"MyGamingApp".equals(root.optString("app"))
-     ||root.optJSONObject("prefs")==null)throw new Exception("bad backup");
-   }catch(Exception e){err=e.getMessage();}
+    long bestAt=-1;
+    for(String[] d:listBackupDocs(tree)){
+     try{Uri fileUri=DocumentsContract.buildDocumentUriUsingTree(tree,d[0]);
+      byte[] bytes=readDocBytes(fileUri);
+      if(bytes.length==0)continue;
+      JSONObject r=extractBackupRoot(
+       new JSONObject(new String(bytes,"UTF-8")));
+      if(r==null)continue;
+      long at=r.optLong("exported_at",0);
+      if(root==null||at>bestAt
+       ||(at==bestAt&&BACKUP_FILE_NAME.equals(d[1]))){
+       root=r;bestAt=at;}
+     }catch(Exception ignored){}}
+   }catch(Exception ignored){}
    final JSONObject fRoot=root;
    runOnUiThread(()->{if(isFinishing()||isDestroyed())return;
     if(fRoot==null){alert(t("Restore হয়নি","Restore failed"),
@@ -14622,8 +14731,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       "No valid backup found in the chosen folder. Your current data is unchanged."));
      return;}
     confirm(t("Backup থেকে Restore করবেন?","Restore from backup?"),
-     t("বর্তমান Score/Profile/Settings Drive Backup-এর Data দিয়ে বদলে যাবে। Password ও Gold Membership থাকবে।",
-      "Current scores/profile/settings will be replaced by the Drive backup. Password and Gold stay."),
+     t("বর্তমান Score/Profile/Settings Backup-এর Data দিয়ে বদলে যাবে। Password ও Gold Membership থাকবে। Profile Total Points কখনো কমবে না।",
+      "Current scores/profile/settings will be replaced by the backup. Password and Gold stay. Profile Total Points never decreases."),
      ()->{try{restoreBackup(fRoot);feedback(true);
        toast(t("Restore হয়ে গেছে ✅","Restored ✅"));
        palette();showSettings();}
@@ -14716,61 +14825,102 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     "com.android.externalstorage.documents","primary:");}
    catch(Exception ignored){}
    launchBackupPicker("file",fileRoot);}}
- synchronized boolean writeAutoBackup(){String uriStr=sp().getString("backup_folder_uri","");
+ synchronized boolean writeAutoBackup(){
+  String uriStr=sp().getString("backup_folder_uri","");
   if(uriStr.isEmpty())return false;
-  try{Uri tree=Uri.parse(uriStr);String docId=DocumentsContract.getTreeDocumentId(tree);
-   Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
-   String finalId=null,tmpId=null;
-   try(Cursor cur=getContentResolver().query(children,
-     new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-      DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
-    if(cur!=null)while(cur.moveToNext()){
-     if("MyGamingApp-backup.json".equals(cur.getString(1)))finalId=cur.getString(0);
-     if("MyGamingApp-backup.tmp.json".equals(cur.getString(1)))tmpId=cur.getString(0);}}
-   byte[] bytes=backupJson().toString(2).getBytes("UTF-8");
-   // 1) Write the full backup to a temp file and read it back to verify.
-   Uri tmpUri=tmpId!=null?DocumentsContract.buildDocumentUriUsingTree(tree,tmpId)
-    :DocumentsContract.createDocument(getContentResolver(),
-      DocumentsContract.buildDocumentUriUsingTree(tree,docId),
-      "application/json","MyGamingApp-backup.tmp.json");
-   if(tmpUri==null){sp().edit().putLong("last_auto_backup",System.currentTimeMillis()).putBoolean("last_backup_ok",false).apply();return false;}
-   try(OutputStream out=getContentResolver().openOutputStream(tmpUri,"wt")){
-    if(out==null)return false;out.write(bytes);out.flush();}
-   long readBack=0;try(InputStream in=getContentResolver().openInputStream(tmpUri)){
-    byte[] buf=new byte[8192];int n;while(in!=null&&(n=in.read(buf))!=-1)readBack+=n;}
-   if(readBack!=bytes.length)return false;
-   // 2) Swap temp -> final (rename where the provider allows it).
-   boolean swapped=false;Uri bakUri=null;
-   try{
-    if(finalId!=null)bakUri=DocumentsContract.renameDocument(getContentResolver(),
-     DocumentsContract.buildDocumentUriUsingTree(tree,finalId),
-     "MyGamingApp-backup.bak.json");
-    Uri renamed=DocumentsContract.renameDocument(getContentResolver(),tmpUri,
-     "MyGamingApp-backup.json");
-    swapped=renamed!=null;
-    if(swapped&&bakUri!=null)try{DocumentsContract.deleteDocument(
-     getContentResolver(),bakUri);}catch(Exception ignored){}
-   }catch(Exception ignored){}
-   if(!swapped){
-    // Fallback: write verified bytes to a NEW final file (never a
-    // deleted doc id), then remove temp + .bak. The old backup in
-    // .bak survives until the new final is fully written.
-    Uri finalUri=DocumentsContract.createDocument(getContentResolver(),
-      DocumentsContract.buildDocumentUriUsingTree(tree,docId),
-      "application/json","MyGamingApp-backup.json");
-    if(finalUri==null){sp().edit().putLong("last_auto_backup",System.currentTimeMillis()).putBoolean("last_backup_ok",false).apply();return false;}
-    try(OutputStream out=getContentResolver().openOutputStream(finalUri,"wt")){
-     if(out==null)return false;out.write(bytes);out.flush();}
-    try{DocumentsContract.deleteDocument(getContentResolver(),tmpUri);}catch(Exception ignored){}
-    if(bakUri!=null)try{DocumentsContract.deleteDocument(
-     getContentResolver(),bakUri);}catch(Exception ignored){}}
-   sp().edit().putLong("last_auto_backup",System.currentTimeMillis())
-    .putBoolean("last_backup_ok",true).apply();return true;
+  try{
+   // 1) Build + validate the new backup fully in memory BEFORE
+   //    touching the file, so bad new data can never harm the
+   //    previous good backup.
+   JSONObject newRoot=new JSONObject(backupJson().toString());
+   if(!validBackupRoot(newRoot))
+    throw new Exception("new backup invalid");
+   String newPayload=newRoot.toString();
+   String newChecksum=sha256Hex(newPayload);
+   Uri tree=Uri.parse(uriStr);
+   String[] target=chooseBackupTarget(listBackupDocs(tree));
+   Uri targetUri=null;byte[] prevBytes=null;
+   JSONObject prevSlot=null;String prevSlotKey=null;
+   if(target!=null){
+    targetUri=DocumentsContract.buildDocumentUriUsingTree(tree,target[0]);
+    // Read the existing file first; if it cannot be read, abort
+    // without overwriting anything.
+    prevBytes=readDocBytes(targetUri);
+    if(prevBytes.length>0){
+     try{JSONObject prevFile=new JSONObject(
+       new String(prevBytes,"UTF-8"));
+      JSONObject slots=prevFile.optJSONObject("slots");
+      if(slots!=null){
+       long bestAt=-1;
+       for(String k:new String[]{"a","b"}){
+        JSONObject r=validSlotRoot(slots.optJSONObject(k));
+        if(r!=null&&r.optLong("exported_at",0)>bestAt){
+         bestAt=r.optLong("exported_at",0);
+         prevSlot=slots.optJSONObject(k);prevSlotKey=k;}}
+      }else{
+       JSONObject r=extractBackupRoot(prevFile);
+       if(r!=null){prevSlot=makeBackupSlot(r);prevSlotKey="a";}}
+     }catch(Exception ignored){prevSlot=null;prevSlotKey=null;}}}
+   // 2) Dual-slot file: previous good slot + new slot, checksums.
+   String newKey="a".equals(prevSlotKey)?"b":"a";
+   JSONObject slots=new JSONObject();
+   if(prevSlot!=null)slots.put(prevSlotKey,prevSlot);
+   slots.put(newKey,makeBackupSlot(newRoot));
+   JSONObject file=new JSONObject();
+   file.put("app","MyGamingApp");
+   file.put("package",getPackageName());
+   file.put("version",2);
+   file.put("format","single-file-dual-slot");
+   file.put("active_slot",newKey);
+   file.put("slots",slots);
+   byte[] bytes=file.toString().getBytes("UTF-8");
+   JSONObject check=extractBackupRoot(
+    new JSONObject(new String(bytes,"UTF-8")));
+   if(check==null
+    ||check.optLong("exported_at",0)!=newRoot.optLong("exported_at",0))
+    throw new Exception("dual-slot verify failed in memory");
+   // 3) Create the one backup file only when the folder has none;
+   //    otherwise overwrite that same document in place. Nothing
+   //    is renamed or deleted, ever.
+   String targetId,targetName;
+   if(targetUri==null){
+    String docId=DocumentsContract.getTreeDocumentId(tree);
+    targetUri=DocumentsContract.createDocument(getContentResolver(),
+     DocumentsContract.buildDocumentUriUsingTree(tree,docId),
+     "application/json",BACKUP_FILE_NAME);
+    if(targetUri==null)throw new Exception("create backup failed");
+    targetId=DocumentsContract.getDocumentId(targetUri);
+    targetName=BACKUP_FILE_NAME;
+   }else{targetId=target[0];targetName=target[1];}
+   // 4) Overwrite, read back, verify the new slot checksum. On
+   //    failure, write the previous good bytes back into the
+   //    same file so the old backup stays restore-able.
+   boolean ok=false;
+   for(int attempt=0;attempt<2&&!ok;attempt++){
+    overwriteDoc(targetUri,bytes);
+    try{JSONObject backFile=new JSONObject(
+      new String(readDocBytes(targetUri),"UTF-8"));
+     JSONObject backSlots=backFile.optJSONObject("slots");
+     JSONObject backSlot=backSlots==null?null
+      :backSlots.optJSONObject(newKey);
+     ok=backSlot!=null
+      &&newChecksum.equals(backSlot.optString("checksum",""))
+      &&validSlotRoot(backSlot)!=null;
+    }catch(Exception ignored){ok=false;}}
+   if(!ok){
+    if(prevBytes!=null&&prevBytes.length>0){
+     try{overwriteDoc(targetUri,prevBytes);}
+     catch(Exception ignored){}}
+    throw new Exception("backup write verify failed");}
+   sp().edit().putString("backup_file_id",targetId)
+    .putString("backup_file_name",targetName)
+    .putLong("last_auto_backup",System.currentTimeMillis())
+    .putBoolean("last_backup_ok",true).apply();
+   return true;
   }catch(Exception e){
    sp().edit().putLong("last_auto_backup",System.currentTimeMillis())
-    .putBoolean("last_backup_ok",false).apply();return false;}}
- void maybeAutoBackup(){if(!sp().getString("backup_folder_uri","").isEmpty())
-  new Thread(()->writeAutoBackup()).start();}
+    .putBoolean("last_backup_ok",false).apply();
+   return false;}}
  // Nightly 9:00 pm auto backup to the chosen folder (no notification).
  // Runs on open/resume and hourly while the app is open; if the app
  // was closed at 9 pm, the next open after 9 pm catches up.
@@ -15145,9 +15295,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     if(tooBig){alert(t("Restore হয়নি","Restore failed"),
      t("ফাইলটি অনেক বড় — এটি My Gaming App-এর Backup নয়।","File too large — not a My Gaming App backup."));return;}
     JSONObject root;
-    try{root=new JSONObject(sb.toString());
-     if(!"MyGamingApp".equals(root.optString("app"))||root.optJSONObject("prefs")==null)
-      throw new Exception("bad backup");}
+    try{root=extractBackupRoot(new JSONObject(sb.toString()));
+     if(root==null)throw new Exception("bad backup");}
     catch(Exception e){alert(t("Restore হয়নি","Restore failed"),
      t("ফাইলটি My Gaming App-এর সঠিক Backup নয়। বর্তমান Data অপরিবর্তিত আছে।","This file is not a valid My Gaming App backup. Your current data is unchanged."));return;}
     confirm(t("Restore করবেন?","Restore backup?"),
@@ -15170,7 +15319,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     try{getContentResolver().takePersistableUriPermission(tree,
      Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}
     sp().edit().putString("backup_folder_uri",tree.toString())
-     .putString("backup_source",chosenSource).apply();
+     .putString("backup_source",chosenSource)
+     .remove("backup_file_id").remove("backup_file_name").apply();
     new Thread(()->{boolean ok=writeAutoBackup();runOnUiThread(()->{
      toast(ok?t("Folder বাছা হয়েছে, প্রথম Backup-ও হয়ে গেছে ✅","Folder chosen, first backup saved ✅")
              :t("Folder বাছা হয়েছে ✅","Folder chosen ✅"));showBackup();});}).start();}
