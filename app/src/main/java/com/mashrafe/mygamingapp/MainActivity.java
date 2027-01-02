@@ -2299,6 +2299,15 @@ public class MainActivity extends Activity{
   if(event.equals("policeSiren")||event.equals("robberAlert")){
    premiumSoundId(event.equals("policeSiren")?"police_siren.wav":"robber_alert.wav");
    if(playBundledSound(event))return true;}
+  if(event.equals("tttX")||event.equals("tttO")||event.equals("coin")
+   ||event.equals("crash")){
+   // Chalk scratch / coin / crash: real bundled sound in EVERY style.
+   // Preload so SoundPool has decoded it before the first move;
+   // synth below is an audible chalk/noise fallback while loading.
+   premiumSoundId(event.equals("tttX")?"ttt_x.wav"
+    :event.equals("tttO")?"ttt_o.wav"
+    :event.equals("coin")?"coin.wav":"crash.wav");
+   if(playBundledSound(event))return true;}
   if(event.equals("fuelFill")){
    // Real bundled fuel-pouring sound in EVERY sound style (like the
    // animal calls); synth glug below only if the WAV is not loaded yet.
@@ -2371,8 +2380,16 @@ public class MainActivity extends Activity{
    case "mouseSqueak":durMs=620;break;
    case "gameover":case "lose":durMs=780;break;
    case "bump":durMs=170;break;
-   case "tttX":durMs=220;break;
-   case "tttO":durMs=220;break;
+   case "tttX":durMs=340;break;
+   case "tttO":durMs=380;break;
+   case "jump":durMs=260;break;
+   case "slide":durMs=340;break;
+   case "step":durMs=90;break;
+   case "wind":durMs=900;break;
+   case "splash":durMs=420;break;
+   case "fire":durMs=500;break;
+   case "rope":durMs=420;break;
+   case "birdRide":durMs=520;break;
    case "draw":durMs=520;break;
    case "tttWin":case "win":durMs=720;break;
    case "start":notes=new double[][]{{523,80},{659,80},{784,150}};durMs=310;break;
@@ -2520,6 +2537,45 @@ public class MainActivity extends Activity{
        v+=Math.sin(2*Math.PI*seq[k]*pitch*(t-st))*0.34*Math.exp(-(t-st)*5.5)
         +Math.sin(2*Math.PI*seq[k]*2*pitch*(t-st))*0.10*Math.exp(-(t-st)*8);}
      break;}
+    case "tttX":case "tttO":{ // chalk on board: gritty scratch strokes
+     lp+=0.30*(white-lp);lp2+=0.06*(lp-lp2);
+     double strokes=event.equals("tttX")
+      ?(u<0.42?Math.sin(Math.PI*u/0.42):u>0.55?Math.sin(Math.PI*(u-0.55)/0.45):0)
+      :Math.pow(Math.sin(Math.PI*u),0.8);
+     double grit=0.75+0.25*Math.sin(2*Math.PI*47*t);
+     v=((white-lp)*1.15+(lp-lp2)*0.9)*strokes*grit*1.25;break;}
+    case "jump":{ // airy whoosh rising
+     lp+=0.18*(white-lp);lp2+=0.05*(lp-lp2);
+     double f=(420+760*u)*pitch;phase+=2*Math.PI*f/rate;
+     v=((lp-lp2)*1.6+Math.sin(phase)*0.16)*Math.sin(Math.PI*u);break;}
+    case "slide":{ // cloth/ground scrape
+     lp+=0.12*(white-lp);lp2+=0.04*(lp-lp2);
+     v=(lp-lp2)*2.0*Math.pow(Math.sin(Math.PI*u),0.7);break;}
+    case "step":{ // soft footstep thud
+     lp+=0.20*(white-lp);
+     v=lp*1.1*Math.exp(-t*55)+Math.sin(2*Math.PI*82*t)*0.35*Math.exp(-t*45);break;}
+    case "wind":{ // speed wind swell
+     lp+=0.07*(white-lp);lp2+=0.02*(lp-lp2);
+     v=(lp-lp2)*2.2*Math.pow(Math.sin(Math.PI*u),0.8);break;}
+    case "splash":{ // water splash
+     lp+=0.24*(white-lp);lp2+=0.05*(lp-lp2);
+     v=((white-lp)*0.8+(lp-lp2)*1.2)*Math.exp(-t*6)*Math.min(1,t*30);break;}
+    case "fire":{ // crackling flames
+     lp+=0.10*(white-lp);
+     double crackle=(Math.abs(white)>0.86?white*0.9:0);
+     v=(lp*1.2+crackle)*Math.sin(Math.PI*u);break;}
+    case "rope":{ // rope creak + swing whoosh
+     lp+=0.14*(white-lp);lp2+=0.04*(lp-lp2);
+     double f=(190+90*Math.sin(2*Math.PI*2.4*t))*pitch;
+     phase+=2*Math.PI*f/rate;
+     v=(Math.sin(phase)*0.22+(lp-lp2)*1.1)*Math.sin(Math.PI*u);break;}
+    case "birdRide":{ // happy bird chirps
+     double chirp=0;
+     for(int k=0;k<3;k++){double lt=t-k*0.15;
+      if(lt>=0&&lt<0.11){double uu=lt/0.11;
+       double f=(1900+900*Math.sin(Math.PI*uu))*pitch;
+       chirp+=Math.sin(2*Math.PI*f*lt)*Math.sin(Math.PI*uu)*0.55;}}
+     v=chirp;break;}
     default:{ // note sequences (start/hint/correct/...)
      if(notes!=null){
       while(noteIdx<notes.length-1&&notePos>=rate*(int)notes[noteIdx][1]/1000){
@@ -3295,7 +3351,7 @@ public class MainActivity extends Activity{
     ()->optionSheet(game,t("🎚️ Difficulty","🎚️ Difficulty"),diffR,curDiff,idx->{
      sp().edit().putInt("runner_diff",idx).apply();return true;}));
    String[] bgR=runnerBgNames();
-   int curBg=Math.max(0,Math.min(7,sp().getInt("runner_bg",0)));
+   int curBg=Math.max(0,Math.min(10,sp().getInt("runner_bg",0)));
    pauseRow(box,holderDialog(holder),"🗺️","BACKGROUND",bgR[curBg],"▼",false,
     ()->optionSheet(game,t("🗺️ Background","🗺️ Background"),bgR,curBg,idx->{
      if(idx>0&&!isGold()){premiumLockGate(bgR[idx]);return false;}
@@ -5140,7 +5196,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      sp().edit().putInt("runner_diff",idx).apply();showGameSetup(game);return true;});
    setupLabel(box,t("Background","Background"));
    setupChips(box,runnerBgNames(),
-    Math.max(0,Math.min(7,sp().getInt("runner_bg",0))),idx->{
+    Math.max(0,Math.min(10,sp().getInt("runner_bg",0))),idx->{
      if(idx>0&&!isGold()){premiumLockGate(t("🏃 Background","🏃 Backgrounds"));return false;}
      sp().edit().putInt("runner_bg",idx).apply();showGameSetup(game);return true;},4);
    setupLabel(box,t("Runner-এর পোশাকের রং","Runner outfit colour"));
@@ -5152,8 +5208,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    setupChips(box,new String[]{t("Auto","Auto"),t("পরিষ্কার","Clear"),t("বৃষ্টি","Rain"),t("বরফ","Snow"),t("কুয়াশা","Fog")},
     Math.max(0,Math.min(4,sp().getInt("runner_weather",0))),idx->{
      sp().edit().putInt("runner_weather",idx).apply();showGameSetup(game);return true;},3);
-   TextView rInfo=tv(t("JUMP দিয়ে লাফ, SLIDE দিয়ে নিচু — বাধা এড়িয়ে Coin তুলুন, speed বাড়তেই থাকবে।",
-    "JUMP over low obstacles, SLIDE under high ones — grab coins as speed keeps rising."),
+   TextView rInfo=tv(t("JUMP (আকাশে আবার JUMP = Double Jump), দেয়ালের পাশে JUMP = Wall Run, SLIDE দিয়ে নিচু। গুহা/সেতু/পাহাড়/Train/সাঁতার/বরফ/গোপন রাস্তা, Boss, দড়ি ও পাখির পিঠে চড়া আছে।",
+    "JUMP (again in air = double jump), JUMP by a wall = wall run, SLIDE to duck. Cave/bridge/mountain/train/swim/ice/secret zones, boss, rope swing and bird ride included."),
     11.5f,ACCENT,true);
    rInfo.setSingleLine(false);rInfo.setEllipsize(null);box.addView(rInfo);
   }else{ // Tic Tac Toe
@@ -9360,7 +9416,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     :t("বন্ধ করুন","Close")},
    new int[]{2},
    new Runnable[]{backToPause?()->showGameOptions("tictactoe"):null},true);}
- void showTicTacToe(){tttMode=sp().getInt("ttt_mode",0);tttDiff=sp().getInt("ttt_diff",1);
+ void showTicTacToe(){premiumSoundId("ttt_x.wav");premiumSoundId("ttt_o.wav");tttMode=sp().getInt("ttt_mode",0);tttDiff=sp().getInt("ttt_diff",1);
   // Alternate starter is the DEFAULT (user rule): this round Computer
   // (or Player 2) opens, next round You (or Player 1), swapping every
   // round. One-time migration so existing installs get the new default
@@ -9392,7 +9448,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   tttAwaitStart=false;setBigStart("",false);armTttTimer();
   if(tttInfoTv!=null)tttInfoTv.setText(tttInfoText());
   if(tttMode==0&&!tttOver&&tttTurn!=tttHuman)scheduleComputerMove();}
- void showTicTacToeKeep(){stopTimers();screen="tictactoe";backTo=()->showGames();palette();
+ void showTicTacToeKeep(){premiumSoundId("ttt_x.wav");premiumSoundId("ttt_o.wav");stopTimers();screen="tictactoe";backTo=()->showGames();palette();
   LinearLayout l=col();
   compactTitle(l,"❌⭕ Tic Tac Toe",()->showGames());
   LinearLayout hud=hudPanel(8,3);
@@ -15971,9 +16027,20 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  float runMagnet=0,runDouble=0,runSlow=0;boolean runShield=false;
  int runHearts=0,runCombo=0,runBestCombo=0,runGems=0,runMilestone=0,runBonusScore=0;
  String runFxText="";long runFxUntilMs=0;
+ int runJumps=0,runLevel=1,runZone=0,runZoneSeg=-1,runBossAt=1000;
+ float runFlash=0,runWall=0,runRope=0,runBirdRide=0,runStepAcc=0;
+ long runWindAtMs=0;boolean runRecordShown=false;
+ final List<float[]> runFxParts=new ArrayList<>(); // age,kind
+ String runnerZoneName(){switch(runZone){
+  case 1:return t("গুহা","Cave");case 2:return t("সেতু","Bridge");
+  case 3:return t("পাহাড়","Mountain");case 4:return t("Train-এর উপর","Train Top");
+  case 5:return t("সাঁতার","Swim");case 6:return t("বরফ","Ice");
+  case 7:return t("গোপন রাস্তা","Secret Path");
+  default:return t("শহর","City");}}
  String[] runnerBgNames(){return new String[]{
   t("শহর","City"),t("গ্রাম","Village"),t("সন্ধ্যা","Sunset"),t("রাত","Night"),
-  t("জঙ্গল","Forest"),t("মরুভূমি","Desert"),t("বরফ","Snow"),t("সমুদ্রপাড়","Beach")};}
+  t("জঙ্গল","Forest"),t("মরুভূমি","Desert"),t("বরফ","Snow"),t("সমুদ্রপাড়","Beach"),
+  t("গুহা","Cave"),t("সেতু","Bridge"),t("পাহাড়","Mountain")};}
  int runnerWeatherNow(){
   int w=sp().getInt("runner_weather",0);
   if(w>0)return w-1;
@@ -16001,6 +16068,11 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   runObs.clear();runCoinList.clear();runDust.clear();runLastTickMs=0;
   runPickups.clear();runMagnet=0;runDouble=0;runSlow=0;runShield=false;
   runHearts=0;runCombo=0;runBestCombo=0;runGems=0;runMilestone=0;runBonusScore=0;
+  runJumps=0;runLevel=1;runZone=0;runZoneSeg=-1;runBossAt=1000;runFlash=0;
+  runWall=0;runRope=0;runBirdRide=0;runStepAcc=0;runRecordShown=false;runFxParts.clear();
+  premiumSoundId("coin.wav");premiumSoundId("crash.wav");
+  if("off".equals(sp().getString("bg_music","off")))
+   sp().edit().putString("bg_music","energy").apply();
   showRunner();runRunning=true;
   handler.removeCallbacks(runnerTick);handler.postDelayed(runnerTick,16);}
  void restoreRunner(String[] f){
@@ -16013,6 +16085,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   runPickups.clear();runMagnet=0;runDouble=0;runSlow=0;runShield=false;
   runHearts=0;runCombo=0;runBestCombo=0;runGems=0;
   runMilestone=(int)(runDist/250);runBonusScore=0;
+  runJumps=0;runLevel=1+(int)(runDist/500);runZone=0;runZoneSeg=-1;
+  runBossAt=1000;runFlash=0;runWall=0;runRope=0;runBirdRide=0;
+  runStepAcc=0;runRecordShown=true;runFxParts.clear();
+  premiumSoundId("coin.wav");premiumSoundId("crash.wav");
+  if("off".equals(sp().getString("bg_music","off")))
+   sp().edit().putString("bg_music","energy").apply();
   showRunner();runRunning=true;
   handler.removeCallbacks(runnerTick);handler.postDelayed(runnerTick,16);
   toast(t("আগের Runner থেকে চলছে","Continuing your Runner game"));}
@@ -16022,6 +16100,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   return (runShield?"SHIELD • ":"")+(runMagnet>0?"MAGNET • ":"")
    +(runDouble>0?"2x COIN • ":"")+(runSlow>0?"SLOW • ":"")
    +(runHearts>0?("♥"+runHearts+" • "):"")
+   +"Lv "+num(runLevel)+" • "+runnerZoneName()+" • "
    +t("দূরত্ব ","Distance ")+num((int)runDist)+t(" মিটার"," m")
    +"  •  Score "+num(runScore)
    +"  •  Coin "+num(runCoins)
@@ -16029,12 +16108,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    +"  •  "+(lifeUnlimited()?"Life ∞":"Life "+num(Math.max(0,1-runLivesUsed)));}
  void runnerJump(){
   if(runOver||!runRunning||activeDialogs.size()>0)return;
-  if(runY<=0.5f){runVy=-980f;runSlide=0;playGameSound("coin");vibrate(20);
-   for(int i=0;i<5;i++)runDust.add(new float[]{0,0,i*0.03f});}}
+  // Wall run: jump beside a wall and run along it
+  for(float[] o:runObs)if(o[1]==8&&o[0]>0.20f&&o[0]<0.48f&&runWall<=0){
+   runWall=0.95f;runY=Math.max(runY,105f);runVy=0;runSlide=0;
+   runFxText="WALL RUN!";runFxUntilMs=System.currentTimeMillis()+1200;
+   playGameSound("slide");vibrate(25);return;}
+  if(runY<=0.5f){runJumps=1;runVy=runZone==5?-720f:-980f;runSlide=0;
+   playGameSound(runZone==5?"splash":"jump");vibrate(20);
+   for(int i=0;i<5;i++)runDust.add(new float[]{0,0,i*0.03f});}
+  else if(runJumps<2&&runWall<=0&&runRope<=0&&runBirdRide<=0){
+   runJumps=2;runVy=-880f;runSlide=0;
+   runFxText="DOUBLE JUMP!";runFxUntilMs=System.currentTimeMillis()+900;
+   playGameSound("jump");vibrate(18);
+   for(int i=0;i<6;i++)runFxParts.add(new float[]{i*0.02f,0});}}
  void runnerSlide(){
   if(runOver||!runRunning||activeDialogs.size()>0)return;
   if(runY>4){runVy=Math.max(runVy,900f);} // slam down
-  runSlide=0.62f;vibrate(15);}
+  runSlide=runZone==6?1.05f:0.62f; // ice = slippery long slide
+  playGameSound(runZone==5?"splash":"slide");vibrate(15);}
  void showRunner(){
   stopTimers();screen="runner";backTo=()->showGames();palette();
   LinearLayout l=col();
@@ -16069,8 +16160,39 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   float dt=dtMs/1000f;
   float speed=runnerSpeed(); // px-ish units/sec in board space scaled in draw
   float move=speed*dt;
+  if(runZone==5)move*=0.78f; // swimming is slower
   runScroll+=move;
-  runDist+=speed*dt/26f;
+  runDist+=speed*dt/26f*(runZone==5?0.78f:1f);
+  runLevel=1+(int)(runDist/500);
+  {int seg=(int)(runDist/500);
+   if(seg!=runZoneSeg){runZoneSeg=seg;runZone=seg%8;
+    if(seg>0){runFxText=runnerZoneName()+"!";
+     runFxUntilMs=System.currentTimeMillis()+1600;
+     playGameSound(runZone==5?"splash":runZone==7?"star":"correct");
+     if(runZone==7)runBonusScore+=50;}}}
+  if(!runRecordShown&&sp().getInt("best_runner_distance",0)>0
+   &&runDist>sp().getInt("best_runner_distance",0)){
+   runRecordShown=true;runBonusScore+=100;
+   runFxText=t("নতুন RECORD! +100","NEW RECORD! +100");
+   runFxUntilMs=System.currentTimeMillis()+2200;
+   playGameSound("win");vibrate(80);
+   for(int i=0;i<26;i++)runFxParts.add(new float[]{i*0.03f,1});}
+  if(runFlash>0)runFlash-=dt;
+  if(runWall>0){runWall-=dt;runY=Math.max(runY,105f);runVy=0;
+   if(runWall<=0){runVy=-520f;playGameSound("jump");}}
+  if(runRope>0){runRope-=dt;
+   runY=70f+75f*(float)Math.sin(Math.min(1f,(1.25f-runRope)/1.25f)*Math.PI);
+   runVy=0;if(runRope<=0)runVy=200f;}
+  if(runBirdRide>0){runBirdRide-=dt;
+   runY=125f+22f*(float)Math.sin(System.currentTimeMillis()/260.0);runVy=0;
+   if(runBirdRide<=0)runVy=150f;}
+  if(runY<=0.5f&&runSlide<=0&&runWall<=0&&runRope<=0&&runBirdRide<=0){
+   runStepAcc+=move;
+   if(runStepAcc>52f){runStepAcc=0;playGameSound("step");}}
+  if(speed>430&&System.currentTimeMillis()>runWindAtMs){
+   runWindAtMs=System.currentTimeMillis()+4200;playGameSound("wind");}
+  for(Iterator<float[]> it=runFxParts.iterator();it.hasNext();){
+   float[] fp=it.next();fp[0]+=dt;if(fp[0]>1.15f)it.remove();}
   runScore=(int)runDist+runCoins*10+runBonusScore;
   if(runGrace>0)runGrace-=dt;
   if(runMagnet>0)runMagnet-=dt;if(runDouble>0)runDouble-=dt;
@@ -16083,18 +16205,24 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   // physics (units: dp-ish, ground=0, up negative y handled via runY height)
   if(runY>0||runVy<0){
    runVy+=2600f*dt;runY-=runVy*dt;
-   if(runY<=0){runY=0;runVy=0;vibrate(18);
+   if(runY<=0){runY=0;runVy=0;runJumps=0;vibrate(18);
+    if(runZone==5)playGameSound("splash");
     for(int i=0;i<6;i++)runDust.add(new float[]{0,0,i*0.025f});}}
   if(runSlide>0)runSlide-=dt;
   runSpawnIn-=dt;
   if(runSpawnIn<=0){
-   int type=runRandom.nextInt(runDist>350?6:3);
-   float w=type==2?95:type==3?34:type==4?46:52;
-   float h=type==0?46:type==1?86:type==3?30:type==4?44:0;
+   int type=runDist>900?runRandom.nextInt(9)
+    :runDist>350?runRandom.nextInt(6):runRandom.nextInt(3);
+   float w=type==2?95:type==3?34:type==4?46:type==6?66:type==7?112:type==8?28:52;
+   float h=type==0?46:type==1?86:type==3?30:type==4?44
+    :type==6?38:type==7?52:type==8?150:0;
+   if(runDist>=runBossAt){type=9;w=74;h=118;runBossAt+=1000;
+    runFxText="BOSS!";runFxUntilMs=System.currentTimeMillis()+1600;
+    playGameSound("fire");}
    runObs.add(new float[]{1.18f,type,w,h,0});
    if(runRandom.nextInt(4)==0)
     runPickups.add(new float[]{1.45f+runRandom.nextFloat()*0.3f,
-     runRandom.nextBoolean()?40f:105f,runRandom.nextInt(7)});
+     runRandom.nextBoolean()?40f:105f,runRandom.nextInt(10)});
    float gapSec=Math.max(0.95f,1.75f-runDist*0.00035f);
    runSpawnIn=gapSec+runRandom.nextFloat()*0.7f;}
   runCoinIn-=dt;
@@ -16117,11 +16245,21 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    o[0]-=dxFrac+extra*dt/boardW;
    float ow=o[2]/boardW;
    boolean overlapX=o[0]<playerX+playerW/boardW&&o[0]+ow>playerX;
-   if(overlapX&&runGrace<=0){
+   if(overlapX&&runGrace<=0&&runRope<=0&&runBirdRide<=0){
     boolean hit=false;
-    if(o[1]==0||o[1]==3||o[1]==4)hit=runY<o[3]-8;
-    else if(o[1]==1||o[1]==5)hit=!(runSlide>0&&runY<=0.5f)&&runY<120;
+    if(o[1]==7&&runY>=40&&runY<=78&&runVy>=0){
+     // land on top of the car and run over it
+     runY=52f;runVy=0;runJumps=0;
+     if(o[4]==0){o[4]=2;runBonusScore+=15;
+      runFxText=t("গাড়ির উপর! +15","ON THE CAR! +15");
+      runFxUntilMs=System.currentTimeMillis()+1100;playGameSound("step");}}
+    else if(o[1]==8&&runWall>0)hit=false;
+    else if(o[1]==0||o[1]==3||o[1]==4||o[1]==6||o[1]==7)hit=runY<o[3]-8;
+    else if(o[1]==1||o[1]==5||o[1]==9)
+     hit=!(runSlide>0&&runY<=0.5f)&&runY<120;
+    else if(o[1]==8)hit=runY<120;
     else hit=runY<=0.5f;
+    if(hit&&o[1]==6)playGameSound("fire");
     if(hit){
      if(runShield||runHearts>0){
       if(runShield)runShield=false;else runHearts--;
@@ -16131,7 +16269,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
       playGameSound("lifeline");vibrate(60);continue;}
      finishRunner();return;}}
    if(o[0]+ow<playerX&&o[4]==0){o[4]=1;runBonusScore+=2;
-    if((o[1]==0||o[1]==3||o[1]==4)&&runY>=o[3]-8&&runY<o[3]+42){
+    if((o[1]==0||o[1]==3||o[1]==4||o[1]==6||o[1]==7)&&runY>=o[3]-8&&runY<o[3]+42){
      runBonusScore+=10;runFxText="NEAR MISS +10";
      runFxUntilMs=System.currentTimeMillis()+1100;}
     if((o[1]==1||o[1]==5)&&runSlide>0){
@@ -16145,7 +16283,8 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    float coinH=c[1]+22;
    if(c[2]==0&&Math.abs(c[0]-playerX)<42/boardW
     &&coinH>runY-6&&coinH<runY+playerH+16){
-    c[2]=1;runCombo++;runBestCombo=Math.max(runBestCombo,runCombo);
+    c[2]=1;runFlash=0.28f;runFxParts.add(new float[]{0,0});
+    runCombo++;runBestCombo=Math.max(runBestCombo,runCombo);
     runCoins+=runDouble>0?2:1;
     if(runCombo%10==0){runBonusScore+=25;
      runFxText="COMBO x"+runCombo+" +25";
@@ -16163,6 +16302,12 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     else if(type==3){runSlow=5;label="SLOW MOTION!";}
     else if(type==4){runHearts=Math.min(3,runHearts+1);label="+1 LIFE";}
     else if(type==5){runBonusScore+=100;label="STAR +100";}
+    else if(type==7){runRope=1.25f;runSlide=0;label="ROPE SWING!";
+     playGameSound("rope");}
+    else if(type==8){runBirdRide=3f;runSlide=0;label="BIRD RIDE!";
+     playGameSound("birdRide");}
+    else if(type==9){runBonusScore+=60;runCoins+=15;
+     label=t("গোপন রাস্তা! +60","SECRET PATH! +60");}
     else{runGems++;runCoins+=10;label="GEM +10 COIN";}
     runFxText=label;runFxUntilMs=System.currentTimeMillis()+1500;
     playGameSound("star");vibrate(30);continue;}
@@ -16238,7 +16383,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   protected void onDraw(Canvas cv){super.onDraw(cv);
    float W=getWidth(),H=getHeight();if(W<10||H<10)return;
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   int bg=Math.max(0,Math.min(7,sp().getInt("runner_bg",0)));
+   int bg=Math.max(0,Math.min(10,sp().getInt("runner_bg",0)));
    float groundY=H*0.80f;
    // sky
    int[] sky=bg==0?new int[]{0xFF7EC8F7,0xFFD9F2FF,0xFFFDE9C8}
@@ -16248,6 +16393,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     :bg==4?new int[]{0xFF065F46,0xFF34D399,0xFFD1FAE5}
     :bg==5?new int[]{0xFFF59E0B,0xFFFDE68A,0xFFFFF7CC}
     :bg==6?new int[]{0xFF93C5FD,0xFFE0F2FE,0xFFFFFFFF}
+    :bg==8?new int[]{0xFF111827,0xFF1F2937,0xFF374151}
+    :bg==9?new int[]{0xFF38BDF8,0xFFBAE6FD,0xFFFEF3C7}
+    :bg==10?new int[]{0xFF7EC8F7,0xFFD9F2FF,0xFFFDE9C8}
     :new int[]{0xFF38BDF8,0xFFBAE6FD,0xFFFEF3C7};
    p.setShader(new LinearGradient(0,0,0,groundY,sky,null,Shader.TileMode.CLAMP));
    cv.drawRect(0,0,W,groundY,p);p.setShader(null);
@@ -16455,13 +16603,74 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
      beak.close();cv.drawPath(beak,p);
      p.setColor(0xFFFFFFFF);cv.drawCircle(bx3-dp(14),by3-dp(3),dp(3.4f),p);
      p.setColor(0xFF111827);cv.drawCircle(bx3-dp(15),by3-dp(3),dp(1.7f),p);}}
+   for(float[] o:runObs){
+    float ox=o[0]*W;
+    if(o[1]==6){ // fire pit
+     p.setColor(0xFF451A03);cv.drawOval(ox,groundY-dp(8),ox+o[2],groundY+dp(7),p);
+     for(int i=0;i<5;i++){float fx=ox+dp(8)+i*o[2]/5f;
+      float fh=dp(24)+(float)Math.sin(now/70.0+i*1.7)*dp(9);
+      p.setColor(i%2==0?0xFFF97316:0xFFDC2626);
+      Path fl=new Path();fl.moveTo(fx-dp(9),groundY);
+      fl.quadTo(fx,groundY-fh-dp(16),fx+dp(9),groundY);fl.close();cv.drawPath(fl,p);
+      p.setColor(0xFFFFD93B);
+      Path fl2=new Path();fl2.moveTo(fx-dp(4),groundY);
+      fl2.quadTo(fx,groundY-fh*0.62f,fx+dp(4),groundY);fl2.close();cv.drawPath(fl2,p);}}
+    else if(o[1]==7){ // car to jump over / land on
+     float cw=o[2],ch=o[3];
+     p.setColor(0x44000000);cv.drawOval(ox,groundY-dp(4),ox+cw,groundY+dp(5),p);
+     p.setShader(new LinearGradient(ox,groundY-ch,ox,groundY,
+      new int[]{0xFFDC2626,0xFF7F1D1D},null,Shader.TileMode.CLAMP));
+     cv.drawRoundRect(ox,groundY-ch*0.62f,ox+cw,groundY-dp(10),dp(10),dp(10),p);
+     cv.drawRoundRect(ox+cw*0.22f,groundY-ch,ox+cw*0.72f,groundY-ch*0.55f,dp(9),dp(9),p);
+     p.setShader(null);p.setColor(0xFFBAE6FD);
+     cv.drawRoundRect(ox+cw*0.28f,groundY-ch+dp(5),ox+cw*0.46f,groundY-ch*0.60f,dp(4),dp(4),p);
+     cv.drawRoundRect(ox+cw*0.50f,groundY-ch+dp(5),ox+cw*0.66f,groundY-ch*0.60f,dp(4),dp(4),p);
+     p.setColor(0xFF111827);
+     cv.drawCircle(ox+cw*0.24f,groundY-dp(11),dp(12),p);
+     cv.drawCircle(ox+cw*0.76f,groundY-dp(11),dp(12),p);
+     p.setColor(0xFFD1D5DB);
+     cv.drawCircle(ox+cw*0.24f,groundY-dp(11),dp(5),p);
+     cv.drawCircle(ox+cw*0.76f,groundY-dp(11),dp(5),p);
+     p.setColor(0xFFFFD93B);cv.drawCircle(ox+dp(6),groundY-ch*0.42f,dp(4),p);}
+    else if(o[1]==8){ // wall for wall-run
+     p.setShader(new LinearGradient(ox,0,ox+o[2],0,
+      new int[]{0xFF9A3412,0xFFC2410C,0xFF7C2D12},null,Shader.TileMode.CLAMP));
+     cv.drawRect(ox,groundY-o[3],ox+o[2],groundY,p);p.setShader(null);
+     p.setColor(0x55FFFFFF);
+     for(float y=groundY-o[3]+dp(14);y<groundY;y+=dp(22))
+      cv.drawRect(ox,y,ox+o[2],y+dp(2),p);
+     p.setColor(0xFFFFFFFF);p.setTypeface(Typeface.DEFAULT_BOLD);
+     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(9));
+     cv.drawText("WALL",ox+o[2]/2,groundY-o[3]+dp(12),p);}
+    else if(o[1]==9){ // boss robot — slide under its arm
+     float bw3=o[2],bh=o[3];
+     p.setColor(0x44000000);cv.drawOval(ox,groundY-dp(4),ox+bw3,groundY+dp(6),p);
+     p.setShader(new LinearGradient(ox,groundY-bh,ox+bw3,groundY,
+      new int[]{0xFF475569,0xFF1E293B},null,Shader.TileMode.CLAMP));
+     cv.drawRoundRect(ox+bw3*0.18f,groundY-bh,ox+bw3*0.82f,groundY-dp(26),dp(10),dp(10),p);
+     p.setShader(null);
+     p.setColor(0xFF334155);
+     cv.drawRect(ox+bw3*0.28f,groundY-dp(28),ox+bw3*0.42f,groundY,p);
+     cv.drawRect(ox+bw3*0.58f,groundY-dp(28),ox+bw3*0.72f,groundY,p);
+     // sweeping arm at head height
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(13));
+     p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xFF64748B);
+     cv.drawLine(ox+bw3*0.2f,groundY-bh*0.72f,ox-dp(34),groundY-dp(58),p);
+     p.setStyle(Paint.Style.FILL);
+     p.setColor(0xFFDC2626);
+     cv.drawCircle(ox+bw3*0.38f,groundY-bh*0.86f,dp(6),p);
+     cv.drawCircle(ox+bw3*0.62f,groundY-bh*0.86f,dp(6),p);
+     p.setColor(0xFFFFD700);cv.drawCircle(ox+bw3/2,groundY-bh*0.55f,dp(9),p);
+     p.setColor(0xFF111827);p.setTypeface(Typeface.DEFAULT_BOLD);
+     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(11));
+     cv.drawText("BOSS",ox+bw3/2,groundY-bh-dp(6),p);}}
    // pickups
    for(float[] c:runPickups){
     float cx2=c[0]*W,cy2=groundY-c[1]-dp(16)
      +(float)Math.sin(System.currentTimeMillis()/300.0+c[0]*8)*dp(4);
     int type=(int)c[2];
-    int[] pc={0xFFDC2626,0xFF0EA5E9,0xFFF59E0B,0xFF7C3AED,0xFFEC4899,0xFFFFD700,0xFF06B6D4};
-    String[] pl={"M","S","2x","◷","♥","★","◆"};
+    int[] pc={0xFFDC2626,0xFF0EA5E9,0xFFF59E0B,0xFF7C3AED,0xFFEC4899,0xFFFFD700,0xFF06B6D4,0xFF92400E,0xFF38BDF8,0xFF16A34A};
+    String[] pl={"M","S","2x","◷","♥","★","◆","R","B","?"};
     p.setColor(Color.argb(70,255,255,255));cv.drawCircle(cx2,cy2,dp(20),p);
     p.setShader(new RadialGradient(cx2-dp(5),cy2-dp(5),dp(20),
      new int[]{0xFFFFFFFF,pc[type],shade(pc[type],0.6f)},null,Shader.TileMode.CLAMP));
@@ -16553,6 +16762,95 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
     cv.drawCircle(px,py-dp(42),dp(52),p);
     p.setColor(0x2238BDF8);p.setStyle(Paint.Style.FILL);
     cv.drawCircle(px,py-dp(42),dp(52),p);}
+   // zone scenery: cave / bridge / mountain / train / swim / ice / secret
+   {int zone=bg==8?1:bg==9?2:bg==10?3:runZone;
+    if(zone==1){p.setColor(0xAA000000);cv.drawRect(0,0,W,groundY,p);
+     p.setColor(0xFF1F2937);
+     for(int i=0;i<7;i++){float sx3=((i*W*0.19f-runScroll*0.5f)%(W*1.2f)+W*1.2f)%(W*1.2f)-W*0.1f;
+      Path st=new Path();st.moveTo(sx3,0);st.lineTo(sx3+dp(16),dp(64+(i%3)*22));
+      st.lineTo(sx3+dp(32),0);st.close();cv.drawPath(st,p);}
+     p.setShader(new RadialGradient(px,py-dp(42),dp(150),
+      new int[]{0x00FFD93B,0x55FFD93B,0x00000000},
+      new float[]{0f,0.55f,1f},Shader.TileMode.CLAMP));
+     // torch glow: clear-ish warm halo drawn as translucent ring
+     p.setColor(0x33FFD93B);cv.drawCircle(px,py-dp(42),dp(96),p);p.setShader(null);}
+    else if(zone==2){p.setColor(0xFF0284C7);cv.drawRect(0,groundY+dp(16),W,H,p);
+     p.setColor(0x99FFFFFF);
+     for(int i=0;i<6;i++){float wx2=((i*W*0.22f-runScroll*0.4f)%(W*1.2f)+W*1.2f)%(W*1.2f)-W*0.1f;
+      cv.drawOval(wx2,groundY+dp(26)+(i%3)*dp(10),wx2+dp(42),groundY+dp(31)+(i%3)*dp(10),p);}
+     p.setColor(0xFF92400E);
+     for(float x=-(runScroll%dp(44));x<W;x+=dp(44))
+      cv.drawRect(x,groundY+dp(2),x+dp(38),groundY+dp(13),p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));p.setColor(0xFF6B4226);
+     cv.drawLine(0,groundY-dp(38),W,groundY-dp(38),p);p.setStyle(Paint.Style.FILL);
+     for(float x=-(runScroll%dp(72));x<W;x+=dp(72))
+      cv.drawRect(x,groundY-dp(38),x+dp(5),groundY,p);}
+    else if(zone==3){p.setColor(0xFF64748B);
+     for(int i=0;i<4;i++){float mx2=((i*W*0.38f-runScroll*0.16f)%(W*1.35f)+W*1.35f)%(W*1.35f)-W*0.18f;
+      Path mt2=new Path();mt2.moveTo(mx2,groundY);
+      mt2.lineTo(mx2+W*0.19f,groundY-H*0.42f);mt2.lineTo(mx2+W*0.38f,groundY);
+      mt2.close();cv.drawPath(mt2,p);
+      p.setColor(0xFFFFFFFF);
+      Path cap=new Path();cap.moveTo(mx2+W*0.155f,groundY-H*0.345f);
+      cap.lineTo(mx2+W*0.19f,groundY-H*0.42f);cap.lineTo(mx2+W*0.225f,groundY-H*0.345f);
+      cap.close();cv.drawPath(cap,p);p.setColor(0xFF64748B);}}
+    else if(zone==4){ // running on top of a train
+     p.setColor(0xFF0F766E);cv.drawRect(0,groundY+dp(8),W,H,p);
+     p.setColor(0xFFF59E0B);cv.drawRect(0,groundY+dp(8),W,groundY+dp(15),p);
+     p.setColor(0xFFDFF3FF);
+     for(float x=-(runScroll%dp(86));x<W;x+=dp(86))
+      cv.drawRoundRect(x,groundY+dp(24),x+dp(54),groundY+dp(52),dp(6),dp(6),p);
+     p.setColor(0xFF111827);p.setTypeface(Typeface.DEFAULT_BOLD);
+     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(13));
+     cv.drawText("BANGLADESH RAILWAY",W/2,groundY+dp(72),p);}
+    else if(zone==5){p.setColor(0xAA0284C7);cv.drawRect(0,groundY-dp(6),W,H,p);
+     p.setColor(0xCCFFFFFF);
+     for(int i=0;i<7;i++){float wx3=((i*W*0.2f-runScroll*0.8f)%(W*1.2f)+W*1.2f)%(W*1.2f)-W*0.1f;
+      cv.drawOval(wx3,groundY-dp(9)+(i%2)*dp(7),wx3+dp(46),groundY-dp(4)+(i%2)*dp(7),p);}}
+    else if(zone==6){p.setColor(0x88E0F2FE);cv.drawRect(0,groundY,W,H,p);
+     p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(0xAAFFFFFF);
+     for(int i=0;i<5;i++){float ix=((i*W*0.27f-runScroll)%(W*1.2f)+W*1.2f)%(W*1.2f)-W*0.1f;
+      cv.drawLine(ix,groundY+dp(14),ix+dp(44),groundY+dp(30),p);}
+     p.setStyle(Paint.Style.FILL);}
+    else if(zone==7){p.setColor(0x33FFD700);cv.drawRect(0,0,W,H,p);
+     p.setColor(0xFFFFD700);
+     for(int i=0;i<18;i++){float gx=((i*W*0.13f-runScroll*0.6f)%(W*1.1f)+W*1.1f)%(W*1.1f);
+      cv.drawCircle(gx,H*(0.12f+(i%5)*0.15f),dp(2.4f),p);}}}
+   // falling leaves
+   for(int i=0;i<12;i++){
+    float lx=((i*W*0.17f-runScroll*0.35f+(now/28+i*37)%60)%(W*1.15f)+W*1.15f)%(W*1.15f)-W*0.07f;
+    float ly=((now/16+i*83)%(int)Math.max(1,groundY));
+    p.setColor(i%3==0?0xFFF59E0B:i%3==1?0xFF16A34A:0xFFDC2626);
+    cv.save();cv.translate(lx,ly);cv.rotate((now/9+i*40)%360);
+    cv.drawOval(-dp(6),-dp(3),dp(6),dp(3),p);cv.restore();}
+   // rope swing / bird ride visuals
+   if(runRope>0){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
+    p.setColor(0xFF92400E);
+    cv.drawLine(px-dp(70),0,px,py-dp(78),p);p.setStyle(Paint.Style.FILL);}
+   if(runBirdRide>0){float flap2=(float)Math.sin(now/90.0);
+    p.setColor(0xFF2563EB);
+    cv.drawOval(px-dp(42),py-dp(16),px+dp(42),py+dp(12),p);
+    Path bw2=new Path();bw2.moveTo(px,py-dp(8));
+    bw2.lineTo(px-dp(20),py-dp(46)-flap2*dp(16));
+    bw2.lineTo(px+dp(26),py-dp(14));bw2.close();
+    p.setColor(0xFF38BDF8);cv.drawPath(bw2,p);
+    p.setColor(0xFFF59E0B);
+    Path bk=new Path();bk.moveTo(px+dp(42),py-dp(6));
+    bk.lineTo(px+dp(60),py-dp(1));bk.lineTo(px+dp(42),py+dp(5));
+    bk.close();cv.drawPath(bk,p);
+    p.setColor(0xFFFFFFFF);cv.drawCircle(px+dp(30),py-dp(6),dp(4),p);}
+   // coin flash + record confetti particles
+   if(runFlash>0){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(3));
+    p.setColor(Color.argb((int)(220*runFlash/0.28f),255,215,0));
+    cv.drawCircle(px,py-dp(42),dp(30)+(0.28f-runFlash)*dp(120),p);
+    p.setStyle(Paint.Style.FILL);}
+   for(float[] fp:runFxParts){
+    if(fp[1]==1){int[] cc={0xFFFFD700,0xFF16A34A,0xFFDC2626,0xFF38BDF8};
+     p.setColor(cc[(int)(fp[0]*10)%4]);
+     float cx3=px+((int)(fp[0]*97)%120-60),cy3=py-dp(90)+fp[0]*dp(90);
+     cv.drawCircle(cx3,cy3,dp(3.4f),p);}
+    else{p.setColor(0xAAFFD700);
+     cv.drawCircle(px,py-dp(10)-fp[0]*dp(46),dp(3)+fp[0]*dp(7),p);}}
    // weather overlay
    int wth=runnerWeatherNow();
    if(wth==1){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);
