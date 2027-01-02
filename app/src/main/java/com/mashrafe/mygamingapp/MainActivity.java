@@ -22,8 +22,9 @@ public class MainActivity extends Activity{
  // NOT clear the stack and revisiting a tab/setup does NOT
  // truncate it: Back always pops the exact previous page, and
  // the app exits only on Back from Home with an empty stack.
- // In a game Back opens Pause (never leaves/exits directly), and
- // Pause offers Exit to Setup and Exit to Home.
+ // In a game Back / ← arrow asks Yes/No (leave or return to the
+ // game; never the Pause options, never exits directly). The ❚❚
+ // Pause button opens Pause, which offers Exit to Setup/Home.
  java.util.List<String> navHistory=new ArrayList<>();
  String navCurrent=null;boolean navGoingBack=false;
  boolean introReplay=false;int introPage=0;
@@ -2932,6 +2933,22 @@ public class MainActivity extends Activity{
   premiumDialog(title,msg,
    new String[]{t("✅ হ্যাঁ","✅ Yes"),t("না","No")},new int[]{0,1},
    new Runnable[]{yes,null},true);}
+ /** Back button / top-left ← arrow during ANY game (user rule
+     2027-01-02): no Pause options — only a Yes/No question.
+     Yes leaves the game (points collected, game saved, back to
+     the game list); No (or Back again) dismisses the dialog and
+     returns to the game, which registerDialog paused meanwhile
+     and resumes on dismiss. The ❚❚ Pause button still opens
+     the full Pause/Options menu. */
+ void confirmLeaveGame(String game){
+  if(!activeDialogs.isEmpty())return;
+  premiumDialog(t("খেলা থেকে বের হবেন?","Leave the game?"),
+   t("Yes চাপলে খেলা ছেড়ে বের হয়ে যাবেন। No চাপলে খেলায় ফিরে যাবেন। এ পর্যন্ত পাওয়া Points জমা থাকবে আর খেলা Save থাকবে।",
+    "Tap Yes to leave the game. Tap No to return to the game. Points earned so far will be collected and the game will be saved."),
+   new String[]{"Yes","No"},new int[]{0,1},
+   new Runnable[]{()->{collectPartialPoints();saveCurrentGame();stopTimers();
+    setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    showGames();},null},true);}
  /** One compact selector button instead of a row of mode buttons:
      tapping it opens a professional option sheet; current choice is
      checked and highlighted. Dialog pauses the game (registerDialog)
@@ -4422,10 +4439,9 @@ public class MainActivity extends Activity{
    else if(introReplay)showProfile();
    else moveTaskToBack(true);
    return;}
-  // In a game Back pauses and opens the Pause menu (Resume /
-  // Exit to Setup / Exit to Home) — it never leaves the game
-  // or exits the app directly. Back inside Pause resumes.
-  if(isGameScreen()){showGameOptions(screen);return;}
+  // In a game Back asks Yes/No (leave or return to the game) —
+  // never the Pause options, and never leaves/exits directly.
+  if(isGameScreen()){confirmLeaveGame(screen);return;}
   // The app exits ONLY from Home with an empty history stack.
   // Home reached from another page (tab/logo/Pause) still has that
   // page in the stack, so Back returns to it; everywhere else Back
@@ -4858,9 +4874,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(backF!=null){Button bk=btn("←",true);bk.setMinWidth(dp(38));bk.setMinHeight(dp(38));
    bk.setLayoutParams(new LinearLayout.LayoutParams(dp(38),dp(38)));bk.setPadding(0,0,0,dp(2));
    setTextDp(bk,17);bk.setContentDescription(t("ফিরে যান","Go back"));
-   // In a game the ← arrow pauses (same as system Back); on
-   // Setup/other screens it goes to the previous screen / Home.
-   bk.setOnClickListener(v->{if(isGameScreen())showGameOptions(screen);
+   // In a game the ← arrow asks Yes/No (same as system Back);
+   // on Setup/other screens it goes to the previous screen / Home.
+   bk.setOnClickListener(v->{if(isGameScreen())confirmLeaveGame(screen);
     else goBack();});r.addView(bk);
    View g=new View(this);g.setLayoutParams(new LinearLayout.LayoutParams(dp(6),1));r.addView(g);}
   TextView tvv=tv(title,title.length()>18?14.5f:17,hudText(),true);tvv.setSingleLine(false);tvv.setEllipsize(null);tvv.setMaxLines(2);
@@ -6245,11 +6261,9 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
    0xFF334155,0xFF64748B,0xFFFFFFFF);
   back.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(44)));
   compactBtn(back,44,12);memoryOneLine(back,10,12);
-  back.setContentDescription(t("Back — Setup-এ ফিরুন (খেলা Save থাকবে)",
-   "Back to Memory Match setup (game is saved)"));
-  back.setOnClickListener(v->{saveCurrentGame();
-   handler.removeCallbacks(memTick);memRunning=false;
-   showGameSetup("memory");});
+  back.setContentDescription(t("Back — বের হবেন কিনা Yes/No (খেলা Save থাকবে)",
+   "Back — Yes/No to leave (game is saved)"));
+  back.setOnClickListener(v->confirmLeaveGame("memory"));
   hr.addView(back);addHGap(hr,8);
   LinearLayout ht=col();ht.setLayoutParams(weight());
   TextView title=tv("🧠 Memory Match",18,0xFFFFF8E7,true);
@@ -12526,7 +12540,7 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
   if(isLandscape()){blp.width=dp(40);blp.height=dp(40);}
   compactBtn(back,isLandscape()?40:44,isLandscape()?16:18);back.setElevation(dp(23));
   back.setContentDescription(t("ফিরে যান — সব গেম","Go back — all games"));
-  back.setOnClickListener(v->{collectPartialPoints();stopTimers();showGames();});
+  back.setOnClickListener(v->confirmLeaveGame("racing"));
   back.setVisibility(isLandscape()?View.GONE:View.VISIBLE);
   boardWrap.addView(back);
   // pause icon top-right (visualization position)
