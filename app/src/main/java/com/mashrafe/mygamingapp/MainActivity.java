@@ -3701,7 +3701,7 @@ public class MainActivity extends Activity{
     {t("ভাষা","Language"),t("বাংলা ও English","Bangla & English"),yes}},
    {{t("🔒  App-এর সুবিধা","🔒  App Benefits")},
     {t("Developer Info-তে আমার অন্য App","My other apps in Developer Info"),
-     t("My Strength Builder, My Step Counter, My Expense, My Social Tracker ও My GK Master — Logo, নাম ও Open Now বোতামসহ; চাপলেই GitHub থেকে সর্বশেষ Version Download হবে","My Strength Builder, My Step Counter, My Expense, My Social Tracker and My GK Master — with logo, name and Open Now button; tap to download the latest version from GitHub"),yes},
+     t("বাকি ৯টি App দুই column-এ serial অনুযায়ী — আসল logo, gold serial badge, নাম, বাংলায় ছোট বর্ণনা ও Open Now বোতামসহ; চাপলেই GitHub থেকে সর্বশেষ Version Download হবে","My other 9 apps in two columns in serial order — with real logo, gold serial badge, name, a short description and Open Now button; tap to download the latest version from GitHub"),yes},
     {t("Welcome Splash ও Intro","Welcome splash & intro"),
      t("App খুললেই Logo, নাম ও Welcome — ৪–৫ সেকেন্ড, চাপ দিলে এড়ানো যায়","Logo, name and Welcome on open — 4-5 seconds, tap to skip"),yes},
     {t("Lock, Backup, Update","Lock, backup, updates"),
@@ -15113,70 +15113,77 @@ void scrollToView(View target){if(target==null||currentScroll==null)return;
  void addOtherApps(LinearLayout l){
   TextView title=tv(t("📱 আমার অন্য App","📱 My Other Apps"),18,TEXT,true);
   title.setPadding(dp(2),dp(6),dp(2),dp(2));l.addView(title);
-  TextView sub=tv(t("Open Now চাপলেই GitHub থেকে সর্বশেষ Version Download হবে।",
-   "Tap Open Now to download the latest version from GitHub."),13,MUTED);
+  TextView sub=tv(t("বাকি ৯টি App দুই column-এ serial অনুযায়ী — Open Now চাপলেই GitHub থেকে সর্বশেষ Version Download হবে।",
+   "My other 9 apps in two columns in serial order — tap Open Now to download the latest version from GitHub."),13,MUTED);
   sub.setPadding(dp(2),0,dp(2),dp(10));l.addView(sub);
   String[][] apps={
-   {"01","My Strength Builder","You are stronger than the urge.",
-    "https://github.com/Mashrafe0274/my-strength-builder-updates/releases/latest/download/My-Strength-Builder.apk"},
-   {"02","My Step Counter","Walk daily, stay healthy.",
-    "https://github.com/Mashrafe0274/MyStepCounter/releases/latest/download/MyStepCounter.apk"},
-   {"03","My Expense","Track easily, spend wisely.",
-    "https://github.com/Mashrafe0274/MyExpense/releases/latest/download/MyExpense.apk"},
-   {"04","My Social Tracker","All your social followers in one place.",
-    "https://github.com/Mashrafe0274/MySocialTracker/releases/latest/download/MySocialTracker.apk"},
-   {"06","My GK Master","Grow knowledge, be a Master.",
-    "https://github.com/Mashrafe0274/MyGKMaster/releases/latest/download/MyGKMaster.apk"},
-   {"07","My Weather App","Weather, alerts and disasters.",
-    "https://github.com/Mashrafe0274/MyWeatherApp/releases/latest/download/MyWeatherApp.apk"},
-   {"08","My Calculator Pro","Fast, exact, professional.",
-    "https://github.com/Mashrafe0274/MyCalculatorPro/releases/latest/download/MyCalculatorPro.apk"},
-   {"09","My Ramadan","Ramadan, prayer & peace.",
-    "https://github.com/Mashrafe0274/MyRamadan/releases/latest/download/MyRamadan.apk"}};
-  int[] logos={R.drawable.promo_strength_builder,R.drawable.promo_step_counter,
-   R.drawable.promo_expense,R.drawable.promo_social_tracker,R.drawable.promo_gk_master,
-   R.drawable.promo_weather_app,R.drawable.promo_calculator_pro,
-   R.drawable.promo_ramadan};
-  for(int i=0;i<apps.length;i++){
-   final String appName=apps[i][1],appUrl=apps[i][3];
-   LinearLayout c=col();c.setGravity(Gravity.CENTER_HORIZONTAL);
-   c.setBackground(modernGrad(0xFF07301E,0xFF02140C,22,1,0xFF1E7A55));
-   c.setElevation(dp(6));c.setPadding(dp(18),dp(16),dp(18),dp(18));
-   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
-   cp.setMargins(0,0,0,dp(12));c.setLayoutParams(cp);
-   c.setClickable(true);c.setFocusable(true);c.setSoundEffectsEnabled(false);
-   c.setContentDescription(appName+" — Open Now");
-   c.setOnClickListener(v->openOtherApp(appName,appUrl));
-   LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);
-   TextView serial=tv(String.valueOf(Integer.parseInt(apps[i][0])),10,0xFF1A1405,true);serial.setGravity(Gravity.CENTER);
-   serial.setBackground(bg(0xFFD4AF37,999,0,0));serial.setLayoutParams(new LinearLayout.LayoutParams(dp(20),dp(20)));
-   top.addView(serial);
-   View spacer=new View(this);spacer.setLayoutParams(weight());top.addView(spacer);
-   c.addView(top);addGap(c,8);
-   ImageView logo=new ImageView(this);
-   try{logo.setImageResource(logos[i]);}
-   catch(Exception e){logo.setImageResource(android.R.drawable.sym_def_app_icon);}
-   logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-   logo.setBackground(bg(0xFF02140C,24,1,0xFF1E7A55));logo.setClipToOutline(true);
-   logo.setContentDescription(appName+" logo");
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(104),dp(104));
-   lp.gravity=Gravity.CENTER_HORIZONTAL;logo.setLayoutParams(lp);c.addView(logo);
-   addGap(c,14);
-   TextView name=tv(appName,20,0xFFFFFFFF,true);name.setGravity(Gravity.CENTER);
-   c.addView(name);addGap(c,4);
-   TextView line=tv(apps[i][2],14,0xFF5ED6B2);line.setGravity(Gravity.CENTER);
-   c.addView(line);addGap(c,14);
-   Button open=new Button(this);open.setText("Open Now");open.setAllCaps(false);
-   setTextDp(open,15);open.setTypeface(Typeface.DEFAULT_BOLD);
-   open.setTextColor(0xFFFFFFFF);open.setGravity(Gravity.CENTER);
-   open.setSoundEffectsEnabled(false);open.setStateListAnimator(null);open.setElevation(dp(4));
-   open.setBackground(ripple(modernGrad(0xFF22C55E,0xFF15803D,999,1,0xFF4ADE80),0x55FFFFFF));
-   open.setPadding(dp(18),dp(8),dp(18),dp(8));open.setMinHeight(dp(46));open.setMinWidth(0);
-   open.setContentDescription(appName+" — Open Now");
-   open.setOnClickListener(v->openOtherApp(appName,appUrl));
-   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(176),dp(46));
-   bp.gravity=Gravity.CENTER_HORIZONTAL;open.setLayoutParams(bp);c.addView(open);
-   l.addView(c);}}
+   {"1","My Strength Builder",t("খারাপ অভ্যাস ছাড়তে নিজেকে শক্ত রাখার app","An app to stay strong and quit bad habits"),"https://github.com/Mashrafe0274/my-strength-builder-updates/releases/latest/download/My-Strength-Builder.apk"},
+   {"2","My Step Counter",t("প্রতিদিনের হাঁটা ও স্বাস্থ্য হিসাবের app","Daily walking and health tracking app"),"https://github.com/Mashrafe0274/MyStepCounter/releases/latest/download/MyStepCounter.apk"},
+   {"3","My Expense",t("আয়-খরচ ও সঞ্চয় হিসাব রাখার app","Income, expense and savings tracker app"),"https://github.com/Mashrafe0274/MyExpense/releases/latest/download/MyExpense.apk"},
+   {"4","My Social Tracker",t("সব social follower এক জায়গায় দেখার app","All your social followers in one place"),"https://github.com/Mashrafe0274/MySocialTracker/releases/latest/download/MySocialTracker.apk"},
+   {"6","My GK Master",t("সাধারণ জ্ঞান ও চাকরির MCQ প্রস্তুতির app","General knowledge and job MCQ preparation app"),"https://github.com/Mashrafe0274/MyGKMaster/releases/latest/download/MyGKMaster.apk"},
+   {"7","My Weather App",t("আবহাওয়া, সতর্কতা ও দুর্যোগের খবর জানার app","Weather, alerts and disaster news app"),"https://github.com/Mashrafe0274/MyWeatherApp/releases/latest/download/MyWeatherApp.apk"},
+   {"8","My Calculator Pro",t("হিসাব ও নানা দরকারি tool-এর app","Calculator and many useful tools in one app"),"https://github.com/Mashrafe0274/MyCalculatorPro/releases/latest/download/MyCalculatorPro.apk"},
+   {"9","My Ramadan",t("সেহরি-ইফতার, নামাজ, কুরআন ও দোয়ার app","Sehri, Iftar, prayer, Quran and dua app"),"https://github.com/Mashrafe0274/MyRamadan/releases/latest/download/MyRamadan.apk"},
+   {"10","My Show Downloader",t("show-এর episode সহজে download করার app","Download show episodes easily"),"https://github.com/Mashrafe0274/MyDownloader/releases/latest/download/MyDownloader.apk"}};
+  int[] logos={R.drawable.promo_strength_builder,R.drawable.promo_step_counter,R.drawable.promo_expense,R.drawable.promo_social_tracker,R.drawable.promo_gk_master,R.drawable.promo_weather_app,R.drawable.promo_calculator_pro,R.drawable.promo_ramadan,R.drawable.promo_show_downloader};
+  // Two-column grid: two cards per row, serial order left to right.
+  for(int i=0;i<apps.length;i+=2){
+   LinearLayout gridRow=row();gridRow.setGravity(Gravity.TOP);
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);
+   rp.setMargins(0,0,0,dp(10));gridRow.setLayoutParams(rp);
+   for(int colI=0;colI<2;colI++){
+    int idx=i+colI;
+    if(idx>=apps.length){View empty=new View(this);
+     empty.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
+     gridRow.addView(empty);continue;}
+    final String appName=apps[idx][1],appUrl=apps[idx][3];
+    LinearLayout c=col();c.setGravity(Gravity.CENTER_HORIZONTAL);
+    c.setBackground(modernGrad(0xFF07301E,0xFF02140C,18,1,0xFF1E7A55));
+    c.setElevation(dp(6));c.setPadding(dp(10),dp(12),dp(10),dp(10));
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1f);
+    cp.setMargins(colI==0?0:dp(5),0,colI==0?dp(5):0,0);
+    cp.gravity=Gravity.FILL_VERTICAL;c.setLayoutParams(cp);
+    c.setClickable(true);c.setFocusable(true);c.setSoundEffectsEnabled(false);
+    c.setContentDescription(appName+" — Open Now");
+    c.setOnClickListener(v->openOtherApp(appName,appUrl));
+    FrameLayout logoWrap=new FrameLayout(this);
+    LinearLayout.LayoutParams lwp=new LinearLayout.LayoutParams(dp(64),dp(64));
+    lwp.gravity=Gravity.CENTER_HORIZONTAL;logoWrap.setLayoutParams(lwp);
+    ImageView logo=new ImageView(this);
+    try{logo.setImageResource(logos[idx]);}
+    catch(Exception e){logo.setImageResource(android.R.drawable.sym_def_app_icon);}
+    logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    logo.setBackground(bg(0xFF02140C,16,1,0xFF1E7A55));logo.setClipToOutline(true);
+    logo.setContentDescription(appName+" logo");
+    logoWrap.addView(logo,new FrameLayout.LayoutParams(-1,-1));
+    TextView serial=tv(apps[idx][0],10,0xFF1A1405,true);serial.setGravity(Gravity.CENTER);
+    serial.setBackground(bg(0xFFD4AF37,999,0,0));
+    FrameLayout.LayoutParams slp=new FrameLayout.LayoutParams(dp(22),dp(22));
+    slp.gravity=Gravity.TOP|Gravity.START;slp.setMargins(dp(-5),dp(-5),0,0);
+    logoWrap.setClipChildren(false);c.setClipChildren(false);
+    logoWrap.addView(serial,slp);c.addView(logoWrap);addGap(c,8);
+    TextView name=tv(appName,15,0xFFFFFFFF,true);name.setGravity(Gravity.CENTER);
+    name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(name);addGap(c,3);
+    TextView line=tv(apps[idx][2],11.5f,0xFF5ED6B2);line.setGravity(Gravity.CENTER);
+    line.setMaxLines(3);line.setEllipsize(TextUtils.TruncateAt.END);
+    c.addView(line);
+    View spacer=new View(this);
+    spacer.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1f));c.addView(spacer);
+    addGap(c,10);
+    Button open=new Button(this);open.setText("Open Now");open.setAllCaps(false);
+    setTextDp(open,13);open.setTypeface(Typeface.DEFAULT_BOLD);
+    open.setTextColor(0xFFFFFFFF);open.setGravity(Gravity.CENTER);
+    open.setSoundEffectsEnabled(false);open.setStateListAnimator(null);open.setElevation(dp(4));
+    open.setBackground(ripple(modernGrad(0xFF22C55E,0xFF15803D,999,1,0xFF4ADE80),0x55FFFFFF));
+    open.setPadding(dp(8),dp(6),dp(8),dp(6));open.setMinHeight(dp(44));open.setMinWidth(0);
+    open.setContentDescription(appName+" — Open Now");
+    open.setOnClickListener(v->openOtherApp(appName,appUrl));
+    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(44));
+    open.setLayoutParams(bp);c.addView(open);
+    gridRow.addView(c);}
+   l.addView(gridRow);}}
  void showDeveloper(){stopTimers();screen="developer";backTo=()->showSettings();palette();LinearLayout l=col();
   pageTitle(l,t("👨‍💻 Developer Info","👨‍💻 Developer Info"),()->showSettings());
   LinearLayout c=card();c.setGravity(Gravity.CENTER_HORIZONTAL);

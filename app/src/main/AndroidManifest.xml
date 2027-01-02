@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mashrafe.mygamingapp"
-    android:versionCode="90"
-    android:versionName="11.6">
+    android:versionCode="91"
+    android:versionName="11.7">
     <!-- v11.1: see the Google Drive app so Backup can find its
          DocumentsProvider root and open the picker inside Drive;
          also see the system folder picker. -->
